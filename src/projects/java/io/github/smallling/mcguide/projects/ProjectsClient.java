@@ -1,0 +1,124 @@
+package io.github.smallling.mcguide.projects;
+
+import io.github.smallling.mcguide.client.GuideClient;
+import io.github.smallling.mcguide.client.GuideUi;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.screen.CrafterScreenHandler;
+import net.minecraft.screen.HopperScreenHandler;
+import net.minecraft.text.Text;
+import net.minecraft.util.WorldSavePath;
+import net.minecraft.world.GameMode;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class ProjectsClient implements ClientModInitializer {
+    private final Map<String, SiteBook> books = new HashMap<>();
+    private Blueprint blueprint;
+    KeyBinding key;
+    List<Project> catalog;
+    Tracking tracking;
+    SiteBook book;
+
+    @Override public void onInitializeClient() {
+        key = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.mcguide_projects.open",
+                InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.mcguide"));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            stop();
+            books.clear();
+            book = null;
+        });
+        ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((mc, world) -> {
+            stop();
+            book = null;
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            boolean open = false;
+            while (key.wasPressed()) open = true;
+            if (open && mc.currentScreen == null && mc.world != null && mc.player != null && mc.player.isAlive()
+                    && mc.interactionManager != null && mc.interactionManager.getCurrentGameMode() == GameMode.SURVIVAL)
+                open(tracking);
+        });
+        WorldRenderEvents.BEFORE_DEBUG_RENDER.register(context -> {
+            if (tracking == null || tracking.marker < 0 || !GuideClient.showing(tracking)) return;
+            try { Marker.draw(context, tracking); }
+            catch (RuntimeException | LinkageError ex) { failed(ex); }
+        });
+        ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
+            if (tracking == null || !(screen instanceof HandledScreen<?> handled)) return;
+            var handler = handled.getScreenHandler();
+            if (!(handler instanceof CrafterScreenHandler || handler instanceof HopperScreenHandler)) return;
+            ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
+                if (tracking == null || mc.options.hudHidden || mc.player == null
+                        || mc.player.currentScreenHandler != handler || GuideClient.currentHint() != tracking.hint
+                        || tracking.hint == null || height < 205) return;
+                try {
+                    String note;
+                    if (handler instanceof CrafterScreenHandler crafter && tracking.project.id().equals("crafter"))
+                        note = SiteReader.crafter(crafter);
+                    else if (handler instanceof HopperScreenHandler hopper && tracking.project.id().equals("sorter"))
+                        note = SiteReader.sorter(hopper);
+                    else return;
+                    String label = GuideUi.fit(mc.textRenderer, note, width - 24);
+                    int x = (width - mc.textRenderer.getWidth(label)) / 2;
+                    ctx.fill(x - 6, 3, width - x + 6, 19, GuideUi.INK);
+                    ctx.drawText(mc.textRenderer, label, x, 7, GuideUi.GOLD, false);
+                } catch (RuntimeException | LinkageError ex) { failed(ex); }
+            });
+        });
+    }
+
+    void open(Tracking active) {
+        var mc = MinecraftClient.getInstance();
+        if (mc.world == null || mc.player == null) return;
+        try {
+            if (catalog == null) catalog = Project.load();
+            if (book == null) {
+                String dim = mc.world.getRegistryKey().getValue().toString();
+                book = books.computeIfAbsent(dim, id -> new SiteBook(mc.getServer() == null ? null :
+                        SiteBook.file(FabricLoader.getInstance().getConfigDir(), mc.player.getUuid(),
+                                mc.getServer().getSavePath(WorldSavePath.ROOT), id), catalog));
+            }
+            mc.setScreen(new ProjectScreen(this, active));
+        } catch (RuntimeException | LinkageError ex) {
+            failed(ex);
+            mc.player.sendMessage(Text.literal("工程手册暂时不可用，已恢复原目标。"), true);
+        }
+    }
+
+    Blueprint plan() {
+        if (blueprint == null) blueprint = Blueprint.load();
+        return blueprint;
+    }
+
+    boolean start(Tracking next) {
+        if (tracking != next) stop();
+        tracking = next;
+        if (GuideClient.track(next)) return true;
+        tracking = null;
+        return false;
+    }
+
+    void stop() {
+        if (tracking != null) GuideClient.stop(tracking);
+        tracking = null;
+    }
+
+    void failed(Throwable error) {
+        stop();
+        System.getLogger("mcguide_projects").log(System.Logger.Level.WARNING, "Project tracking stopped.", error);
+    }
+}

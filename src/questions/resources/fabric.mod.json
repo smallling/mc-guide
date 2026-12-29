@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "mcguide_questions",
+  "version": "${version}",
+  "name": "MC Guide · Questions",
+  "description": "玩家主动授权的可选问答面板",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "io.github.smallling.mcguide.questions.QuestionsClient"
+    ]
+  },
+  "depends": {
+    "mcguide": "=${version}",
+    "fabricloader": ">=0.16.14",
+    "fabric-api": ">=0.116.5",
+    "minecraft": "1.21.1",
+    "java": ">=21"
+  }
+}

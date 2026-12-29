@@ -43,12 +43,14 @@ public final class SmokeClient implements ClientModInitializer {
     private int frame;
     private RegistryKey<World> waitingFor;
     private SoakTest soak;
+    private AddonExercise addons;
 
     @Override public void onInitializeClient() {
         if (!Boolean.getBoolean("mcguide.smoke") ||
                 !FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize().endsWith("guide-smoke"))
             throw new IllegalStateException("Only run via the dedicated Gradle task");
         if (Boolean.getBoolean("mcguide.soak")) soak = new SoakTest();
+        if (Boolean.getBoolean("mcguide.extended")) addons = new AddonExercise();
         ClientTickEvents.END_CLIENT_TICK.register(this::run);
     }
 
@@ -88,6 +90,10 @@ public final class SmokeClient implements ClientModInitializer {
         mc.getToastManager().clear();
         if (soak != null && frame >= 50) {
             soak.tick(mc);
+            return;
+        }
+        if (addons != null && frame >= 50) {
+            addons.tick(mc);
             return;
         }
         switch (++frame) {
@@ -323,7 +329,7 @@ public final class SmokeClient implements ClientModInitializer {
         System.out.println("MCGUIDE CHECK " + expected);
     }
 
-    private static void capture(MinecraftClient mc, String name) {
+    static void capture(MinecraftClient mc, String name) {
         try (var image = ScreenshotRecorder.takeScreenshot(mc.getFramebuffer())) {
             var target = mc.runDirectory.toPath().resolve("captures");
             Files.createDirectories(target);
