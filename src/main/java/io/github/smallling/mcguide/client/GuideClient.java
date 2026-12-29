@@ -30,6 +30,14 @@ import org.lwjgl.glfw.GLFW;
 import java.nio.file.Path;
 
 public final class GuideClient {
+    private static GuideClient instance;
+
+    /** Current, unsuppressed survival advice. Only access from the client thread. */
+    public static Step currentHint() {
+        return instance == null || !instance.enabled || instance.session == null
+                ? null : instance.session.visible();
+    }
+
     private final KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.mcguide.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.mcguide"));
     private GuideSession session;
@@ -42,6 +50,7 @@ public final class GuideClient {
     private int previousScreenId = -1;
 
     public void register() {
+        instance = this;
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> disconnect());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> disconnect());
         ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> {

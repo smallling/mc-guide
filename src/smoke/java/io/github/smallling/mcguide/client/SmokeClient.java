@@ -42,15 +42,19 @@ public final class SmokeClient implements ClientModInitializer {
     private int ticks;
     private int frame;
     private RegistryKey<World> waitingFor;
+    private SoakTest soak;
 
     @Override public void onInitializeClient() {
-        if (!FabricLoader.getInstance().isDevelopmentEnvironment() || !Boolean.getBoolean("mcguide.smoke"))
+        if (!Boolean.getBoolean("mcguide.smoke") ||
+                !FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize().endsWith("guide-smoke"))
             throw new IllegalStateException("Only run via the dedicated Gradle task");
+        if (Boolean.getBoolean("mcguide.soak")) soak = new SoakTest();
         ClientTickEvents.END_CLIENT_TICK.register(this::run);
     }
 
     private void run(MinecraftClient mc) {
-        if (++ticks > 4000) throw new AssertionError("Timed out at " + frame + " on " + mc.currentScreen);
+        if (++ticks > (soak == null ? 6000 : 45000))
+            throw new AssertionError("Timed out at " + frame + " on " + mc.currentScreen);
         if (!launched) {
             if (mc.currentScreen instanceof AccessibilityOnboardingScreen screen) {
                 screen.close();
@@ -82,6 +86,10 @@ public final class SmokeClient implements ClientModInitializer {
         }
         if (frame == 0) mc.getTutorialManager().setStep(TutorialStep.NONE);
         mc.getToastManager().clear();
+        if (soak != null && frame >= 50) {
+            soak.tick(mc);
+            return;
+        }
         switch (++frame) {
             case 50 -> capture(mc, "01-spawn");
             case 54, 106, 160, 210, 307, 537, 613, 690, 766 -> pressG();
@@ -210,18 +218,41 @@ public final class SmokeClient implements ClientModInitializer {
                 click(mc, "已击败龙");
                 dismiss(mc);
             }
-            case 810 -> {
+            case 810 -> pressG();
+            case 820 -> {
+                detail(mc, "done.DRAGON", "18-done");
+                click(mc, "选择目标");
+            }
+            case 828 -> {
+                capture(mc, "19-goals");
+                click(mc, "修建小屋");
+            }
+            case 836 -> {
+                detail(mc, "build.plan", "20-build");
+                click(mc, "下一步");
+                click(mc, "偏好设置");
+            }
+            case 844 -> {
+                click(mc, "完全静默 · 关");
+                click(mc, "提示位置 · 左上");
+            }
+            case 852 -> {
+                capture(mc, "21-options");
+                dismiss(mc);
+            }
+            case 870 -> {
+                capture(mc, "22-silent");
                 System.out.println("MCGUIDE SMOKE PASS " + world);
                 mc.scheduleStop();
             }
         }
     }
 
-    private static void pressG() {
+    static void pressG() {
         KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_G, 0));
     }
 
-    private static void click(MinecraftClient mc, String label) {
+    static void click(MinecraftClient mc, String label) {
         for (var child : mc.currentScreen.children()) {
             if (child instanceof PressableWidget button && button.active && button.getMessage().getString().equals(label)) {
                 button.onPress();
@@ -268,7 +299,7 @@ public final class SmokeClient implements ClientModInitializer {
         });
     }
 
-    private static void inventory(MinecraftClient mc, ItemStack... content) {
+    static void inventory(MinecraftClient mc, ItemStack... content) {
         var server = mc.getServer();
         server.execute(() -> {
             var player = server.getPlayerManager().getPlayerList().getFirst();
@@ -279,7 +310,7 @@ public final class SmokeClient implements ClientModInitializer {
         });
     }
 
-    private static void dismiss(MinecraftClient mc) {
+    static void dismiss(MinecraftClient mc) {
         if (!mc.currentScreen.keyPressed(GLFW.GLFW_KEY_G, 0, 0) || mc.currentScreen != null)
             throw new AssertionError("G should close handbook");
     }

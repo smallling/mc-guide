@@ -62,7 +62,7 @@ final class ClientObservation {
         }
         long time = w.getTimeOfDay();
         frozenSamples = time == lastTime ? frozenSamples + 1 : 0;
-        boolean natural = lastTime != Long.MIN_VALUE && frozenSamples == 0 && !w.getDimension().hasFixedTime();
+        boolean natural = lastTime != Long.MIN_VALUE && frozenSamples < 2 && !w.getDimension().hasFixedTime();
         lastTime = time;
         boolean blast = p.currentScreenHandler instanceof BlastFurnaceScreenHandler;
         var dimension = w.getRegistryKey().equals(World.OVERWORLD) ? Dimension.OVERWORLD

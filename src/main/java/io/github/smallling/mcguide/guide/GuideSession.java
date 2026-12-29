@@ -64,7 +64,7 @@ public final class GuideSession {
             deathPlace = lastDeath.orElse("");
             beforeDeath = null;
         }
-        if (now.time() < 11000) route.settled = false;
+        if (now.time() < 11000 && last != null && last.time() >= 11000) route.settled = false;
         if (now.focus() == Observation.Focus.TABLE) {
             route.table = true;
             route.makeTable = false;
@@ -127,7 +127,8 @@ public final class GuideSession {
         Step step = detail();
         if (step == null || step.tone() == Step.Tone.ALERT || step.tone() == Step.Tone.RECOVERY) return step;
         if (skipped || tick < snoozeUntil || step.tone() == Step.Tone.DONE && tick - since > 60) return null;
-        if (step.id().equals("wood.log") && tick - since > 240 && !profile.knows(Mark.STARTED)) return null;
+        if (profile.goal() == Goal.AUTO && step.id().equals("wood.log")
+                && tick - since > 240 && !profile.knows(Mark.STARTED)) return null;
         if (idle() && tick - since > 1900) return null;
         return step;
     }
@@ -214,7 +215,17 @@ public final class GuideSession {
                 route.phase = 1;
             }
             case SWAP -> route.cast = route.mine = route.portal = route.frame = false;
-            case FINISH -> { select(Goal.FREE); return; }
+            case FINISH -> {
+                switch (profile.goal()) {
+                    case FARM -> profile.mark(Mark.FARMED);
+                    case TRADE -> profile.mark(Mark.TRADED);
+                    case BUILD -> profile.mark(Mark.BUILT);
+                    case EXPLORE -> profile.mark(Mark.EXPLORED);
+                    default -> { }
+                }
+                select(Goal.FREE);
+                return;
+            }
             case NEXT, SKIP -> route.phase++;
         }
         resetPrompt();

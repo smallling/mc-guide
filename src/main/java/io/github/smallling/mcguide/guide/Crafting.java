@@ -48,7 +48,13 @@ final class Crafting {
         int times = first.amount();
         String station = recipe.table() ? "工作台" : "背包";
         String n = times * recipe.yield() == 1 ? "" : (times * recipe.yield()) + " 个";
-        String why = "制作" + output.label + "需要这一步，随身材料已够。";
+        String why = "按当前配方，随身材料够做 " + times + " 次。";
+        if (kind == ENDER_EYE || kind == BLAZE_POWDER && route.slots > 0) {
+            int target = route.slots > 0 ? route.slots : route.searchEyes;
+            int have = s.count(ENDER_EYE);
+            why = (route.slots > 0 ? "还空着 " + target + " 格" : "这次准备 " + target + " 颗眼")
+                    + "，已有 " + have + " 颗，还差 " + Math.max(0, target - have) + " 颗。";
+        }
         String next = output == kind ? purpose(kind) : "接着准备" + output.label + "。";
         if (recipe.table() && !table) {
             if (s.has(CRAFTING_TABLE)) return step("table.place", "放下随身的工作台", "材料已齐",
@@ -140,9 +146,12 @@ final class Crafting {
         String why = "准备" + output.label + "还差 " + missing + " 份" + item.label + "。";
         String next = "继续准备" + output.label + "。";
         return switch (item) {
-            case LOG -> step("wood.log", "先收集 " + missing + " 块原木", count, why,
-                    "靠近树干，按住挖掘键，捡起掉落的原木。背包合成格可以直接把原木做成木板。", next)
-                    .with(Choice.BASE);
+            case LOG -> {
+                Step log = step("wood.log", "先收集 " + missing + " 块原木", count, why,
+                        "靠近树干，按住挖掘键，捡起掉落的原木。背包合成格可以直接把原木做成木板。", next);
+                yield profile.goal() == Goal.AUTO && !profile.knows(Profile.Mark.IRON_TOOLS)
+                        && !profile.knows(Profile.Mark.BASE) ? log.with(Choice.BASE) : log;
+            }
             case STONE -> !s.has(MINE_STONE) ? make(WOODEN_PICKAXE) :
                     step("stone.gather", "用镐采集 " + missing + " 块圆石", count, why,
                             "挖裸露的石头，不要向脚下直挖。圆石、深板岩圆石和黑石都能用于常见石制工具。", next);

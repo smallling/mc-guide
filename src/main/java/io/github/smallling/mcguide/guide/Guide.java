@@ -46,7 +46,8 @@ public final class Guide {
             case FOOD -> food(s, p, route, false);
             case GEAR, DIAMOND, ENCHANT, NETHER, BLAZE, STRONGHOLD, DRAGON ->
                     new Adventure(s, p, route, goal).suggest();
-            default -> null;
+            case HOME, FARM, BUILD, TRADE, EXPLORE, END_CITY -> new LifeGoals(s, p, route).suggest();
+            case AUTO, FREE -> null;
         };
     }
 

@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'io.github.smallling'
-version = '0.3.0'
+version = '0.4.0-beta.1'
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -49,9 +49,23 @@ if (project.hasProperty('guideSmoke')) {
                 source sourceSets.smoke
                 runDir "build/guide-smoke"
                 vmArg "-Dmcguide.smoke=true"
+                if (project.hasProperty('guideSoak')) vmArg "-Dmcguide.soak=true"
                 vmArg "-Xmx3G"
                 programArgs "--username", "GuideTester", "--width", "1100", "--height", "720"
             }
         }
+    }
+    def smokeJar = tasks.register('guideTestJar', Jar) {
+        from sourceSets.smoke.output
+        archiveClassifier = 'test-named'
+        destinationDirectory = layout.buildDirectory.dir('smoke-jars')
+    }
+    tasks.register('remapGuideTestJar', net.fabricmc.loom.task.RemapJarTask) {
+        dependsOn smokeJar
+        inputFile = smokeJar.flatMap { it.archiveFile }
+        archiveClassifier = 'test'
+        classpath.from sourceSets.main.output
+        destinationDirectory = layout.buildDirectory.dir('smoke-jars')
+        addNestedDependencies = false
     }
 }

@@ -105,8 +105,7 @@ final class GuideScreen extends Screen {
     }
 
     private void goals(int col) {
-        Goal[] goals = {Goal.AUTO, Goal.MINING, Goal.SHIELD, Goal.SHELTER, Goal.FOOD, Goal.GEAR,
-                Goal.DIAMOND, Goal.ENCHANT, Goal.NETHER, Goal.BLAZE, Goal.STRONGHOLD, Goal.DRAGON, Goal.FREE};
+        Goal[] goals = Goal.values();
         int row = Math.min(32, (h - 63) / Math.ceilDiv(goals.length, 3));
         for (int i = 0; i < goals.length; i++) {
             Goal goal = goals[i];
@@ -238,11 +237,25 @@ final class GuideScreen extends Screen {
         label(ctx, text, dx - textRenderer.getWidth(text), dy, color);
     }
     private int lines(DrawContext ctx, String text, int dx, int dy, int limit, int max, int color) {
-        var lines = textRenderer.wrapLines(Text.literal(text), limit);
-        for (int i = 0; i < Math.min(max, lines.size()); i++) {
-            ctx.drawText(textRenderer, lines.get(i), x + dx, y + dy, color, false);
+        // Break Chinese text at glyph boundaries. Vanilla's space wrapping can orphan "做法".
+        for (int i = 0; i < max && !text.isEmpty(); i++) {
+            String line = textRenderer.trimToWidth(text, limit);
+            if (line.isEmpty()) break;
+            if (i == max - 1 && line.length() < text.length()) {
+                line = fit(textRenderer, text, limit);
+                if (mouseOver(dx, dy, limit)) setTooltip(Text.literal(text));
+            }
+            ctx.drawText(textRenderer, line, x + dx, y + dy, color, false);
+            text = text.substring(Math.min(line.length(), text.length())).stripLeading();
             dy += 11;
         }
         return dy;
+    }
+
+    private boolean mouseOver(int dx, int dy, int limit) {
+        if (client == null) return false;
+        double mx = client.mouse.getX() * width / client.getWindow().getWidth();
+        double my = client.mouse.getY() * height / client.getWindow().getHeight();
+        return mx >= x + dx && mx < x + dx + limit && my >= y + dy && my < y + dy + 11;
     }
 }

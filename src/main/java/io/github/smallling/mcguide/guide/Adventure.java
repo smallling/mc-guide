@@ -68,7 +68,9 @@ final class Adventure {
     private Step enchant() {
         if (s.focus() == Focus.ENCHANTING_TABLE || s.has(ENCHANTING_TABLE) || p.knows(Mark.ENCHANTED))
             return Guide.done(goal, "已有附魔台或完成过附魔").with(Choice.FINISH);
-        if (s.has(BOOK) && s.count(DIAMOND) >= 2 && s.count(OBSIDIAN) < 4 && !s.has(MINE_OBSIDIAN))
+        Formula table = s.recipes().get(ENCHANTING_TABLE);
+        if (table != null && table.needs(1).equals(java.util.Map.of(BOOK, 1, DIAMOND, 2, OBSIDIAN, 4))
+                && s.has(BOOK) && s.count(DIAMOND) >= 2 && s.count(OBSIDIAN) < 4 && !s.has(MINE_OBSIDIAN))
             return step("enchant.obsidian", "还差 " + (4 - s.count(OBSIDIAN)) + " 块黑曜石",
                     "黑曜石 " + s.count(OBSIDIAN) + "/4", "采集黑曜石需要钻石镐或下界合金镐。",
                     "可先取得现成材料。若另做钻石镐，请保留附魔台需要的钻石。", "得到附魔台后准备经验和青金石。");
