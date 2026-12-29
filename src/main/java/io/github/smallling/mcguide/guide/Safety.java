@@ -1,0 +1,48 @@
+package io.github.smallling.mcguide.guide;
+
+/** Evaluated every client tick even when ordinary inventory evaluation is throttled. */
+public final class Safety {
+    public record Vitals(float health, float maxHealth, int air, int maxAir, boolean submerged, boolean burning) {}
+    private static final Step AIR = warning("air", "先找能呼吸的地方", "氧气正在降低",
+            "沿安全路线浮出水面或回到空气处，避免在水下停留。");
+    private static final Step FIRE = warning("fire", "先离开火源，尽快灭火", "正在燃烧",
+            "离开火焰或熔岩，优先到安全地面。下界不要依赖放水。");
+    private static final Step HURT = warning("hurt", "先脱险，找掩体", "低血量且连续受伤",
+            "拉开与危险的距离，先找安全退路，再处理合成和补给。");
+
+    private Vitals last;
+    private long lastHit = -1000;
+    private boolean airDanger, hurtDanger;
+    private Step warning;
+    private int clearTicks;
+
+    public Step tick(Vitals now, long tick) {
+        if (!now.submerged() || now.air() > now.maxAir() * .5) airDanger = false;
+        else if (last != null && now.air() <= now.maxAir() * .2 && now.air() < last.air()) airDanger = true;
+        if (last != null && now.health() < last.health()) {
+            if (tick - lastHit <= 60 && now.health() <= now.maxHealth() * .3f) hurtDanger = true;
+            lastHit = tick;
+        }
+        if (now.health() > now.maxHealth() * .3f || tick - lastHit > 60) hurtDanger = false;
+        last = now;
+        Step next = airDanger ? AIR : now.burning() ? FIRE : hurtDanger ? HURT : null;
+        if (next != null) {
+            warning = next;
+            clearTicks = 0;
+        } else if (warning != null && ++clearTicks >= 60) warning = null;
+        return warning;
+    }
+
+    public void reset() {
+        warning = null;
+        last = null;
+        lastHit = -1000;
+        airDanger = hurtDanger = false;
+        clearTicks = 0;
+    }
+
+    private static Step warning(String id, String action, String reason, String how) {
+        return Step.of("danger." + id, "先保安全", action, "", reason, how,
+                "安全持续 3 秒后，根据最新状态接着走。").as(Step.Tone.ALERT);
+    }
+}

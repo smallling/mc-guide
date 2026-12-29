@@ -1,0 +1,129 @@
+package io.github.smallling.mcguide.guide;
+
+import org.junit.jupiter.api.Test;
+import static io.github.smallling.mcguide.guide.Kind.*;
+import static io.github.smallling.mcguide.guide.Observation.*;
+import static io.github.smallling.mcguide.guide.Step.Choice;
+import static org.junit.jupiter.api.Assertions.*;
+
+class SurvivalTest {
+    final Scene s = new Scene();
+
+    @Test void emptyThenGiftedStonePickaxe() {
+        assertEquals("wood.log", s.id());
+        assertEquals("原木 0/3", s.update().count());
+        s.add(MINE_IRON, MINE_STONE);
+        assertEquals("iron.mine", s.id());
+        assertTrue(s.profile.knows(Profile.Mark.STONE_TOOLS));
+        assertEquals("", s.clear().id(), "moving a tool to a chest must not restart onboarding");
+    }
+
+    @Test void canSkipWoodenPickWithGiftedStone() {
+        s.add(STONE, 3).add(STICK, 2);
+        s.focus = Focus.TABLE;
+        assertEquals("craft.stone_pickaxe", s.id());
+    }
+
+    @Test void directCraftWithoutStonePick() {
+        s.add(IRON_INGOT, 3).add(STICK, 2);
+        s.focus = Focus.TABLE;
+        assertEquals("craft.iron_pickaxe", s.id());
+        assertEquals(3, s.update().recipe().width());
+        assertEquals(3, s.update().recipe().needs(1).get(IRON_INGOT));
+        s.session.select(Goal.MINING);
+        assertEquals(Step.Tone.DONE, s.add(MINE_DIAMOND).update().tone());
+        s.tick(65);
+        assertNull(s.update());
+    }
+
+    @Test void sharesBoardsAndReusesExcess() {
+        s.add(PLANKS, 4).add(IRON_INGOT, 3);
+        var jobs = new Requirements(s.state(), false).plan(IRON_PICKAXE, 1);
+        assertEquals(1, jobs.stream().filter(j -> j.kind() == LOG).mapToInt(Requirements.Job::amount).sum());
+        assertTrue(jobs.stream().anyMatch(j -> j.kind() == STICK));
+        assertTrue(jobs.stream().anyMatch(j -> j.kind() == CRAFTING_TABLE));
+        assertNotEquals("craft.iron_pickaxe", s.id());
+        s.clear().add(LOG, 2).add(IRON_INGOT, 3);
+        assertTrue(new Requirements(s.state(), false).plan(IRON_PICKAXE, 1).stream().noneMatch(j -> j.kind() == LOG));
+    }
+
+    @Test void smeltOnlyMissingIronAndFollowOpenFurnace() {
+        s.add(IRON_INGOT, 2).add(MINE_IRON, RAW_IRON, FUEL);
+        s.focus = Focus.FURNACE;
+        Step first = s.update();
+        assertEquals("iron.load", first.id());
+        assertEquals("把 1 块粗铁放进熔炉", first.action());
+        s.clear().add(IRON_INGOT, 2).add(MINE_IRON, FUEL);
+        s.furnace = new Furnace(false, 1, true, false, true, 0, 0);
+        assertEquals("iron.fuel", s.id());
+        s.furnace = new Furnace(false, 1, true, true, true, 0, 60);
+        assertEquals("iron.wait", s.id());
+        s.furnace = null;
+        assertEquals("iron.recheck", s.id());
+        s.furnace = new Furnace(true, 0, true, true, false, 1, 0);
+        assertEquals("iron.take", s.id());
+        s.furnace = null;
+        s.focus = Focus.TABLE;
+        s.add(IRON_INGOT, 1).add(STICK, 2);
+        assertEquals("craft.iron_pickaxe", s.id());
+    }
+
+    @Test void explicitShieldOverNightOpportunity() {
+        s.time = 12000;
+        s.focus = Focus.TABLE;
+        s.add(PLANKS, 6).add(IRON_INGOT);
+        assertEquals("night.shelter", s.id());
+        s.session.select(Goal.SHIELD);
+        assertEquals("craft.shield", s.id());
+        s.add(SHIELD);
+        assertEquals("done.SHIELD", s.id());
+        s.session.select(Goal.AUTO);
+        assertEquals("night.shelter", s.id());
+        s.session.choose(Choice.SAFE_NIGHT);
+        assertNotEquals("night.shelter", s.id());
+    }
+
+    @Test void noBedOutsideOverworldOrPeacefulNightSpam() {
+        s.time = 12000;
+        s.add(BED);
+        s.peaceful = true;
+        assertNotEquals("night.shelter", s.id());
+        s.peaceful = false;
+        s.dimension = Dimension.NETHER;
+        assertNotEquals("night.shelter", s.id());
+        s.session.select(Goal.SHELTER);
+        assertEquals("night.dimension", s.id());
+        s.dimension = Dimension.END;
+        assertEquals("night.dimension", s.id());
+    }
+
+    @Test void changedRecipeAndMissingRecipe() {
+        s.focus = Focus.TABLE;
+        s.add(IRON_INGOT, 3).add(STICK, 2);
+        s.recipe(IRON_PICKAXE, 1, 3, IRON_INGOT, IRON_INGOT, IRON_INGOT, null, STICK, null, null, DIAMOND, null);
+        s.add(MINE_DIAMOND);
+        var jobs = new Requirements(s.state(), true).plan(IRON_PICKAXE, 1);
+        assertEquals(DIAMOND, jobs.getFirst().kind());
+        s.clear().add(IRON_INGOT, 3).add(STICK, 2);
+        s.recipes.remove(IRON_PICKAXE);
+        assertEquals("recipe.check.iron_pickaxe", s.id());
+        s.recipe(IRON_PICKAXE, 1, 1, STICK);
+        s.recipe(STICK, 1, 1, IRON_PICKAXE);
+        s.clear().add(IRON_INGOT, 3);
+        assertEquals("recipe.check.iron_pickaxe", s.id());
+    }
+
+    @Test void noRepeatingAfterBaseOrSkipping() {
+        assertEquals("wood.log", s.id());
+        s.session.choose(Choice.BASE);
+        assertEquals("", s.id());
+        s.session.select(Goal.MINING);
+        assertEquals("wood.log", s.id());
+        s.session.snooze();
+        assertNull(s.session.visible());
+        s.tick(60);
+        assertNull(s.session.visible());
+        s.add(MINE_IRON);
+        assertEquals("iron.mine", s.id());
+    }
+}

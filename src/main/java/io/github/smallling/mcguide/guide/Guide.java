@@ -1,0 +1,103 @@
+package io.github.smallling.mcguide.guide;
+
+import static io.github.smallling.mcguide.guide.Kind.*;
+import static io.github.smallling.mcguide.guide.Observation.Focus;
+import static io.github.smallling.mcguide.guide.Profile.Mark;
+import static io.github.smallling.mcguide.guide.Step.Choice;
+
+/** Stateless routing. Returning null means the best advice is silence. */
+public final class Guide {
+    private Guide() {}
+
+    public static Step suggest(Observation s, Profile p, Route route) {
+        Goal goal = p.goal();
+        if (goal == Goal.FREE) return null;
+        if (goal == Goal.AUTO) {
+            if (s.overworld() && s.naturalDay() && s.time() >= 11000 && s.time() <= 13000
+                    && !s.peaceful() && s.outside() && !route.settled && !p.knows(Mark.BASE)
+                    && !p.knows(Mark.NETHER) && s.focus() != Focus.BED) return night(s);
+            if (s.food() <= 6 && !s.peaceful()) return food(s, p, route, true);
+            if (s.focus() == Focus.DIAMOND_ORE && !s.holdingSuitableTool()) return diamondWarning(s);
+            if (s.furnace() != null && s.furnace().iron() > 0)
+                return new Crafting(s, p, route, "收取铁锭").iron(3);
+            goal = automatic(s, p);
+            if (goal == null) return null;
+            if (route.alternate.equals("mining")) goal = Goal.SHIELD;
+            else if (route.alternate.equals("shield")) goal = Goal.MINING;
+        }
+        var craft = new Crafting(s, p, route, goal == Goal.MINING ? "准备下矿" : goal.title);
+        return switch (goal) {
+            case MINING -> {
+                if (s.has(MINE_DIAMOND)) yield done(goal, "已有适合采集钻石的镐");
+                if (s.count(IRON_INGOT) < 3 && (s.has(RAW_IRON) || s.furnace() != null
+                        || route.checkFurnace || s.has(MINE_IRON))) yield craft.iron(3);
+                if (s.count(IRON_INGOT) >= 3) yield craft.make(IRON_PICKAXE);
+                if (!s.has(MINE_STONE) && s.count(STONE) < 3) yield craft.make(WOODEN_PICKAXE);
+                yield craft.make(STONE_PICKAXE);
+            }
+            case SHIELD -> {
+                if (s.has(Kind.SHIELD)) yield done(goal, "盾牌已就绪");
+                if (!s.has(IRON_INGOT) && (s.has(RAW_IRON) || s.furnace() != null || route.checkFurnace))
+                    yield craft.iron(1);
+                yield craft.make(Kind.SHIELD);
+            }
+            case SHELTER -> p.knows(Mark.BASE) || route.settled ? done(goal, "落脚处已确认") : night(s);
+            case FOOD -> food(s, p, route, false);
+            default -> null;
+        };
+    }
+
+    private static Goal automatic(Observation s, Profile p) {
+        if (p.knows(Mark.DRAGON)) return null;
+        if (!s.overworld()) return null;
+        if (s.has(MINE_DIAMOND) || p.knows(Mark.IRON_TOOLS)) {
+            if (!s.has(Kind.SHIELD) && !p.knows(Mark.SHIELD) && !p.knows(Mark.NETHER)
+                    && (s.has(MINE_DIAMOND) || s.has(IRON_INGOT))) return Goal.SHIELD;
+            return null;
+        }
+        if (p.knows(Mark.NETHER) || p.knows(Mark.END) || p.knows(Mark.BASE)
+                || (p.knows(Mark.STONE_TOOLS) && !s.has(MINE_IRON) && !s.has(RAW_IRON)
+                && s.count(IRON_INGOT) < 3)) return null;
+        if (!s.has(Kind.SHIELD) && s.count(IRON_INGOT) > 0 && s.count(IRON_INGOT) < 3
+                && !s.has(RAW_IRON) && s.count(PLANKS) >= 6
+                && s.furnace() == null && !p.knows(Mark.SHIELD))
+            return Goal.SHIELD;
+        return Goal.MINING;
+    }
+
+    static Step done(Goal goal, String message) {
+        return Step.of("done." + goal.name(), goal.title, message, "完成",
+                "当前目标已经满足。", "可继续自由游玩，或主动选择下一个目标。", "选择自动建议可继续规划。")
+                .as(Step.Tone.DONE);
+    }
+
+    static Step diamondWarning(Observation s) {
+        return Step.of("diamond.tool", "采集钻石",
+                s.has(MINE_DIAMOND) ? "换上铁镐或更好的适用工具" : "先保留这块钻石矿石", "检查工具",
+                "当前手中的工具不能正确采集这块矿石。",
+                "使用铁镐、钻石镐或下界合金镐。先查看脚下和四周是否有熔岩。", "换好工具后再开采。");
+    }
+
+    private static Step night(Observation s) {
+        if (!s.overworld()) return Step.of("night.dimension", "安全落脚", "找有遮蔽的安全位置", "注意维度",
+                "这里不适用主世界的过夜办法。", "封好危险入口，留出安全退路。不要在下界或末地使用床。", "确认位置安全再继续。")
+                .with(Choice.SAFE_NIGHT);
+        boolean bed = s.has(BED) || s.focus() == Focus.BED;
+        return Step.of("night.shelter", "准备过夜", bed ? "在安全处安置床，入夜后休息" : "天黑前先找安全落脚处",
+                bed ? "已有床" : "准备照明", "主世界夜间可能出现敌对生物。",
+                bed ? "确认附近没有怪物，给床边留出安全空间。只有允许睡眠时再使用。"
+                    : "利用地形搭临时庇护所，封好入口并照亮内部。没有煤炭可用普通熔炉烧木炭。",
+                "确认今晚已安顿就能回到原路线。").with(Choice.SAFE_NIGHT, Choice.BASE);
+    }
+
+    private static Step food(Observation s, Profile p, Route route, boolean urgent) {
+        if (s.has(FOOD)) {
+            if (!urgent) return done(Goal.FOOD, "随身已有食物");
+            return Step.of("food.eat", "补充体力", "先到安全处吃点东西", "饥饿 " + s.food() + "/20",
+                    "饥饿值较低，影响移动与恢复。", "离开战斗后，选用常规食物，按住使用键。", "恢复后继续原来的目标。");
+        }
+        if (s.count(WHEAT) >= 3) return new Crafting(s, p, route, "准备食物").make(BREAD);
+        return Step.of("food.find", "准备食物", "寻找可用食物", "饥饿 " + s.food() + "/20",
+                "随身没有识别到的常规食物。", "可收集成熟作物，或使用炉子烤熟肉类。小麦可用来制作面包。", "带一份补给再出发。");
+    }
+}

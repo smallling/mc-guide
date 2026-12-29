@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "mcguide_smoke",
+  "version": "1.0.0",
+  "name": "MC Guide client smoke tests",
+  "environment": "client",
+  "entrypoints": { "client": ["io.github.smallling.mcguide.client.SmokeClient"] },
+  "depends": { "mcguide": "*" }
+}
