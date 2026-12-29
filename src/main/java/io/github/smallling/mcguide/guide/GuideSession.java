@@ -11,7 +11,7 @@ public final class GuideSession {
     private final Safety safety = new Safety();
     private Observation last;
     private Observation beforeDeath;
-    private boolean dead, recovering, reclaim;
+    private boolean dead, recovering, reclaim, refitting;
     private String deathPlace = "";
     private Step alert, normal;
     private long tick, since, snoozeUntil;
@@ -23,6 +23,7 @@ public final class GuideSession {
     public Observation state() { return last; }
     public Route route() { return route; }
     public boolean dangerous() { return alert != null; }
+    public boolean interrupted() { return dead || alert != null || recovering || refitting; }
     public boolean idle() { return normal != null && tick - since >= 1800; }
     public long snoozeSeconds() { return Math.max(0, (snoozeUntil - tick + 19) / 20); }
 
@@ -41,7 +42,7 @@ public final class GuideSession {
         dead = true;
         alert = normal = null;
         safety.reset();
-        recovering = reclaim = false;
+        recovering = reclaim = refitting = false;
         route.leaveArea();
     }
 
@@ -59,7 +60,7 @@ public final class GuideSession {
         if (last != null && last.dimension() != now.dimension()) changeDimension();
         if (dead) {
             dead = false;
-            recovering = beforeDeath != null && (now.occupiedSlots() < beforeDeath.occupiedSlots()
+            recovering = profile.goal() != Goal.FREE && beforeDeath != null && (now.occupiedSlots() < beforeDeath.occupiedSlots()
                     || beforeDeath.has(Kind.MINE_DIAMOND) && !now.has(Kind.MINE_DIAMOND));
             deathPlace = lastDeath.orElse("");
             beforeDeath = null;
@@ -92,7 +93,14 @@ public final class GuideSession {
 
     private void recalculate(boolean force) {
         if (last == null) return;
-        Step next = Guide.suggest(last, profile, route);
+        if (refitting && last.has(Kind.MINE_DIAMOND)) refitting = false;
+        Step next = refitting ? Guide.suggestFor(last, profile, route, Goal.MINING)
+                : Guide.suggest(last, profile, route);
+        if (refitting && next != null) {
+            var choices = new java.util.ArrayList<>(next.choices());
+            choices.add(Choice.RESUME);
+            next = next.with(choices.toArray(Choice[]::new)).as(Step.Tone.RECOVERY);
+        }
         if (next != null && next.id().equals("night.shelter") && normal != null
                 && !normal.id().equals(next.id()) && tick - since < 80 && !force) return;
         if (normal == null || next == null || !normal.id().equals(next.id())) {
@@ -136,7 +144,7 @@ public final class GuideSession {
     public void select(Goal goal) {
         profile.select(goal);
         route.changeGoal();
-        recovering = reclaim = false;
+        recovering = reclaim = refitting = false;
         resetPrompt();
     }
 
@@ -190,8 +198,8 @@ public final class GuideSession {
                 route.makeFurnace = true;
             }
             case RECLAIM -> reclaim = true;
-            case REFIT -> { select(Goal.MINING); return; }
-            case RESUME -> recovering = reclaim = false;
+            case REFIT -> { recovering = reclaim = false; refitting = true; }
+            case RESUME -> recovering = reclaim = refitting = false;
             case PORTAL -> route.portal = true;
             case FRAME -> route.frame = true;
             case CAST -> { route.cast = true; route.mine = false; }

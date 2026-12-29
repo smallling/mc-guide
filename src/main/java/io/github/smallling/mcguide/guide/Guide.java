@@ -11,16 +11,20 @@ public final class Guide {
     private Guide() {}
 
     public static Step suggest(Observation s, Profile p, Route route) {
-        Goal goal = p.goal();
+        return suggestFor(s, p, route, p.goal());
+    }
+
+    static Step suggestFor(Observation s, Profile p, Route route, Goal goal) {
         if (goal == Goal.FREE) return null;
         if (goal == Goal.AUTO) {
+            if (p.knows(Mark.DRAGON)) return null;
             if (s.overworld() && s.naturalDay() && s.time() >= 11000 && s.time() <= 13000
                     && !s.peaceful() && s.outside() && !route.settled && !p.knows(Mark.BASE)
                     && !p.knows(Mark.NETHER) && s.focus() != Focus.BED) return night(s);
             if (s.food() <= 6 && !s.peaceful()) return food(s, p, route, true);
             if (s.focus() == Focus.DIAMOND_ORE && !s.holdingSuitableTool()) return diamondWarning(s);
             if (s.furnace() != null && s.furnace().iron() > 0)
-                return new Crafting(s, p, route, "收取铁锭").iron(3);
+                return new Crafting(s, p, route, "收取铁锭").iron(Math.max(1, pickCost(s)));
             goal = automatic(s, p, route);
             if (goal == null) return null;
             if (route.alternate.equals("mining")) goal = Goal.SHIELD;
@@ -30,16 +34,23 @@ public final class Guide {
         return switch (goal) {
             case MINING -> {
                 if (s.has(MINE_DIAMOND)) yield done(goal, "已有适合采集钻石的镐");
-                if (s.count(IRON_INGOT) < 3 && (s.has(RAW_IRON) || s.furnace() != null
-                        || route.checkFurnace || s.has(MINE_IRON))) yield craft.iron(3);
-                if (s.count(IRON_INGOT) >= 3) yield craft.make(IRON_PICKAXE);
-                if (!s.has(MINE_STONE) && s.count(STONE) < 3) yield craft.make(WOODEN_PICKAXE);
+                if (!s.recipes().containsKey(IRON_PICKAXE)) yield craft.unknown(IRON_PICKAXE);
+                int iron = pickCost(s);
+                if (s.count(IRON_INGOT) >= iron) yield craft.make(IRON_PICKAXE);
+                if (s.has(RAW_IRON) || s.furnace() != null || route.checkFurnace || s.has(MINE_IRON))
+                    yield craft.iron(iron);
+                Formula stone = s.recipes().get(STONE_PICKAXE);
+                if (stone == null) yield craft.unknown(STONE_PICKAXE);
+                if (!s.has(MINE_STONE) && s.count(STONE) < stone.cost(STONE)) yield craft.make(WOODEN_PICKAXE);
                 yield craft.make(STONE_PICKAXE);
             }
             case SHIELD -> {
                 if (s.has(Kind.SHIELD)) yield done(goal, "盾牌已就绪");
-                if (!s.has(IRON_INGOT) && (s.has(RAW_IRON) || s.furnace() != null || route.checkFurnace))
-                    yield craft.iron(1);
+                Formula shield = s.recipes().get(Kind.SHIELD);
+                if (shield == null) yield craft.unknown(Kind.SHIELD);
+                if (s.count(IRON_INGOT) < shield.cost(IRON_INGOT)
+                        && (s.has(RAW_IRON) || s.furnace() != null || route.checkFurnace))
+                    yield craft.iron(shield.cost(IRON_INGOT));
                 yield craft.make(Kind.SHIELD);
             }
             case SHELTER -> p.knows(Mark.BASE) || route.settled ? done(goal, "落脚处已确认") : night(s);
@@ -51,8 +62,12 @@ public final class Guide {
         };
     }
 
+    private static int pickCost(Observation s) {
+        Formula recipe = s.recipes().get(IRON_PICKAXE);
+        return recipe == null ? 0 : recipe.cost(IRON_INGOT);
+    }
+
     private static Goal automatic(Observation s, Profile p, Route route) {
-        if (p.knows(Mark.DRAGON)) return null;
         if (s.dimension() == Dimension.END || s.dimension() == Dimension.NETHER) return Goal.DRAGON;
         if (!s.overworld()) return null;
         if (s.has(ENDER_EYE) || s.has(BLAZE_POWDER) || s.has(BLAZE_ROD)
@@ -66,9 +81,11 @@ public final class Guide {
         }
         if (p.knows(Mark.NETHER) || p.knows(Mark.END) || p.knows(Mark.BASE)
                 || (p.knows(Mark.STONE_TOOLS) && !s.has(MINE_IRON) && !s.has(RAW_IRON)
-                && s.count(IRON_INGOT) < 3)) return null;
-        if (!s.has(Kind.SHIELD) && s.count(IRON_INGOT) > 0 && s.count(IRON_INGOT) < 3
-                && !s.has(RAW_IRON) && s.count(PLANKS) >= 6
+                && s.count(IRON_INGOT) < pickCost(s))) return null;
+        Formula shield = s.recipes().get(Kind.SHIELD);
+        if (!s.has(Kind.SHIELD) && shield != null && s.count(IRON_INGOT) > 0
+                && s.count(IRON_INGOT) < pickCost(s) && !s.has(RAW_IRON)
+                && shield.needs(1).entrySet().stream().allMatch(e -> s.count(e.getKey()) >= e.getValue())
                 && s.furnace() == null && !p.knows(Mark.SHIELD))
             return Goal.SHIELD;
         return Goal.MINING;

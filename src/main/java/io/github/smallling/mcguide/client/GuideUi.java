@@ -10,23 +10,23 @@ import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.PressableWidget;
 import net.minecraft.text.Text;
 
-final class GuideUi {
-    static final int GOLD = 0xffffd582;
-    static final int WHITE = 0xfff3f9f4;
-    static final int GREEN = 0xff88e0bd;
-    static final int MUTED = 0xffabc7bf;
-    static final int INK = 0xff102925;
-    static final int LINE = 0xff40615a;
-    static final int RED = 0xffff9675;
+public final class GuideUi {
+    public static final int GOLD = 0xffffd582;
+    public static final int WHITE = 0xfff3f9f4;
+    public static final int GREEN = 0xff88e0bd;
+    public static final int MUTED = 0xffabc7bf;
+    public static final int INK = 0xff102925;
+    public static final int LINE = 0xff40615a;
+    public static final int RED = 0xffff9675;
 
     private GuideUi() {}
 
-    static String fit(TextRenderer font, String value, int width) {
+    public static String fit(TextRenderer font, String value, int width) {
         if (font.getWidth(value) <= width) return value;
         return font.trimToWidth(value, Math.max(0, width - font.getWidth("…"))) + "…";
     }
 
-    static void compass(DrawContext ctx, int x, int y, int color) {
+    public static void compass(DrawContext ctx, int x, int y, int color) {
         ctx.fill(x + 2, y, x + 7, y + 1, color);
         ctx.fill(x + 2, y + 8, x + 7, y + 9, color);
         ctx.fill(x, y + 2, x + 1, y + 7, color);
@@ -39,11 +39,11 @@ final class GuideUi {
     }
 
     static void hud(DrawContext ctx, MinecraftClient client, GuideSession session, Step step,
-                    String binding, boolean furnace) {
+                    String binding, boolean furnace, boolean idle) {
         TextRenderer font = client.textRenderer;
         int screenWidth = ctx.getScaledWindowWidth(), screenHeight = ctx.getScaledWindowHeight();
         boolean alert = step.tone() == Step.Tone.ALERT;
-        String key = furnace ? "" : "[" + fit(font, binding, 45) + "] " + (session.idle() && !alert ? "需要做法？" : "详情");
+        String key = furnace ? "" : "[" + fit(font, binding, 45) + "] " + (idle && !alert ? "需要做法？" : "详情");
         int color = switch (step.tone()) {
             case ALERT -> RED;
             case DONE -> GREEN;
@@ -67,17 +67,18 @@ final class GuideUi {
         ctx.fill(x, y, x + w, y + h, alert ? 0xf23b201f : 0xef102925);
         ctx.fill(x, y, x + 2, y + h, color);
         compass(ctx, x + 8, y + 6, color);
-        ctx.drawText(font, step.title(), x + 22, y + 6, color, false);
-        ctx.drawText(font, step.count(), x + w - 8 - font.getWidth(step.count()), y + 6, color, false);
+        String count = fit(font, step.count(), w / 2 - 4);
+        ctx.drawText(font, fit(font, step.title(), w - 36 - font.getWidth(count)), x + 22, y + 6, color, false);
+        ctx.drawText(font, count, x + w - 8 - font.getWidth(count), y + 6, color, false);
         ctx.drawText(font, fit(font, step.action(), w - 22 - font.getWidth(key)), x + 8, y + 20, WHITE, true);
         if (!key.isEmpty()) ctx.drawText(font, key, x + w - 8 - font.getWidth(key), y + 20, MUTED, false);
     }
 
-    static final class Button extends PressableWidget {
+    public static final class Button extends PressableWidget {
         private final Runnable action;
         private final boolean selected;
 
-        Button(int x, int y, int w, int h, String text, boolean selected, Runnable action) {
+        public Button(int x, int y, int w, int h, String text, boolean selected, Runnable action) {
             super(x, y, w, h, Text.literal(text));
             this.action = action;
             this.selected = selected;

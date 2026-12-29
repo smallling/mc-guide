@@ -65,8 +65,10 @@ final class Crafting {
                     .craft(recipe, times).with(Choice.LOOKUP, Choice.NEW_TABLE);
         }
         String action = "用" + station + "合成" + (n.isEmpty() ? "" : " " + n) + kind.label;
-        if (kind == PLANKS) action = "把 " + times + " 块原木做成木板";
-        if (kind == BLAZE_POWDER) action = "把 " + times + " 根烈焰棒分解成烈焰粉";
+        if (kind == PLANKS && recipe.needs(1).size() == 1 && recipe.cost(LOG) == 1)
+            action = "把 " + times + " 块原木做成木板";
+        if (kind == BLAZE_POWDER && recipe.needs(1).size() == 1 && recipe.cost(BLAZE_ROD) == 1)
+            action = "把 " + times + " 根烈焰棒分解成烈焰粉";
         return step("craft." + kind.icon, action, "材料已齐", why,
                 "按右图摆进" + station + "合成格，取出成品。" + (times > 1 ? "共做 " + times + " 次。" : ""),
                 next).craft(recipe, times);

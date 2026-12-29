@@ -114,4 +114,44 @@ class SessionTest {
         s.focus = Observation.Focus.TABLE;
         assertEquals("recipe.check.wooden_pickaxe", s.id());
     }
+
+    @Test void replacementRecipeChangesGatheringBeforeThePlayerStartsMining() {
+        s.recipe(IRON_PICKAXE, 1, 1, IRON_INGOT);
+        s.add(IRON_INGOT).add(PLANKS, 6);
+        assertEquals("craft.iron_pickaxe", s.id());
+        s.recipe(IRON_PICKAXE, 1, 2, IRON_INGOT, IRON_INGOT, IRON_INGOT, IRON_INGOT);
+        s.clear().add(IRON_INGOT, 2).add(MINE_IRON);
+        assertEquals("铁锭 2/4", s.update().count());
+        s.recipes.remove(IRON_PICKAXE);
+        assertEquals("recipe.check.iron_pickaxe", s.id());
+        s.session.select(Goal.SHIELD);
+        s.recipe(Kind.SHIELD, 1, 1, PLANKS);
+        s.clear().add(RAW_IRON, PLANKS);
+        assertEquals("craft.shield", s.id());
+    }
+
+    @Test void refitKeepsOriginalIntentEvenOnReconnect() {
+        session.select(Goal.BUILD);
+        s.add(MINE_DIAMOND, FOOD).update();
+        session.die();
+        assertEquals("recover.choose", s.clear().id());
+        session.choose(Choice.REFIT);
+        assertEquals("wood.log", s.id());
+        assertTrue(session.detail().choices().contains(Choice.RESUME));
+        assertEquals(Goal.BUILD, s.profile.goal());
+        assertEquals("build.plan", s.add(MINE_DIAMOND).id());
+        assertFalse(session.interrupted());
+        GuideSession rejoined = new GuideSession(s.profile);
+        rejoined.update(s.state(), Optional.empty());
+        assertEquals("build.plan", rejoined.detail().id());
+    }
+
+    @Test void finishingTheAdventureLeavesAutoQuietButStillProtectsThePlayer() {
+        s.profile.mark(Profile.Mark.DRAGON);
+        s.time = 12000;
+        s.food = 4;
+        assertNull(s.update());
+        session.tick(new Safety.Vitals(16, 20, 300, 300, false, true));
+        assertEquals("danger.fire", session.visible().id());
+    }
 }

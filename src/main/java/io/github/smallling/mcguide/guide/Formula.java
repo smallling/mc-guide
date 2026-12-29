@@ -18,6 +18,7 @@ public record Formula(Kind output, int yield, int width, List<Kind> cells) {
 
     public int height() { return cells.size() / width; }
     public boolean table() { return width > 2 || height() > 2; }
+    public int cost(Kind ingredient) { return Collections.frequency(cells, ingredient); }
 
     public int batches(int missing) {
         return Math.ceilDiv(Math.max(missing, 0), yield);

@@ -1,6 +1,8 @@
 package io.github.smallling.mcguide.client;
 
 import io.github.smallling.mcguide.guide.GuideSession;
+import io.github.smallling.mcguide.guide.GuideOverlay;
+import io.github.smallling.mcguide.guide.HintSlot;
 import io.github.smallling.mcguide.guide.Profile;
 import io.github.smallling.mcguide.guide.Safety;
 import io.github.smallling.mcguide.guide.Step;
@@ -32,12 +34,31 @@ import java.nio.file.Path;
 public final class GuideClient {
     private static GuideClient instance;
 
-    /** Current, unsuppressed survival advice. Only access from the client thread. */
+    /** Current recommendation. Only access these methods on the client thread. */
     public static Step currentHint() {
         return instance == null || !instance.enabled || instance.session == null
-                ? null : instance.session.visible();
+                ? null : instance.slot.visible(instance.session);
     }
 
+    /** May also be called from a paused screen following an explicit player action. */
+    public static boolean track(GuideOverlay overlay) {
+        return instance != null && instance.slot.attach(overlay, instance.session);
+    }
+
+    public static void stop(GuideOverlay overlay) {
+        if (instance != null && instance.slot.owns(overlay)) instance.slot.detach();
+    }
+
+    /** Optional world rendering has the same visibility restrictions as the HUD. */
+    public static boolean showing(GuideOverlay overlay) {
+        if (instance == null || !instance.enabled || !instance.slot.owns(overlay)
+                || instance.session == null || !instance.slot.active(instance.session)) return false;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        return mc.currentScreen == null && !mc.options.hudHidden && mc.player == instance.player
+                && mc.player != null && mc.player.isAlive();
+    }
+
+    private final HintSlot slot = new HintSlot();
     private final KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.mcguide.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.mcguide"));
     private GuideSession session;
@@ -68,6 +89,7 @@ public final class GuideClient {
     }
 
     private void invalidate() {
+        slot.detach();
         enabled = false;
         player = null;
         reader = new ClientObservation();
@@ -106,7 +128,10 @@ public final class GuideClient {
         while (key.wasPressed()) open = true;
         enabled = false;
         if (mc.player == null || mc.world == null || mc.interactionManager == null
-                || mc.interactionManager.getCurrentGameMode() != GameMode.SURVIVAL) return;
+                || mc.interactionManager.getCurrentGameMode() != GameMode.SURVIVAL) {
+            slot.detach();
+            return;
+        }
         if (mc.player != player) {
             player = mc.player;
             age = stableTicks = 0;
@@ -139,11 +164,12 @@ public final class GuideClient {
             if (mc.getNetworkHandler() != null)
                 Advancements.observe(mc.getNetworkHandler().getAdvancementHandler(), session.profile());
             session.update(state, player.getLastDeathPos().map(GuideClient::describe));
+            slot.refresh(session);
             if (stationAnchor == null) stationAnchor = player.getBlockPos();
         }
         enabled = session.state() != null;
         if (age % 100 == 0) store.save(session.profile());
-        if (open && enabled && mc.currentScreen == null) {
+        if (open && enabled && mc.currentScreen == null && !slot.open(session)) {
             mc.setScreen(new GuideScreen(session, key, store.persistent(), this::reset));
         }
     }
@@ -160,10 +186,11 @@ public final class GuideClient {
         if (!enabled || session == null || mc.player == null || mc.options.hudHidden
                 || !mc.player.isAlive() || mc.player != player) return;
         if (!furnace && mc.currentScreen != null) return;
-        Step step = session.visible();
+        Step step = slot.visible(session);
         if (step == null) return;
         if (furnace && (session.state().furnace() == null || !step.id().startsWith("iron.")
                 && !step.id().startsWith("fuel") && step.tone() != Step.Tone.ALERT)) return;
-        GuideUi.hud(ctx, mc, session, step, key.getBoundKeyLocalizedText().getString(), furnace);
+        GuideUi.hud(ctx, mc, session, step, key.getBoundKeyLocalizedText().getString(), furnace,
+                !slot.active(session) && session.idle());
     }
 }
