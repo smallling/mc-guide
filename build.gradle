@@ -38,7 +38,7 @@ def addonBundle = tasks.register('buildAddons') {
 // Loom adds every registered source set to the remapper. Keep the default project independent.
 def includeAddons = project.hasProperty('addons') || project.hasProperty('guideAddons') ||
         gradle.startParameter.taskNames.any { it.tokenize(':').last() in [
-                'buildAddons', 'addonTest', 'remapProjectsJar', 'remapQuestionsJar',
+                'buildAddons', 'playtestZip', 'addonTest', 'remapProjectsJar', 'remapQuestionsJar',
                 'compileProjectsJava', 'compileQuestionsJava', 'compileAddonTestJava'
         ] }
 if (includeAddons) {
@@ -85,10 +85,36 @@ if (includeAddons) {
         useJUnitPlatform()
     }
     addonBundle.configure { dependsOn 'addonTest', addons*.remap }
+    // Select the outputs of these exact tasks, never every file left in build/libs after upgrades.
+    tasks.register('playtestZip', Zip) {
+        group = 'distribution'
+        description = 'Test and package the current player JARs, with optional clients kept separate.'
+        dependsOn tasks.named('build'), addonBundle
+        archiveClassifier = 'playtest'
+        destinationDirectory = layout.buildDirectory.dir('distributions')
+        reproducibleFileOrder = true
+        preserveFileTimestamps = false
+        duplicatesStrategy = DuplicatesStrategy.FAIL
+        from(tasks.named('remapJar').flatMap { it.archiveFile }) { into 'core' }
+        addons.each { addon ->
+            from(addon.remap.flatMap { it.archiveFile }) { into 'optional' }
+        }
+        from('README.md', 'CHANGELOG.md', 'INSTALL.txt')
+        from('docs') { into 'docs' }
+    }
 }
 
 // Opt-in integrated client test. Its initializer is never included in remapJar.
 if (project.hasProperty('guideSmoke')) {
+    def modes = ['Soak', 'Recovery', 'Redstone', 'Iron', 'Mobs', 'Rejoin', 'Uninstall', 'Browse', 'Idle']
+            .findAll { project.hasProperty("guide${it}") }
+    if (modes.size() > 1) throw new GradleException('Run one smoke scenario at a time.')
+    def withAddons = project.hasProperty('guideAddons')
+    def scenario = modes ? modes.first().toLowerCase(Locale.ROOT) : withAddons ? 'extended' : 'default'
+    if ((scenario in ['browse', 'idle']) && !withAddons)
+        throw new GradleException('Use -PguideAddons for the browse or idle scenario.')
+    if (scenario == 'uninstall' && withAddons)
+        throw new GradleException('Run the uninstall scenario without -PguideAddons.')
     sourceSets {
         smoke {
             compileClasspath += main.output + main.compileClasspath
@@ -97,6 +123,9 @@ if (project.hasProperty('guideSmoke')) {
     }
     if (project.hasProperty('guideAddons')) {
         sourceSets.smoke.runtimeClasspath += sourceSets.projects.output + sourceSets.questions.output
+    }
+    tasks.named('processSmokeResources') {
+        from('src/projects/resources/assets/mcguide_projects/layouts.json') { into 'mcguide-qa' }
     }
     loom {
         mods {
@@ -113,9 +142,8 @@ if (project.hasProperty('guideSmoke')) {
                 source sourceSets.smoke
                 runDir "build/guide-smoke"
                 vmArg "-Dmcguide.smoke=true"
-                if (project.hasProperty('guideSoak')) vmArg "-Dmcguide.soak=true"
-                if (project.hasProperty('guideRecovery')) vmArg "-Dmcguide.recovery=true"
-                if (project.hasProperty('guideAddons')) vmArg "-Dmcguide.extended=true"
+                if (!(scenario in ['default', 'idle'])) vmArg "-Dmcguide.${scenario}=true"
+                if (scenario == 'uninstall') vmArg "-Dmcguide.sample=${project.property('guideUninstall')}"
                 vmArg "-Xmx3G"
                 programArgs "--username", "GuideTester", "--width", "1100", "--height", "720"
             }

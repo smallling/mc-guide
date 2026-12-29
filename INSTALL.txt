@@ -1,0 +1,17 @@
+MC Guide 试玩包 · Minecraft Java 版 1.21.1 · Fabric 客户端
+
+1. 先解压，在启动器中选择 Java 21、游戏 1.21.1 和 Fabric Loader 0.16.14。
+2. 关闭游戏，打开该实例的 mods 文件夹，移出旧版 MC Guide 和旧扩展。
+3. 放入适用于 1.21.1 的 Fabric API，已测试版本为 0.116.5+1.21.1。
+   https://modrinth.com/mod/fabric-api/versions?g=1.21.1
+4. 从 core 文件夹复制核心 JAR。只装核心就能使用离线生存指导。
+5. 如需进阶工程，从 optional 复制文件名含 projects 的 JAR。
+   如需主动问答，从 optional 复制文件名含 questions 的 JAR。
+   两者各自可选，需要与核心版本完全一致。服务和密钥不包含在内。
+6. 进入单人生存。按 G 看做法、目标和偏好设置，按 Esc 或 G 返回。
+   安装工程包后按 B 浏览，点击“追踪工程”才切换提示，点击“暂停追踪”恢复主线。
+   安装问答包后按 U，只有配置服务并同意本次发送后才会联网提问。
+
+不要把整个压缩包、文件夹或源码压缩包放进 mods。服务端无需安装。
+首次试玩建议使用新世界或备份存档。停用时先关闭游戏，再移出相应 JAR。
+详细用法见 docs/playtest.md，验证结果与限制见 docs/verification.md。

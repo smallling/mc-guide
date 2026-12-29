@@ -45,6 +45,11 @@ public final class SmokeClient implements ClientModInitializer {
     private SoakTest soak;
     private AddonExercise addons;
     private RecoveryExercise recovery;
+    private RedstoneExercise redstone;
+    private IronExercise iron;
+    private MobExercise mobs;
+    private RejoinExercise rejoin;
+    private final boolean browse = Boolean.getBoolean("mcguide.browse");
 
     @Override public void onInitializeClient() {
         if (!Boolean.getBoolean("mcguide.smoke") ||
@@ -53,11 +58,24 @@ public final class SmokeClient implements ClientModInitializer {
         if (Boolean.getBoolean("mcguide.soak")) soak = new SoakTest();
         if (Boolean.getBoolean("mcguide.extended")) addons = new AddonExercise();
         if (Boolean.getBoolean("mcguide.recovery")) recovery = new RecoveryExercise();
+        if (Boolean.getBoolean("mcguide.redstone")) redstone = new RedstoneExercise();
+        if (Boolean.getBoolean("mcguide.iron")) iron = new IronExercise();
+        if (Boolean.getBoolean("mcguide.mobs")) mobs = new MobExercise();
+        if (Boolean.getBoolean("mcguide.rejoin")) rejoin = new RejoinExercise(world);
+        if (Boolean.getBoolean("mcguide.uninstall")) rejoin = RejoinExercise.uninstall();
         ClientTickEvents.END_CLIENT_TICK.register(this::run);
     }
 
+    static void createWorld(MinecraftClient mc, String name) {
+        LevelInfo level = new LevelInfo(name, GameMode.SURVIVAL, false, Difficulty.PEACEFUL,
+                false, new GameRules(), DataConfiguration.SAFE_MODE);
+        mc.createIntegratedServerLoader().createAndStart(name, level, new GeneratorOptions(918236L, false, false),
+                registries -> registries.get(RegistryKeys.WORLD_PRESET).getOrThrow(WorldPresets.FLAT)
+                        .createDimensionsRegistryHolder(), mc.currentScreen);
+    }
+
     private void run(MinecraftClient mc) {
-        if (++ticks > (soak == null ? 6000 : 45000))
+        if (++ticks > (soak != null ? 45000 : iron != null || mobs != null ? 17500 : 6000))
             throw new AssertionError("Timed out at " + frame + " on " + mc.currentScreen);
         if (!launched) {
             if (mc.currentScreen instanceof AccessibilityOnboardingScreen screen) {
@@ -72,11 +90,11 @@ public final class SmokeClient implements ClientModInitializer {
             mc.options.getMaxFps().setValue(30);
             mc.options.getGuiScale().setValue(2);
             mc.onResolutionChanged();
-            LevelInfo level = new LevelInfo(world, GameMode.SURVIVAL, false, Difficulty.PEACEFUL,
-                    false, new GameRules(), DataConfiguration.SAFE_MODE);
-            mc.createIntegratedServerLoader().createAndStart(world, level, new GeneratorOptions(918236L, false, false),
-                    registries -> registries.get(RegistryKeys.WORLD_PRESET).getOrThrow(WorldPresets.FLAT)
-                            .createDimensionsRegistryHolder(), mc.currentScreen);
+            if (rejoin == null || !rejoin.reopen(mc)) createWorld(mc, world);
+            return;
+        }
+        if (rejoin != null) {
+            rejoin.tick(mc);
             return;
         }
         if (mc.player == null || mc.world == null || mc.getServer() == null
@@ -102,6 +120,19 @@ public final class SmokeClient implements ClientModInitializer {
             recovery.tick(mc);
             return;
         }
+        if (redstone != null && frame >= 50) {
+            redstone.tick(mc);
+            return;
+        }
+        if (iron != null && frame >= 50) {
+            iron.tick(mc);
+            return;
+        }
+        if (mobs != null && frame >= 50) {
+            mobs.tick(mc);
+            return;
+        }
+        if (browse) browse(mc, frame + 1);
         switch (++frame) {
             case 50 -> capture(mc, "01-spawn");
             case 54, 106, 160, 210, 307, 537, 613, 690, 766 -> pressG();
@@ -260,6 +291,38 @@ public final class SmokeClient implements ClientModInitializer {
         }
     }
 
+    // Read several different projects during the same trace, without changing a checkpoint or tracking.
+    private static void browse(MinecraftClient mc, int tick) {
+        switch (tick) {
+            case 26, 135, 184, 505, 585 ->
+                    KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_B, 0));
+            case 34 -> click(mc, "自然刷怪塔");
+            case 143 -> {
+                click(mc, "红石入门");
+                click(mc, "单炉自动熔炉");
+                click(mc, "备料");
+            }
+            case 192 -> {
+                click(mc, "三村民恐慌型刷铁机");
+                click(mc, "排错");
+            }
+            case 513 -> {
+                click(mc, "生产与仓储");
+                click(mc, "漏斗分类仓库");
+                click(mc, "读数与图纸");
+                click(mc, "查看参考布局");
+            }
+            case 593 -> {
+                click(mc, "苦力怕火药塔");
+                click(mc, "现场");
+            }
+            case 41, 150, 199, 520, 600 -> {
+                click(mc, "返回游戏");
+                System.out.println("MCGUIDE BROWSE " + tick);
+            }
+        }
+    }
+
     static void pressG() {
         KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_G, 0));
     }
@@ -333,6 +396,8 @@ public final class SmokeClient implements ClientModInitializer {
         if (guide.currentStep() == null || !guide.currentStep().id().equals(expected))
             throw new AssertionError("Expected " + expected + ", got " + guide.currentStep());
         System.out.println("MCGUIDE CHECK " + expected);
+        // Deterministic trace for comparing a bare installation with inactive add-ons.
+        System.out.println("MCGUIDE TRACE " + guide.currentStep());
     }
 
     static void capture(MinecraftClient mc, String name) {

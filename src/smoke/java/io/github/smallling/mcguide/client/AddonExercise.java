@@ -15,6 +15,7 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
 import org.lwjgl.glfw.GLFW;
 
 import static io.github.smallling.mcguide.client.SmokeClient.*;
@@ -26,8 +27,13 @@ final class AddonExercise {
     private static final Direction[] FACES = {Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST};
     private volatile int received;
     private boolean checking;
+    private boolean traveling;
 
     void tick(MinecraftClient mc) {
+        if (traveling) {
+            if (!mc.world.getRegistryKey().equals(World.NETHER)) return;
+            traveling = false;
+        }
         if (checking) {
             if (received < 0) throw new AssertionError("Unexpected iron quantity");
             if (received != 1) {
@@ -104,11 +110,22 @@ final class AddonExercise {
                 capture(mc, "a05-stock");
                 click(mc, "返回游戏");
             }
+            case 170 -> mc.player.setPitch(-15f);
             case 182 -> {
                 expect("work.smelter.piece.fuel");
                 if (!GuideClient.currentHint().action().contains("调整")) throw new AssertionError(GuideClient.currentHint());
                 capture(mc, "a06-marker");
                 inventory(mc, new ItemStack(Items.IRON_PICKAXE));
+                occlude(mc, true);
+            }
+            case 203 -> {
+                if (rotation != 0) break;
+                var step = GuideClient.currentHint();
+                if (step == null || !step.action().startsWith("换个角度"))
+                    throw new AssertionError("Hidden block exposed: " + step);
+                capture(mc, "a06-hidden");
+                System.out.println("MCGUIDE OCCLUSION PASS");
+                occlude(mc, false);
                 correct(mc);
             }
             case 231 -> {
@@ -151,6 +168,15 @@ final class AddonExercise {
             case 605 -> key(GLFW.GLFW_KEY_B);
             case 616 -> {
                 click(mc, "生产与仓储");
+                click(mc, "漏斗分类仓库");
+                click(mc, "读数与图纸");
+                click(mc, "查看参考布局");
+                click(mc, "升高一层");
+                click(mc, "升高一层");
+            }
+            case 624 -> {
+                capture(mc, "a10-layout");
+                click(mc, "目录");
                 click(mc, "合成器压铁块");
                 click(mc, "追踪工程");
             }
@@ -196,6 +222,47 @@ final class AddonExercise {
             }
             case 815 -> {
                 expect("build.plan");
+                key(GLFW.GLFW_KEY_B);
+            }
+            case 825 -> {
+                click(mc, "三村民恐慌型刷铁机");
+                click(mc, "追踪工程");
+            }
+            case 847 -> {
+                expect("work.panic.rules");
+                key(GLFW.GLFW_KEY_B);
+            }
+            case 858 -> {
+                click(mc, "现场");
+                click(mc, "查看五村民交流型刷铁机");
+                click(mc, "下一步");
+                click(mc, "追踪工程");
+            }
+            case 884 -> {
+                expect("work.social.stage");
+                var server = mc.getServer();
+                server.execute(() -> server.getPlayerManager().getPlayerList().getFirst().setOnFireForTicks(45));
+            }
+            case 907 -> {
+                expect("danger.fire");
+                capture(mc, "a14-interrupt");
+            }
+            case 1028 -> {
+                expect("work.social.stage");
+                traveling = true;
+                var server = mc.getServer();
+                server.execute(() -> {
+                    var world = server.getWorld(World.NETHER);
+                    var player = server.getPlayerManager().getPlayerList().getFirst();
+                    var pos = new BlockPos(50, 100, 0);
+                    world.setBlockState(pos.down(), Blocks.STONE.getDefaultState());
+                    for (int i = 0; i < 3; i++) world.setBlockState(pos.up(i), Blocks.AIR.getDefaultState());
+                    player.teleport(world, 50.5, 100, .5, 0, 0);
+                });
+            }
+            case 1070 -> {
+                expect("build.plan");
+                System.out.println("MCGUIDE DETACH PASS");
                 pass(mc);
             }
         }
@@ -238,6 +305,12 @@ final class AddonExercise {
             player.teleport(world, feet.getX() + .5, feet.getY(), feet.getZ() + .5,
                     face.getOpposite().asRotation(), 20f);
         });
+    }
+
+    private void occlude(MinecraftClient mc, boolean cover) {
+        var server = mc.getServer();
+        server.execute(() -> server.getOverworld().setBlockState(origin.up(2).east().south(),
+                (cover ? Blocks.STONE : Blocks.AIR).getDefaultState()));
     }
 
     private void correct(MinecraftClient mc) {
