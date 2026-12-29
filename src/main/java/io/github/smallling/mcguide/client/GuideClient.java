@@ -127,6 +127,8 @@ public final class GuideClient {
         if (age >= 10 && stableTicks >= 2 && !blocked &&
                 (session.state() == null || changed || age % (furnace ? 2 : 10) == 0 || open)) {
             var state = reader.read(mc);
+            if (mc.getNetworkHandler() != null)
+                Advancements.observe(mc.getNetworkHandler().getAdvancementHandler(), session.profile());
             session.update(state, player.getLastDeathPos().map(GuideClient::describe));
             if (stationAnchor == null) stationAnchor = player.getBlockPos();
         }

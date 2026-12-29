@@ -13,7 +13,8 @@ public record Step(String id, String title, String action, String count, String 
         RESUME("接续目标"), PORTAL("已有下界门"), FRAME("已有门框"), CAST("用水浇筑"),
         MINE("采黑曜石"), FORTRESS("找到下界要塞"), STRONGHOLD("找到要塞"),
         SLOTS("登记空槽"), LIT("末地门已开"), DRAGON("已击败龙"), READY("已准备好"),
-        MORE("增加目标量"), LESS("减少目标量"), FINISH("已完成"), NEXT("下一步"), SKIP("略过此步");
+        RETURN("准备返程"), MORE("增加目标量"), LESS("减少目标量"), FINISH("已完成"),
+        NEXT("下一步"), SKIP("略过此步"), FIND("重新定位"), SWAP("重新选路");
 
         public final String label;
         Choice(String label) { this.label = label; }

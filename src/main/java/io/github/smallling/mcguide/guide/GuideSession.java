@@ -79,6 +79,12 @@ public final class GuideSession {
         if (last != null && now.count(Kind.IRON_INGOT) > last.count(Kind.IRON_INGOT)
                 && now.furnace() == null) route.checkFurnace = false;
         if (now.focus() == Observation.Focus.PORTAL && now.overworld()) route.portal = true;
+        if (now.focus() == Observation.Focus.FRAME || now.focus() == Observation.Focus.FILLED_FRAME)
+            route.stronghold = true;
+        // Losing an eye could mean placement, dropping or storage. It is not proof of filling a frame.
+        if (last != null && route.slots > 0 && now.count(Kind.ENDER_EYE) < last.count(Kind.ENDER_EYE))
+            route.slots = -1;
+        if (now.focus() == Observation.Focus.END_PORTAL && now.overworld()) route.slots = 0;
         profile.observe(now);
         last = now;
         recalculate(false);
@@ -162,7 +168,10 @@ public final class GuideSession {
     public void slots(int n) {
         if (n < -1 || n > 12) throw new IllegalArgumentException("Invalid slot count");
         route.slots = n;
-        if (n >= 0) profile.mark(Mark.STRONGHOLD);
+        if (n >= 0) {
+            profile.mark(Mark.STRONGHOLD);
+            route.stronghold = true;
+        }
         if (n == 0) profile.mark(Mark.PORTAL_LIT);
         if (n > 0) profile.forget(Mark.PORTAL_LIT);
         resetPrompt();
@@ -186,14 +195,25 @@ public final class GuideSession {
             case FRAME -> route.frame = true;
             case CAST -> { route.cast = true; route.mine = false; }
             case MINE -> { route.mine = true; route.cast = false; }
-            case FORTRESS -> profile.mark(Mark.FORTRESS);
-            case STRONGHOLD -> profile.mark(Mark.STRONGHOLD);
+            case FORTRESS -> { profile.mark(Mark.FORTRESS); route.fortress = true; }
+            case STRONGHOLD -> { profile.mark(Mark.STRONGHOLD); route.stronghold = true; }
             case SLOTS -> { return; } // UI opens a numeric choice
             case LIT -> slots(0);
             case DRAGON -> profile.mark(Mark.DRAGON);
             case READY -> route.ready = true;
-            case MORE -> route.searchEyes = Math.min(16, route.searchEyes + 1);
-            case LESS -> route.searchEyes = Math.max(1, route.searchEyes - 1);
+            case RETURN -> route.returnNow = true;
+            case MORE, LESS -> {
+                int change = choice == Choice.MORE ? 1 : -1;
+                if ((last != null && last.dimension() == Observation.Dimension.NETHER) || profile.goal() == Goal.BLAZE)
+                    route.powderTarget = Math.clamp(route.powderTarget + change, 1, 32);
+                else route.searchEyes = Math.clamp(route.searchEyes + change, 1, 16);
+            }
+            case FIND -> {
+                route.stronghold = false;
+                route.slots = -1;
+                route.phase = 1;
+            }
+            case SWAP -> route.cast = route.mine = route.portal = route.frame = false;
             case FINISH -> { select(Goal.FREE); return; }
             case NEXT, SKIP -> route.phase++;
         }

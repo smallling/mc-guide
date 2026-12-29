@@ -105,7 +105,8 @@ final class GuideScreen extends Screen {
     }
 
     private void goals(int col) {
-        Goal[] goals = {Goal.AUTO, Goal.MINING, Goal.SHIELD, Goal.SHELTER, Goal.FOOD, Goal.FREE};
+        Goal[] goals = {Goal.AUTO, Goal.MINING, Goal.SHIELD, Goal.SHELTER, Goal.FOOD, Goal.GEAR,
+                Goal.DIAMOND, Goal.ENCHANT, Goal.NETHER, Goal.BLAZE, Goal.STRONGHOLD, Goal.DRAGON, Goal.FREE};
         int row = Math.min(32, (h - 63) / Math.ceilDiv(goals.length, 3));
         for (int i = 0; i < goals.length; i++) {
             Goal goal = goals[i];

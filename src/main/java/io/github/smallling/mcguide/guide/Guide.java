@@ -1,6 +1,7 @@
 package io.github.smallling.mcguide.guide;
 
 import static io.github.smallling.mcguide.guide.Kind.*;
+import static io.github.smallling.mcguide.guide.Observation.Dimension;
 import static io.github.smallling.mcguide.guide.Observation.Focus;
 import static io.github.smallling.mcguide.guide.Profile.Mark;
 import static io.github.smallling.mcguide.guide.Step.Choice;
@@ -20,7 +21,7 @@ public final class Guide {
             if (s.focus() == Focus.DIAMOND_ORE && !s.holdingSuitableTool()) return diamondWarning(s);
             if (s.furnace() != null && s.furnace().iron() > 0)
                 return new Crafting(s, p, route, "收取铁锭").iron(3);
-            goal = automatic(s, p);
+            goal = automatic(s, p, route);
             if (goal == null) return null;
             if (route.alternate.equals("mining")) goal = Goal.SHIELD;
             else if (route.alternate.equals("shield")) goal = Goal.MINING;
@@ -43,17 +44,24 @@ public final class Guide {
             }
             case SHELTER -> p.knows(Mark.BASE) || route.settled ? done(goal, "落脚处已确认") : night(s);
             case FOOD -> food(s, p, route, false);
+            case GEAR, DIAMOND, ENCHANT, NETHER, BLAZE, STRONGHOLD, DRAGON ->
+                    new Adventure(s, p, route, goal).suggest();
             default -> null;
         };
     }
 
-    private static Goal automatic(Observation s, Profile p) {
+    private static Goal automatic(Observation s, Profile p, Route route) {
         if (p.knows(Mark.DRAGON)) return null;
+        if (s.dimension() == Dimension.END || s.dimension() == Dimension.NETHER) return Goal.DRAGON;
         if (!s.overworld()) return null;
+        if (s.has(ENDER_EYE) || s.has(BLAZE_POWDER) || s.has(BLAZE_ROD)
+                || p.knows(Mark.STRONGHOLD) || p.knows(Mark.PORTAL_LIT) || p.knows(Mark.END)
+                || p.knows(Mark.NETHER) || route.stronghold || route.portal || route.frame
+                || s.focus() == Focus.PORTAL || s.count(OBSIDIAN) >= 10) return Goal.DRAGON;
         if (s.has(MINE_DIAMOND) || p.knows(Mark.IRON_TOOLS)) {
             if (!s.has(Kind.SHIELD) && !p.knows(Mark.SHIELD) && !p.knows(Mark.NETHER)
                     && (s.has(MINE_DIAMOND) || s.has(IRON_INGOT))) return Goal.SHIELD;
-            return null;
+            return s.has(MINE_DIAMOND) || s.has(Kind.SHIELD) ? Goal.NETHER : null;
         }
         if (p.knows(Mark.NETHER) || p.knows(Mark.END) || p.knows(Mark.BASE)
                 || (p.knows(Mark.STONE_TOOLS) && !s.has(MINE_IRON) && !s.has(RAW_IRON)

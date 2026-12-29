@@ -5,6 +5,9 @@
   "name": "MC Guide",
   "description": "Minecraft Java 版客户端游戏指导助手",
   "environment": "client",
+  "mixins": [
+    { "config": "mcguide.client.mixins.json", "environment": "client" }
+  ],
   "entrypoints": {
     "client": ["io.github.smallling.mcguide.McGuideClient"]
   },

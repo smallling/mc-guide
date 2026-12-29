@@ -5,6 +5,14 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.entity.FurnaceBlockEntity;
+import net.minecraft.client.gui.widget.PressableWidget;
+import net.minecraft.client.tutorial.TutorialStep;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
 import net.minecraft.client.gui.screen.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screen.DownloadingTerrainScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
@@ -33,6 +41,7 @@ public final class SmokeClient implements ClientModInitializer {
     private boolean launched;
     private int ticks;
     private int frame;
+    private RegistryKey<World> waitingFor;
 
     @Override public void onInitializeClient() {
         if (!FabricLoader.getInstance().isDevelopmentEnvironment() || !Boolean.getBoolean("mcguide.smoke"))
@@ -66,9 +75,16 @@ public final class SmokeClient implements ClientModInitializer {
                 || mc.currentScreen instanceof DownloadingTerrainScreen || mc.getOverlay() != null) return;
         if (!mc.getServer().getSaveProperties().getLevelName().equals(world))
             throw new AssertionError("Unexpected world");
+        if (waitingFor != null) {
+            // Integrated-server chunk generation can take longer than several seconds on CI.
+            if (!mc.world.getRegistryKey().equals(waitingFor)) return;
+            waitingFor = null;
+        }
+        if (frame == 0) mc.getTutorialManager().setStep(TutorialStep.NONE);
+        mc.getToastManager().clear();
         switch (++frame) {
             case 50 -> capture(mc, "01-spawn");
-            case 54, 106, 160, 210 -> KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_G, 0));
+            case 54, 106, 160, 210, 307, 537, 613, 690, 766 -> pressG();
             case 65 -> detail(mc, "wood.log", "02-open");
             case 70 -> {
                 dismiss(mc);
@@ -108,11 +124,148 @@ public final class SmokeClient implements ClientModInitializer {
                 capture(mc, "07-small");
                 dismiss(mc);
             }
-            case 298 -> {
+            case 305 -> mc.options.hudHidden = true;
+            case 317 -> {
+                click(mc, "选择目标");
+                click(mc, "优先下矿");
+                detail(mc, "done.MINING", "08-mining");
+                dismiss(mc);
+                mc.options.hudHidden = false;
+                inventory(mc, new ItemStack(Items.IRON_INGOT, 2), new ItemStack(Items.STONE_PICKAXE),
+                        new ItemStack(Items.COAL), new ItemStack(Items.RAW_IRON));
+            }
+            case 326 -> {
+                var server = mc.getServer();
+                server.execute(() -> {
+                    var player = server.getPlayerManager().getPlayerList().getFirst();
+                    player.equipStack(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+                    player.currentScreenHandler.sendContentUpdates();
+                });
+            }
+            case 342 -> {
+                if (!mc.player.getOffHandStack().isOf(Items.SHIELD))
+                    throw new AssertionError("Test shield not yet synchronized");
+                openFurnace(mc);
+            }
+            case 365 -> {
+                var current = new ClientObservation().read(mc);
+                if (current.furnace() == null || !current.furnace().inputEmpty()
+                        || !current.has(Kind.SHIELD) || current.count(Kind.IRON_INGOT) != 2)
+                    throw new AssertionError("Off-hand, hotbar or furnace data: " + current.bag() + " " + current.furnace());
+                capture(mc, "09-smelt");
+                feedFurnace(mc, 0, new ItemStack(Items.RAW_IRON));
+            }
+            case 390 -> {
+                var f = new ClientObservation().read(mc).furnace();
+                if (f.raw() != 1 || !f.fuelEmpty() || f.burning()) throw new AssertionError("Input not synchronized");
+                capture(mc, "10-fuel");
+                feedFurnace(mc, 1, new ItemStack(Items.COAL));
+            }
+            case 425 -> {
+                var f = new ClientObservation().read(mc).furnace();
+                if (!f.burning() || f.progress() < 1) throw new AssertionError("No smelting progress");
+                capture(mc, "11-burning");
+            }
+            case 463 -> mc.currentScreen.close();
+            case 490 -> {
+                capture(mc, "12-closed");
+                inventory(mc, new ItemStack(Items.ENDER_EYE, 2), new ItemStack(Items.ENDER_PEARL, 4),
+                        new ItemStack(Items.BLAZE_ROD, 2));
+            }
+            case 546 -> {
+                click(mc, "选择目标");
+                click(mc, "开启末地门");
+                click(mc, "登记空槽");
+                click(mc, "6 格");
+            }
+            case 558 -> {
+                detail(mc, "craft.blaze_powder", "13-eyes");
+                if (((GuideScreen)mc.currentScreen).currentStep().batches() != 2)
+                    throw new AssertionError("Incorrect blaze powder batches");
+                dismiss(mc);
+                inventory(mc, new ItemStack(Items.ENDER_EYE, 3), new ItemStack(Items.ENDER_PEARL, 4),
+                        new ItemStack(Items.BLAZE_POWDER, 4));
+            }
+            case 627 -> {
+                detail(mc, "craft.ender_eye", "14-pearls");
+                if (((GuideScreen)mc.currentScreen).currentStep().batches() != 3)
+                    throw new AssertionError("Wrong eye count");
+                click(mc, "选择目标");
+                click(mc, "挑战末影龙");
+                dismiss(mc);
+                travel(mc, World.NETHER);
+            }
+            case 702 -> {
+                detail(mc, "nether.land", "15-nether");
+                dismiss(mc);
+                travel(mc, World.END);
+            }
+            case 778 -> {
+                detail(mc, "dragon.land", "16-end");
+                click(mc, "已准备好");
+                click(mc, "下一步");
+            }
+            case 790 -> {
+                detail(mc, "dragon.fight", "17-dragon");
+                click(mc, "已击败龙");
+                dismiss(mc);
+            }
+            case 810 -> {
                 System.out.println("MCGUIDE SMOKE PASS " + world);
                 mc.scheduleStop();
             }
         }
+    }
+
+    private static void pressG() {
+        KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_G, 0));
+    }
+
+    private static void click(MinecraftClient mc, String label) {
+        for (var child : mc.currentScreen.children()) {
+            if (child instanceof PressableWidget button && button.active && button.getMessage().getString().equals(label)) {
+                button.onPress();
+                return;
+            }
+        }
+        throw new AssertionError("Missing action " + label + " in " + mc.currentScreen);
+    }
+
+    private void travel(MinecraftClient mc, RegistryKey<World> dimension) {
+        waitingFor = dimension;
+        var server = mc.getServer();
+        server.execute(() -> {
+            var destination = server.getWorld(dimension);
+            var player = server.getPlayerManager().getPlayerList().getFirst();
+            var pos = new BlockPos(100, dimension == World.END ? 50 : 110, 0);
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                destination.setBlockState(pos.add(dx, -1, dz), Blocks.OBSIDIAN.getDefaultState());
+                for (int dy = 0; dy < 3; dy++)
+                    destination.setBlockState(pos.add(dx, dy, dz), Blocks.AIR.getDefaultState());
+            }
+            player.teleport(destination, 100.5, pos.getY(), 0.5, 90, 0);
+        });
+    }
+
+    private static void openFurnace(MinecraftClient mc) {
+        var server = mc.getServer();
+        server.execute(() -> {
+            var player = server.getPlayerManager().getPlayerList().getFirst();
+            var world = server.getOverworld();
+            var pos = player.getBlockPos().east();
+            world.setBlockState(pos, Blocks.FURNACE.getDefaultState());
+            player.openHandledScreen((FurnaceBlockEntity)world.getBlockEntity(pos));
+        });
+    }
+
+    private static void feedFurnace(MinecraftClient mc, int slot, ItemStack stack) {
+        var server = mc.getServer();
+        server.execute(() -> {
+            var player = server.getPlayerManager().getPlayerList().getFirst();
+            var pos = player.getBlockPos().east();
+            ((FurnaceBlockEntity)server.getOverworld().getBlockEntity(pos)).setStack(slot, stack);
+            player.currentScreenHandler.sendContentUpdates();
+        });
     }
 
     private static void inventory(MinecraftClient mc, ItemStack... content) {
