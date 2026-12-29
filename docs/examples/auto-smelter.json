@@ -1,0 +1,73 @@
+{
+  "id": "smelter.single",
+  "edition": "java",
+  "gameVersion": "1.21.1",
+  "revision": 1,
+  "title": "单炉自动熔炉",
+  "origin": "成品箱所在格",
+  "front": "south",
+  "axes": ["east", "up", "south"],
+  "steps": [
+    {
+      "key": "out",
+      "block": "minecraft:chest",
+      "pos": [0, 0, 0],
+      "facing": "south",
+      "label": "在原点放成品箱，正面留出取物空间"
+    },
+    {
+      "key": "extract",
+      "block": "minecraft:hopper",
+      "pos": [0, 1, 0],
+      "facing": "down",
+      "feeds": "out",
+      "label": "成品箱上放漏斗，出口朝下对准箱子"
+    },
+    {
+      "key": "furnace",
+      "block": "minecraft:furnace",
+      "pos": [0, 2, 0],
+      "facing": "south",
+      "label": "出料漏斗上放熔炉，正面便于观察"
+    },
+    {
+      "key": "fuel",
+      "block": "minecraft:hopper",
+      "pos": [1, 2, 0],
+      "facing": "west",
+      "feeds": "furnace",
+      "label": "在熔炉侧面接燃料漏斗，出口对准熔炉"
+    },
+    {
+      "key": "fuelBox",
+      "block": "minecraft:chest",
+      "pos": [1, 3, 0],
+      "facing": "south",
+      "label": "在侧面漏斗上放燃料箱"
+    },
+    {
+      "key": "input",
+      "block": "minecraft:hopper",
+      "pos": [0, 3, 0],
+      "facing": "down",
+      "feeds": "furnace",
+      "label": "在熔炉上面接入料漏斗，出口朝下"
+    },
+    {
+      "key": "inputBox",
+      "block": "minecraft:chest",
+      "pos": [0, 4, 0],
+      "facing": "south",
+      "label": "在入料漏斗上放原料箱"
+    }
+  ],
+  "test": {
+    "before": "清空测试通道，三个漏斗都没有被红石锁住",
+    "load": [
+      {"target": "fuelBox", "item": "minecraft:coal", "count": 1},
+      {"target": "inputBox", "item": "minecraft:raw_iron", "count": 1}
+    ],
+    "expect": {"target": "out", "item": "minecraft:iron_ingot", "delta": 1},
+    "confirm": "试烧前后打开同一成品箱核对差值，或由玩家确认"
+  }
+}
