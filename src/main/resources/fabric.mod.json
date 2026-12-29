@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "mcguide",
+  "version": "${version}",
+  "name": "MC Guide",
+  "description": "Minecraft Java 版客户端游戏指导助手",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["io.github.smallling.mcguide.McGuideClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.14",
+    "minecraft": "1.21.1",
+    "java": ">=21"
+  }
+}
