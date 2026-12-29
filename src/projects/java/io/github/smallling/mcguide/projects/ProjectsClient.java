@@ -18,6 +18,9 @@ import net.minecraft.screen.CrafterScreenHandler;
 import net.minecraft.screen.HopperScreenHandler;
 import net.minecraft.text.Text;
 import net.minecraft.util.WorldSavePath;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameMode;
 import org.lwjgl.glfw.GLFW;
 
@@ -29,6 +32,8 @@ public final class ProjectsClient implements ClientModInitializer {
     private final Map<String, SiteBook> books = new HashMap<>();
     private Blueprint blueprint;
     private Layouts layouts;
+    private BlockHitResult entryTarget;
+    private Vec3d entryPosition;
     KeyBinding key;
     List<Project> catalog;
     Tracking tracking;
@@ -41,10 +46,14 @@ public final class ProjectsClient implements ClientModInitializer {
             stop();
             books.clear();
             book = null;
+            entryTarget = null;
+            entryPosition = null;
         });
         ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((mc, world) -> {
             stop();
             book = null;
+            entryTarget = null;
+            entryPosition = null;
         });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean open = false;
@@ -82,9 +91,21 @@ public final class ProjectsClient implements ClientModInitializer {
         });
     }
 
+    // Opening a screen releases sneak. On a paused world the new eye height can shift
+    // the ray to the next block even though the player never moved the mouse.
+    HitResult target(MinecraftClient mc) {
+        if (entryPosition != null && mc.getServer() != null && mc.player != null
+                && mc.player.getPos().squaredDistanceTo(entryPosition) < .01) return entryTarget;
+        return mc.crosshairTarget;
+    }
+
     void open(Tracking active) {
         var mc = MinecraftClient.getInstance();
         if (mc.world == null || mc.player == null) return;
+        if (mc.currentScreen == null) {
+            entryTarget = mc.crosshairTarget instanceof BlockHitResult hit ? hit : null;
+            entryPosition = mc.player.getPos();
+        }
         try {
             if (catalog == null) catalog = Project.load();
             if (book == null) {
@@ -93,7 +114,10 @@ public final class ProjectsClient implements ClientModInitializer {
                         SiteBook.file(FabricLoader.getInstance().getConfigDir(), mc.player.getUuid(),
                                 mc.getServer().getSavePath(WorldSavePath.ROOT), id), catalog));
             }
-            mc.setScreen(new ProjectScreen(this, active));
+            if (active != null && active.build != null) {
+                active.build.save();
+                mc.setScreen(new BuildScreen(this, active.project, active.number));
+            } else mc.setScreen(new ProjectScreen(this, active));
         } catch (RuntimeException | LinkageError ex) {
             failed(ex);
             mc.player.sendMessage(Text.literal("工程手册暂时不可用，已恢复原目标。"), true);

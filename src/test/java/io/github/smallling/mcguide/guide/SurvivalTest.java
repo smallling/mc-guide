@@ -83,6 +83,59 @@ class SurvivalTest {
         assertNotEquals("night.shelter", s.id());
     }
 
+    @Test void repeatedSkyChangesInAShaftDoNotReopenTheNightPrompt() {
+        s.add(BED);
+        s.time = 11007;
+        assertEquals("night.shelter", s.id());
+        // Times from a two-column shaft, with the sky obscured briefly between cuts.
+        for (int t : new int[]{11195, 11277, 11407, 11488, 11803, 11885, 11905}) {
+            s.tick(t - s.time);
+            s.time = t;
+            s.outside = !s.outside;
+            assertNotEquals("night.shelter", s.id(), "world time " + t);
+        }
+        s.outside = true;
+        s.tick(200);
+        s.time += 200;
+        assertEquals("night.shelter", s.id(), "still exposed later in the evening");
+        s.session.choose(Choice.SAFE_NIGHT);
+        s.tick(850);
+        s.time = 12955;
+        assertNotEquals("night.shelter", s.id());
+    }
+
+    @Test void aShelterReminderNeverBlocksGearProgressOrExplicitGoals() {
+        s.time = 11100;
+        s.add(BED);
+        assertEquals("night.shelter", s.id());
+        s.outside = false;
+        s.add(MINE_IRON, MINE_STONE);
+        assertEquals("iron.mine", s.id());
+        s.tick(110);
+        s.outside = true;
+        assertEquals("iron.mine", s.id());
+        s.session.select(Goal.SHELTER);
+        assertEquals("night.shelter", s.id());
+        s.dimension = Dimension.NETHER;
+        assertEquals("night.dimension", s.id());
+    }
+
+    @Test void sleepingThroughDawnClearsTheShortReminderDelay() {
+        s.add(BED);
+        s.time = 12600;
+        assertEquals("night.shelter", s.id());
+        s.outside = false;
+        s.update();
+        // A server can advance the day without 800 client ticks elapsing.
+        s.time = 150;
+        s.tick(5);
+        s.update();
+        s.outside = true;
+        s.time = 11500;
+        s.tick(100);
+        assertEquals("night.shelter", s.id());
+    }
+
     @Test void noBedOutsideOverworldOrPeacefulNightSpam() {
         s.time = 12000;
         s.add(BED);

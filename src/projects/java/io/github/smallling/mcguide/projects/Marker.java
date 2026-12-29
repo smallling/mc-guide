@@ -13,19 +13,30 @@ final class Marker {
     private Marker() {}
 
     static void draw(WorldRenderContext context, Tracking active) {
-        if (active.marker < 0 || active.site.origin == null || active.survey == null
-                || context.consumers() == null || context.matrixStack() == null) return;
-        int turns = active.site.turns;
-        var piece = active.survey.plan().steps().get(active.marker);
-        var pos = SiteReader.block(active.site.origin.plus(piece.offset(turns)));
+        if (active.marker < 0 || context.consumers() == null || context.matrixStack() == null) return;
+        Blueprint.Pos position;
+        Blueprint.Face direction;
+        if (active.build != null) {
+            position = active.build.position();
+            direction = active.build.face();
+        } else {
+            if (active.site.origin == null || active.survey == null) return;
+            int turns = active.site.turns;
+            var piece = active.survey.plan().steps().get(active.marker);
+            position = active.site.origin.plus(piece.offset(turns));
+            direction = piece.face(turns);
+        }
+        var pos = SiteReader.block(position);
         Vec3d camera = context.camera().getPos();
         Vec3d center = Vec3d.ofCenter(pos).subtract(camera);
         if (center.lengthSquared() > 110) return;
         var vertices = context.consumers().getBuffer(RenderLayer.getLines());
         MatrixStack matrices = context.matrixStack();
+        boolean adjust = active.build != null && active.build.reading.problem();
         WorldRenderer.drawBox(matrices, vertices, new Box(pos).expand(.006).offset(camera.negate()),
-                .43f, 1f, .76f, 1f);
-        var offset = piece.face(turns).offset;
+                adjust ? 1f : .43f, adjust ? .49f : 1f, adjust ? .32f : .76f, 1f);
+        if (direction == null) return;
+        var offset = direction.offset;
         Vec3d dir = new Vec3d(offset.x(), offset.y(), offset.z());
         // Keep arrows on the sides of the target cell. The outlet may already touch a solid block.
         Vec3d first = offset.y() == 0 ? new Vec3d(0, 1, 0) : new Vec3d(1, 0, 0);

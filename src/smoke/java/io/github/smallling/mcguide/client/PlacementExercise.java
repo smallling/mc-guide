@@ -1,0 +1,284 @@
+package io.github.smallling.mcguide.client;
+
+import net.minecraft.block.Blocks;
+import net.minecraft.block.EndPortalFrameBlock;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.GameMenuScreen;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.entity.AreaEffectCloudEntity;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.World;
+
+import static io.github.smallling.mcguide.client.SmokeClient.*;
+
+/** Disposable test platform in a world with strongholds. Exercise real use packets and the G menu. */
+final class PlacementExercise {
+    private int ticks = -200;
+    private int waiting;
+    private BlockPos pad, left, right;
+
+    void tick(MinecraftClient mc, SmokeClient smoke) {
+        // Don't spend a gameplay delay waiting for a server inventory packet. The client
+        // can tick well ahead of the integrated server during normal terrain generation.
+        var bag = mc.player.getInventory();
+        boolean ready = switch (ticks) {
+            case -165, -62 -> bag.count(Items.ENDER_EYE) == 14;
+            case -115 -> bag.count(Items.ENDER_EYE) == 13;
+            case 1 -> bag.count(Items.OBSIDIAN) == 10 && mc.world.getBlockState(right).isOf(Blocks.END_PORTAL_FRAME);
+            case 40 -> bag.count(Items.OBSIDIAN) == 9 && mc.world.getBlockState(pad.up()).isOf(Blocks.OBSIDIAN);
+            case 77 -> bag.count(Items.ENDER_EYE) == 2;
+            case 150 -> bag.count(Items.ENDER_EYE) == 1;
+            case 183 -> bag.count(Items.ENDER_EYE) == 0;
+            case 231 -> bag.count(Items.BLAZE_ROD) == 6 && mc.world.getDifficulty() == Difficulty.EASY;
+            case 318 -> bag.count(Items.ENDER_PEARL) == 11;
+            case 369 -> bag.count(Items.ENDER_PEARL) == 12;
+            case 461 -> bag.count(Items.DIAMOND_PICKAXE) == 1;
+            case 501 -> bag.count(Items.BLAZE_POWDER) == 12;
+            case 533 -> mc.player.playerScreenHandler.getSlot(0).getStack().isOf(Items.ENDER_EYE);
+            case 562 -> bag.count(Items.ENDER_EYE) == 12;
+            default -> true;
+        };
+        if (!ready) {
+            if (++waiting > 600) throw new AssertionError("Server state did not arrive at placement step " + ticks);
+            return;
+        }
+        waiting = 0;
+        if (ticks >= 533 && ticks < 580) {
+            var hint = GuideClient.currentHint();
+            if (!(mc.currentScreen instanceof InventoryScreen) || hint == null || !hint.id().equals("craft.ender_eye"))
+                throw new AssertionError("Recalculated supplies mid-craft at " + ticks + " " + hint);
+        }
+        switch (++ticks) {
+            case -199 -> smoke.travel(mc, World.OVERWORLD);
+            case -165 -> inventory(mc, new ItemStack(Items.ENDER_EYE, 14));
+            case -135 -> {
+                expect("eyes.trace");
+                pressG();
+            }
+            case -125 -> {
+                for (int i = 1; i < 14; i++) click(mc, "增加目标量");
+                dismiss(mc);
+                mc.player.setPitch(-25);
+            }
+            case -115 -> mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+            case -82 -> {
+                expect("eyes.follow");
+                if (mc.player.getInventory().count(Items.ENDER_EYE) != 13)
+                    throw new AssertionError("Expected to launch one eye");
+                pressG();
+            }
+            case -70 -> capture(mc, "placement-00-follow");
+            case -62 -> {
+                dismiss(mc);
+                inventory(mc, new ItemStack(Items.ENDER_EYE, 14));
+            }
+            case -32 -> {
+                expect("eyes.follow");
+                pressG();
+            }
+            case -22 -> {
+                click(mc, "重新备料");
+                for (int i = 1; i < 14; i++) click(mc, "减少目标量");
+                dismiss(mc);
+            }
+            case 1 -> {
+                var feet = mc.player.getBlockPos();
+                pad = feet.south(2).down();
+                left = feet.north(2);
+                right = left.east();
+                mc.player.setYaw(0);
+                mc.player.setPitch(35);
+                var server = mc.getServer();
+                server.execute(() -> {
+                    var world = server.getOverworld();
+                    world.setBlockState(pad, Blocks.STONE.getDefaultState());
+                    world.setBlockState(pad.up(), Blocks.AIR.getDefaultState());
+                    // Two separate frames, deliberately not a complete portal.
+                    world.setBlockState(left, Blocks.END_PORTAL_FRAME.getDefaultState());
+                    world.setBlockState(right, Blocks.END_PORTAL_FRAME.getDefaultState());
+                });
+                inventory(mc, new ItemStack(Items.OBSIDIAN, 10));
+            }
+            case 40 -> {
+                expect("portal.build");
+                use(mc, pad);
+            }
+            case 72 -> {
+                expect("portal.building");
+                if (!mc.world.getBlockState(pad.up()).isOf(Blocks.OBSIDIAN)
+                        || mc.player.getInventory().count(Items.OBSIDIAN) != 9)
+                    throw new AssertionError("Obsidian was not placed");
+                capture(mc, "placement-01-building");
+            }
+            case 77 -> {
+                mc.player.setYaw(180);
+                mc.player.setPitch(20);
+                inventory(mc, new ItemStack(Items.ENDER_EYE, 2));
+            }
+            case 107 -> pressG();
+            case 116 -> click(mc, "登记空槽");
+            case 120 -> click(mc, "2 格");
+            case 125 -> dismiss(mc);
+            case 138 -> {
+                expect("eyes.fill");
+                mc.setScreen(new GameMenuScreen(false));
+            }
+            case 150 -> {
+                if (!mc.isPaused()) throw new AssertionError("Expected a paused single-player game");
+                // Reproduce a use between the menu closing and the first resumed HUD refresh.
+                mc.setScreen(null);
+                use(mc, left);
+            }
+            case 178 -> {
+                expect("eyes.fill");
+                if (!mc.world.getBlockState(left).get(EndPortalFrameBlock.EYE)
+                        || !GuideClient.currentHint().action().contains("1 个空槽"))
+                    throw new AssertionError("First insertion lost the slot count");
+                System.out.println("MCGUIDE PLACEMENTS RESUME PASS slots=1");
+                capture(mc, "placement-02-last-slot");
+            }
+            case 183 -> use(mc, right);
+            case 215 -> {
+                expect("eyes.verify");
+                if (!mc.world.getBlockState(right).get(EndPortalFrameBlock.EYE)
+                        || mc.player.getInventory().count(Items.ENDER_EYE) != 0)
+                    throw new AssertionError("The second frame was not filled");
+                capture(mc, "placement-03-verify");
+            }
+            case 224 -> pressG();
+            case 231 -> {
+                click(mc, "登记空槽");
+                click(mc, "12 格");
+                dismiss(mc);
+                inventory(mc, new ItemStack(Items.BLAZE_ROD, 6));
+                var server = mc.getServer();
+                server.execute(() -> server.setDifficulty(Difficulty.EASY, true));
+            }
+            case 252 -> smoke.travel(mc, World.NETHER);
+            case 305 -> {
+                expect("nether.land");
+                pressG();
+            }
+            case 312 -> click(mc, "已准备好");
+            case 318 -> {
+                click(mc, "顺路收珍珠");
+                dismiss(mc);
+                inventory(mc, new ItemStack(Items.ENDER_PEARL, 11));
+            }
+            case 354 -> {
+                expect("nether.pearls");
+                if (!GuideClient.currentHint().count().contains("11/12"))
+                    throw new AssertionError("Pearl target changed while storing the powder");
+                pressG();
+            }
+            case 362 -> capture(mc, "placement-04-pearls");
+            case 369 -> {
+                dismiss(mc);
+                inventory(mc, new ItemStack(Items.ENDER_PEARL, 12));
+            }
+            case 400 -> {
+                expect("nether.return");
+                smoke.travel(mc, World.OVERWORLD);
+            }
+            case 453 -> {
+                expect("stronghold.known");
+                pressG();
+            }
+            case 461 -> {
+                click(mc, "登记空槽");
+                click(mc, "12 格");
+                dismiss(mc);
+                inventory(mc, new ItemStack(Items.ENDER_PEARL, 12), new ItemStack(Items.DIAMOND_PICKAXE));
+            }
+            case 485 -> {
+                expect("eyes.powder");
+                pressG();
+            }
+            case 496 -> capture(mc, "placement-05-stored-powder");
+            case 501 -> {
+                dismiss(mc);
+                inventory(mc, new ItemStack(Items.ENDER_PEARL, 12), new ItemStack(Items.BLAZE_POWDER, 12));
+            }
+            case 528 -> {
+                expect("craft.ender_eye");
+                mc.setScreen(new InventoryScreen(mc.player));
+            }
+            case 533 -> {
+                // Put both full stacks into the 2x2 grid. The regular inventory is empty until
+                // the player picks up the output, even with an empty cursor for several refreshes.
+                for (int slot : new int[]{36, 1, 37, 2})
+                    mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, slot, 0,
+                            SlotActionType.PICKUP, mc.player);
+            }
+            case 550 -> {
+                if (bag.count(Items.ENDER_PEARL) != 0 || bag.count(Items.BLAZE_POWDER) != 0
+                        || bag.count(Items.ENDER_EYE) != 0 || !mc.player.playerScreenHandler.getCursorStack().isEmpty())
+                    throw new AssertionError("Expected both ingredients in the crafting grid");
+                capture(mc, "placement-05-inventory");
+            }
+            case 562 -> mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, 0, 0,
+                    SlotActionType.QUICK_MOVE, mc.player);
+            case 580 -> mc.currentScreen.close();
+            case 604 -> {
+                expect("eyes.fill");
+                if (bag.count(Items.ENDER_EYE) != 12 || !mc.player.playerScreenHandler.getSlot(0).getStack().isEmpty())
+                    throw new AssertionError("Expected 12 completed eyes and no remaining output");
+                System.out.println("MCGUIDE PLACEMENTS INVENTORY PASS eyes=12");
+                smoke.travel(mc, World.END);
+            }
+            case 680 -> {
+                expect("dragon.land");
+                capture(mc, "placement-06-end-hud");
+                spawnCloud(mc, false, 0);
+                spawnCloud(mc, true, 4);
+            }
+            case 706 -> {
+                expect("dragon.land");
+                spawnCloud(mc, true, 0);
+            }
+            case 737 -> {
+                expect("danger.breath");
+                capture(mc, "placement-07-breath");
+            }
+            case 881 -> {
+                expect("dragon.land");
+                System.out.println("MCGUIDE PLACEMENTS PASS");
+                mc.scheduleStop();
+            }
+        }
+    }
+
+    private static void spawnCloud(MinecraftClient mc, boolean breath, int dy) {
+        var server = mc.getServer();
+        server.execute(() -> {
+            var world = server.getWorld(World.END);
+            var player = server.getPlayerManager().getPlayerList().getFirst();
+            var cloud = new AreaEffectCloudEntity(world, player.getX(), player.getY() + dy, player.getZ());
+            if (breath) cloud.setParticleType(ParticleTypes.DRAGON_BREATH);
+            cloud.setRadius(2.5F);
+            cloud.setDuration(50);
+            world.spawnEntity(cloud);
+        });
+    }
+
+    private static void use(MinecraftClient mc, BlockPos pos) {
+        var hit = new BlockHitResult(Vec3d.ofCenter(pos).add(0, .5, 0), Direction.UP, pos, false);
+        if (!mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit).isAccepted())
+            throw new AssertionError("Rejected interaction at " + pos);
+    }
+
+    private static void expect(String id) {
+        var hint = GuideClient.currentHint();
+        if (hint == null || !hint.id().equals(id)) throw new AssertionError(id + " got " + hint);
+        System.out.println("MCGUIDE PLACEMENTS " + id + " " + hint.action());
+    }
+}

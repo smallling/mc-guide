@@ -11,6 +11,23 @@ class SessionTest {
     final Scene s = new Scene();
     final GuideSession session = s.session;
 
+    @Test void dragonBreathInterruptsAtFullHealthAndClearsOnSafetyOrDimensionChange() {
+        s.dimension = Observation.Dimension.END;
+        assertEquals("dragon.land", s.id());
+        var near = new Safety.Vitals(20, 20, 300, 300, false, false, true);
+        session.tick(near);
+        assertEquals("danger.breath", session.visible().id());
+        s.tick(59);
+        assertEquals("danger.breath", session.visible().id());
+        s.tick(1);
+        assertEquals("dragon.land", s.id());
+        session.tick(near);
+        assertEquals("danger.breath", session.visible().id());
+        session.changeDimension();
+        assertNull(session.visible());
+        assertEquals("dragon.land", s.id());
+    }
+
     @Test void dangerInterruptsAndRestoresUsingLatestBag() {
         s.session.select(Goal.MINING);
         s.add(MINE_IRON);

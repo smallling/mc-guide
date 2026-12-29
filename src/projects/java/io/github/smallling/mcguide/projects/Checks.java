@@ -28,11 +28,20 @@ final class Checks {
         if (disabled > 0) return "启用 " + disabled + " 个禁用格，再补齐铁锭";
         if (other > 0) return "移走非铁锭物品，再补足九格";
         if (withIron < 9) return "还需填 " + (9 - withIron) + " 格铁锭";
-        return "九格都有铁锭，按一次按钮试做";
+        return "九格都有铁锭，按图试做并核对输出箱";
+    }
+
+    static String dimension(Project p, boolean overworld, boolean ultrawarm) {
+        if (!overworld && p.iron()) return "请回主世界施工，异维度使用床有危险";
+        if (!overworld && p.spawn()) return "此刷怪方案需要主世界环境";
+        if (ultrawarm && (p.id().equals("cane") || p.id().equals("wheat")))
+            return "此处水会蒸发，请换到能放水的维度";
+        return "";
     }
 
     static String difficulty(Project p, boolean peaceful, boolean overworld) {
-        if (p.spawn() && !overworld) return "此方案按主世界规则设计";
+        String dimension = dimension(p, overworld, false);
+        if (!dimension.isEmpty()) return dimension;
         if (!peaceful || !p.hostile()) return "";
         return p.id().equals("panic") ? "和平会移除僵尸，可选交流型" : "和平难度不能试产这些敌对生物";
     }

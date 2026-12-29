@@ -6,14 +6,16 @@ import net.minecraft.client.gui.screen.DeathScreen;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameRules;
 
 import static io.github.smallling.mcguide.client.SmokeClient.*;
 
 /** Real client death/respawn packets and synchronized fire status, in the disposable QA world only. */
 final class RecoveryExercise {
-    private int tick, wait, deaths;
+    private int tick, wait, deaths, syncTicks;
     private boolean dying, requested;
+    private BlockPos roof;
 
     void tick(MinecraftClient mc) {
         if (dying) {
@@ -28,6 +30,28 @@ final class RecoveryExercise {
             }
             return;
         }
+        // Start the deadline once the client's copy of the server-side input has arrived.
+        // Never wait on the guide's recommendation, which is what this test measures.
+        boolean pending = switch (tick) {
+            case 464 -> mc.world.getDifficulty() != Difficulty.EASY || !mc.world.isSkyVisible(mc.player.getBlockPos())
+                    || mc.player.getInventory().count(Items.SHIELD) != 1
+                    || !mc.player.getInventory().getStack(0).isOf(Items.IRON_PICKAXE);
+            case 800 -> !mc.player.getInventory().getStack(0).isOf(Items.DIAMOND_PICKAXE);
+            case 575, 730 -> mc.world.isSkyVisible(mc.player.getBlockPos());
+            case 610, 765 -> !mc.world.isSkyVisible(mc.player.getBlockPos());
+            case 13 -> !mc.player.getInventory().getStack(0).isOf(Items.STONE_PICKAXE);
+            case 33 -> !mc.player.isOnFire();
+            case 53, 434 -> !mc.player.getInventory().getStack(0).isOf(Items.IRON_PICKAXE);
+            default -> false;
+        };
+        if (pending) {
+            if (++syncTicks > 300) throw new AssertionError("Server input not synchronized at step " + tick);
+            return;
+        }
+        if (syncTicks > 0) {
+            System.out.println("MCGUIDE INPUT step=" + tick + " waited=" + syncTicks);
+            syncTicks = 0;
+        }
         switch (++tick) {
             case 1 -> pressG();
             case 13 -> {
@@ -36,17 +60,17 @@ final class RecoveryExercise {
                 dismiss(mc);
                 inventory(mc, new ItemStack(Items.STONE_PICKAXE));
             }
-            case 45 -> {
+            case 33 -> {
                 hint("iron.mine");
                 var server = mc.getServer();
                 server.execute(() -> server.getPlayerManager().getPlayerList().getFirst().setOnFireForTicks(65));
             }
-            case 70 -> {
+            case 53 -> {
                 hint("danger.fire");
                 capture(mc, "r01-fire");
                 inventory(mc, new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.SHIELD));
             }
-            case 100 -> hint("danger.fire");
+            case 73 -> hint("danger.fire");
             case 205 -> pressG();
             case 214 -> {
                 detail(mc, "done.MINING");
@@ -89,9 +113,45 @@ final class RecoveryExercise {
                 dismiss(mc);
                 inventory(mc, new ItemStack(Items.IRON_PICKAXE));
             }
-            case 470 -> {
+            case 454 -> {
                 hint("build.plan");
                 capture(mc, "r05-resume");
+                // Repeat the sky changes seen when mining down an open shaft at dusk.
+                var server = mc.getServer();
+                roof = mc.player.getBlockPos().up(3);
+                server.execute(() -> {
+                    server.getGameRules().get(GameRules.DO_MOB_SPAWNING).set(false, server);
+                    server.setDifficulty(Difficulty.EASY, true);
+                    server.getOverworld().setTimeOfDay(11030);
+                });
+                inventory(mc, new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.SHIELD),
+                        new ItemStack(Items.ORANGE_BED));
+            }
+            case 464 -> pressG();
+            case 475 -> {
+                click(mc, "选择目标");
+                click(mc, "自动建议");
+                dismiss(mc);
+            }
+            case 575 -> {
+                hint("night.shelter");
+                cover(mc, true);
+            }
+            case 610, 765 -> {
+                hint("portal.choose");
+                cover(mc, false);
+            }
+            case 730 -> {
+                hint("portal.choose");
+                cover(mc, true);
+            }
+            // Equipment changes must still advance the route during the repeat-tip cooldown.
+            case 800 -> inventory(mc, new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.SHIELD),
+                    new ItemStack(Items.ORANGE_BED));
+            case 900, 1200 -> hint("portal.mine");
+            case 1460 -> {
+                hint("night.shelter");
+                System.out.println("MCGUIDE DUSK PASS opening=2 exposedAgain=true");
                 System.out.println("MCGUIDE RECOVERY PASS");
                 mc.scheduleStop();
             }
@@ -108,6 +168,12 @@ final class RecoveryExercise {
         if (!(mc.currentScreen instanceof GuideScreen view) || view.currentStep() == null || !view.currentStep().id().equals(expected))
             throw new AssertionError("Expected " + expected + " got " + mc.currentScreen);
         System.out.println("MCGUIDE DETAIL " + expected);
+    }
+
+    private void cover(MinecraftClient mc, boolean covered) {
+        var server = mc.getServer();
+        server.execute(() -> server.getOverworld().setBlockState(roof,
+                (covered ? Blocks.STONE : Blocks.AIR).getDefaultState()));
     }
 
     private static void move(MinecraftClient mc) {

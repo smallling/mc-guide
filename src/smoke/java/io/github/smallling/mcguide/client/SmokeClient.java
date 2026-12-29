@@ -48,19 +48,39 @@ public final class SmokeClient implements ClientModInitializer {
     private RedstoneExercise redstone;
     private IronExercise iron;
     private MobExercise mobs;
+    private PlacementExercise placements;
     private RejoinExercise rejoin;
+    private java.util.function.Consumer<MinecraftClient> planTest;
     private final boolean browse = Boolean.getBoolean("mcguide.browse");
 
+    @SuppressWarnings("unchecked")
     @Override public void onInitializeClient() {
         if (!Boolean.getBoolean("mcguide.smoke") ||
                 !FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize().endsWith("guide-smoke"))
             throw new IllegalStateException("Only run via the dedicated Gradle task");
+        if (Boolean.getBoolean("mcguide.campaign")) {
+            new CampaignAudit().register();
+            return;
+        }
+        if (Boolean.getBoolean("mcguide.builds"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanMechanisms");
+        if (Boolean.getBoolean("mcguide.blueprints"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanInteraction");
+        if (Boolean.getBoolean("mcguide.harvest"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanHarvest");
+        if (Boolean.getBoolean("mcguide.assembly"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanAssembly");
+        if (Boolean.getBoolean("mcguide.facing"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanFacing");
+        if (Boolean.getBoolean("mcguide.order"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanOrder");
         if (Boolean.getBoolean("mcguide.soak")) soak = new SoakTest();
         if (Boolean.getBoolean("mcguide.extended")) addons = new AddonExercise();
         if (Boolean.getBoolean("mcguide.recovery")) recovery = new RecoveryExercise();
         if (Boolean.getBoolean("mcguide.redstone")) redstone = new RedstoneExercise();
         if (Boolean.getBoolean("mcguide.iron")) iron = new IronExercise();
         if (Boolean.getBoolean("mcguide.mobs")) mobs = new MobExercise();
+        if (Boolean.getBoolean("mcguide.placements")) placements = new PlacementExercise();
         if (Boolean.getBoolean("mcguide.rejoin")) rejoin = new RejoinExercise(world);
         if (Boolean.getBoolean("mcguide.uninstall")) rejoin = RejoinExercise.uninstall();
         ClientTickEvents.END_CLIENT_TICK.register(this::run);
@@ -69,13 +89,15 @@ public final class SmokeClient implements ClientModInitializer {
     static void createWorld(MinecraftClient mc, String name) {
         LevelInfo level = new LevelInfo(name, GameMode.SURVIVAL, false, Difficulty.PEACEFUL,
                 false, new GameRules(), DataConfiguration.SAFE_MODE);
-        mc.createIntegratedServerLoader().createAndStart(name, level, new GeneratorOptions(918236L, false, false),
-                registries -> registries.get(RegistryKeys.WORLD_PRESET).getOrThrow(WorldPresets.FLAT)
+        boolean strongholds = Boolean.getBoolean("mcguide.placements");
+        mc.createIntegratedServerLoader().createAndStart(name, level, new GeneratorOptions(918236L, strongholds, false),
+                registries -> registries.get(RegistryKeys.WORLD_PRESET)
+                        .getOrThrow(strongholds ? WorldPresets.DEFAULT : WorldPresets.FLAT)
                         .createDimensionsRegistryHolder(), mc.currentScreen);
     }
 
     private void run(MinecraftClient mc) {
-        if (++ticks > (soak != null ? 45000 : iron != null || mobs != null ? 17500 : 6000))
+        if (++ticks > (soak != null ? 45000 : iron != null || mobs != null || placements != null || planTest != null ? 19000 : 6000))
             throw new AssertionError("Timed out at " + frame + " on " + mc.currentScreen);
         if (!launched) {
             if (mc.currentScreen instanceof AccessibilityOnboardingScreen screen) {
@@ -103,11 +125,17 @@ public final class SmokeClient implements ClientModInitializer {
             throw new AssertionError("Unexpected world");
         if (waitingFor != null) {
             // Integrated-server chunk generation can take longer than several seconds on CI.
-            if (!mc.world.getRegistryKey().equals(waitingFor)) return;
+            if (!mc.world.getRegistryKey().equals(waitingFor)
+                    || mc.player.squaredDistanceTo(100.5, waitingFor == World.END ? 50 : 110, .5) > .25
+                    || !mc.world.getBlockState(mc.player.getBlockPos().down()).isOf(Blocks.OBSIDIAN)) return;
             waitingFor = null;
         }
         if (frame == 0) mc.getTutorialManager().setStep(TutorialStep.NONE);
         mc.getToastManager().clear();
+        if (planTest != null && frame >= 50) {
+            planTest.accept(mc);
+            return;
+        }
         if (soak != null && frame >= 50) {
             soak.tick(mc);
             return;
@@ -130,6 +158,10 @@ public final class SmokeClient implements ClientModInitializer {
         }
         if (mobs != null && frame >= 50) {
             mobs.tick(mc);
+            return;
+        }
+        if (placements != null && frame >= 50) {
+            placements.tick(mc, this);
             return;
         }
         if (browse) browse(mc, frame + 1);
@@ -251,9 +283,13 @@ public final class SmokeClient implements ClientModInitializer {
                 dismiss(mc);
                 travel(mc, World.END);
             }
+            case 760 -> capture(mc, "15b-end-hud");
             case 778 -> {
                 detail(mc, "dragon.land", "16-end");
                 click(mc, "已准备好");
+            }
+            case 784 -> {
+                detail(mc, "dragon.crystal", "16b-crystals");
                 click(mc, "下一步");
             }
             case 790 -> {
@@ -323,11 +359,11 @@ public final class SmokeClient implements ClientModInitializer {
         }
     }
 
-    static void pressG() {
+    public static void pressG() {
         KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_G, 0));
     }
 
-    static void click(MinecraftClient mc, String label) {
+    public static void click(MinecraftClient mc, String label) {
         for (var child : mc.currentScreen.children()) {
             if (child instanceof PressableWidget button && button.active && button.getMessage().getString().equals(label)) {
                 button.onPress();
@@ -337,7 +373,7 @@ public final class SmokeClient implements ClientModInitializer {
         throw new AssertionError("Missing action " + label + " in " + mc.currentScreen);
     }
 
-    private void travel(MinecraftClient mc, RegistryKey<World> dimension) {
+    void travel(MinecraftClient mc, RegistryKey<World> dimension) {
         waitingFor = dimension;
         var server = mc.getServer();
         server.execute(() -> {
@@ -374,7 +410,7 @@ public final class SmokeClient implements ClientModInitializer {
         });
     }
 
-    static void inventory(MinecraftClient mc, ItemStack... content) {
+    public static void inventory(MinecraftClient mc, ItemStack... content) {
         var server = mc.getServer();
         server.execute(() -> {
             var player = server.getPlayerManager().getPlayerList().getFirst();
@@ -385,7 +421,7 @@ public final class SmokeClient implements ClientModInitializer {
         });
     }
 
-    static void dismiss(MinecraftClient mc) {
+    public static void dismiss(MinecraftClient mc) {
         if (!mc.currentScreen.keyPressed(GLFW.GLFW_KEY_G, 0, 0) || mc.currentScreen != null)
             throw new AssertionError("G should close handbook");
     }
@@ -400,7 +436,7 @@ public final class SmokeClient implements ClientModInitializer {
         System.out.println("MCGUIDE TRACE " + guide.currentStep());
     }
 
-    static void capture(MinecraftClient mc, String name) {
+    public static void capture(MinecraftClient mc, String name) {
         try (var image = ScreenshotRecorder.takeScreenshot(mc.getFramebuffer())) {
             var target = mc.runDirectory.toPath().resolve("captures");
             Files.createDirectories(target);

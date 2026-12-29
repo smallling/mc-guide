@@ -193,6 +193,12 @@ final class GuideScreen extends Screen {
 
     private void drawDetail(DrawContext ctx, int mx, int my) {
         if (current == null) {
+            if (session.profile().goal() == Goal.AUTO && session.profile().knows(Profile.Mark.DRAGON)) {
+                label(ctx, "已击败末影龙，生存主线完成", 12, 64, GOLD);
+                lines(ctx, "你可以继续自由探索，也可以在“选择目标”里探索末地城、安家或建设。手册不会自动切换目标。",
+                        12, 85, w - 24, 3, MUTED);
+                return;
+            }
             label(ctx, session.profile().goal() == Goal.FREE ? "自由探索中" : "暂时没有新建议", 12, 64, GOLD);
             lines(ctx, "可以在“选择目标”里指定想做的事。没有可靠线索时，手册会安静等待。", 12, 85, w - 24, 3, MUTED);
             return;

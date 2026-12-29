@@ -6,6 +6,12 @@ import static io.github.smallling.mcguide.guide.Profile.Mark;
 
 /** One session per connection. All mutation happens on the client thread. */
 public final class GuideSession {
+    /** Confirmed local interactions since the last inventory sample. */
+    public record Placements(int obsidian, int eyes, boolean launchedEye) {
+        public Placements(int obsidian, int eyes) { this(obsidian, eyes, false); }
+        public static final Placements NONE = new Placements(0, 0);
+    }
+
     private final Profile profile;
     private final Route route = new Route();
     private final Safety safety = new Safety();
@@ -17,6 +23,8 @@ public final class GuideSession {
     private long tick, since, snoozeUntil;
     private String snoozed = "";
     private boolean skipped;
+    private boolean observedOverworldBeforeFortress;
+    private long eyeRecoveryUntil;
 
     public GuideSession(Profile profile) { this.profile = profile; }
     public Profile profile() { return profile; }
@@ -29,6 +37,7 @@ public final class GuideSession {
 
     public void tick(Safety.Vitals vitals) {
         tick++;
+        if (route.nightCooldown > 0) route.nightCooldown--;
         if (snoozeUntil == tick) {
             since = tick;
             snoozed = "";
@@ -44,6 +53,9 @@ public final class GuideSession {
         safety.reset();
         recovering = reclaim = refitting = false;
         route.leaveArea();
+        route.leaveBuildSite();
+        route.followingEye = false;
+        route.nightCooldown = 0;
     }
 
     public void leaveArea() { route.leaveArea(); }
@@ -57,7 +69,19 @@ public final class GuideSession {
     }
 
     public void update(Observation now, Optional<String> lastDeath) {
+        update(now, lastDeath, Placements.NONE);
+    }
+
+    public void update(Observation now, Optional<String> lastDeath, Placements placed) {
         if (last != null && last.dimension() != now.dimension()) changeDimension();
+        // A first sync on a loaded save says nothing about the player's current location.
+        // A new advancement after an Overworld visit can arrive on the first Nether tick.
+        if (now.overworld()) observedOverworldBeforeFortress = !profile.knows(Mark.FORTRESS);
+        if (observedOverworldBeforeFortress && now.dimension() == Observation.Dimension.NETHER
+                && profile.knows(Mark.FORTRESS)) {
+            route.freshFortress = true;
+            observedOverworldBeforeFortress = false;
+        }
         if (dead) {
             dead = false;
             recovering = profile.goal() != Goal.FREE && beforeDeath != null && (now.occupiedSlots() < beforeDeath.occupiedSlots()
@@ -66,6 +90,11 @@ public final class GuideSession {
             beforeDeath = null;
         }
         if (now.time() < 11000 && last != null && last.time() >= 11000) route.settled = false;
+        // A shaft open to the sky can alternate between exposed and sheltered on every cut.
+        // Resume the route as soon as covered. Only a repeat automatic dusk tip is delayed.
+        if (!now.overworld() || now.time() < 11000 || now.time() > 13000) route.nightCooldown = 0;
+        else if (!now.outside() && last != null && last.outside() && profile.goal() == Goal.AUTO
+                && normal != null && normal.id().equals("night.shelter")) route.nightCooldown = 40 * 20;
         if (now.focus() == Observation.Focus.TABLE) {
             route.table = true;
             route.makeTable = false;
@@ -79,13 +108,47 @@ public final class GuideSession {
             route.checkFurnace = now.furnace().raw() > 0 || now.furnace().iron() > 0;
         if (last != null && now.count(Kind.IRON_INGOT) > last.count(Kind.IRON_INGOT)
                 && now.furnace() == null) route.checkFurnace = false;
-        if (now.focus() == Observation.Focus.PORTAL && now.overworld()) route.portal = true;
+        if (last != null && now.overworld() && normal != null && normal.id().equals("portal.build")
+                && placed.obsidian() > 0 && last.count(Kind.OBSIDIAN) >= 10
+                && last.count(Kind.OBSIDIAN) - now.count(Kind.OBSIDIAN) == placed.obsidian())
+            route.building = true;
+        if (now.focus() == Observation.Focus.PORTAL && now.overworld()) {
+            route.portal = true;
+            route.building = false;
+        }
         if (now.focus() == Observation.Focus.FRAME || now.focus() == Observation.Focus.FILLED_FRAME)
             route.stronghold = true;
-        // Losing an eye could mean placement, dropping or storage. It is not proof of filling a frame.
-        if (last != null && route.slots > 0 && now.count(Kind.ENDER_EYE) < last.count(Kind.ENDER_EYE))
-            route.slots = -1;
-        if (now.focus() == Observation.Focus.END_PORTAL && now.overworld()) route.slots = 0;
+        // An advancement arriving during a search is different from loading an old save.
+        if (last != null && now.overworld() && normal != null && route.phase == 0
+                && (normal.id().equals("eyes.follow") || normal.id().equals("eyes.trace"))
+                && profile.knows(Mark.STRONGHOLD)) route.stronghold = true;
+        // The inventory decrement and spawn packet can land in adjacent samples.
+        if (last != null && placed.launchedEye() && now.overworld() && route.slots < 0) {
+            route.followingEye = true;
+            eyeRecoveryUntil = tick + 160;
+        }
+        if (route.stronghold || tick >= eyeRecoveryUntil && !now.has(Kind.ENDER_EYE)) route.followingEye = false;
+        if (last != null && route.slots > 0) {
+            int spent = last.count(Kind.ENDER_EYE) - now.count(Kind.ENDER_EYE);
+            if (spent > 0) {
+                // A lost or stored item is not evidence. Even the last confirmed insert
+                // cannot prove that the player counted correctly or the portal opened.
+                route.verifyPortal = spent == placed.eyes() && spent == route.slots;
+                route.slots = spent == placed.eyes() && spent < route.slots ? route.slots - spent : -1;
+                if (route.slots > 0) route.powderTarget = route.slots;
+            }
+        }
+        if (now.focus() == Observation.Focus.END_PORTAL && now.overworld()) {
+            route.slots = 0;
+            route.verifyPortal = false;
+        }
+        // Offer the exit on this trip only. A later visit may be for an End city.
+        if (now.dimension() == Observation.Dimension.END && !profile.knows(Mark.DRAGON))
+            route.dragonAttempt = true;
+        // Re-entering after death warrants a landing check, but not another crystal
+        // tutorial unless a crystal is actually seen or the player changes goals.
+        if (now.dimension() == Observation.Dimension.END && now.focus() == Observation.Focus.CRYSTAL)
+            route.crystalsHandled = false;
         // A detour ends as soon as its purpose is met. Never pin automatic mode to a completed goal.
         if (route.alternate.equals("mining") && now.has(Kind.SHIELD)
                 || route.alternate.equals("shield") && now.has(Kind.MINE_DIAMOND)
@@ -100,6 +163,8 @@ public final class GuideSession {
         if (refitting && last.has(Kind.MINE_DIAMOND)) refitting = false;
         Step next = refitting ? Guide.suggestFor(last, profile, route, Goal.MINING)
                 : Guide.suggest(last, profile, route);
+        if (next != null && (next.id().equals("craft.ender_eye") || next.id().equals("craft.blaze_powder")
+                || next.id().equals("eyes.trace") || next.id().equals("eyes.fill"))) route.restock = false;
         if (refitting && next != null) {
             var choices = new java.util.ArrayList<>(next.choices());
             choices.add(Choice.RESUME);
@@ -138,7 +203,9 @@ public final class GuideSession {
         if (profile.silent()) return null;
         Step step = detail();
         if (step == null || step.tone() == Step.Tone.ALERT || step.tone() == Step.Tone.RECOVERY) return step;
-        if (skipped || tick < snoozeUntil || step.tone() == Step.Tone.DONE && tick - since > 60) return null;
+        boolean awaitingExit = route.dragonAttempt && step.id().equals("done.DRAGON");
+        if (skipped || tick < snoozeUntil || !awaitingExit && step.tone() == Step.Tone.DONE && tick - since > 60)
+            return null;
         if (profile.goal() == Goal.AUTO && step.id().equals("wood.log")
                 && tick - since > 240 && !profile.knows(Mark.STARTED)) return null;
         if (idle() && tick - since > 1900) return null;
@@ -183,6 +250,8 @@ public final class GuideSession {
     public void slots(int n) {
         if (n < -1 || n > 12) throw new IllegalArgumentException("Invalid slot count");
         route.slots = n;
+        route.followingEye = false;
+        route.verifyPortal = false;
         if (n >= 0) {
             profile.mark(Mark.STRONGHOLD);
             route.stronghold = true;
@@ -210,17 +279,24 @@ public final class GuideSession {
             case RECLAIM -> reclaim = true;
             case REFIT -> { recovering = reclaim = false; refitting = true; }
             case RESUME -> recovering = reclaim = refitting = false;
-            case PORTAL -> route.portal = true;
-            case FRAME -> route.frame = true;
-            case CAST -> { route.cast = true; route.mine = false; }
-            case MINE -> { route.mine = true; route.cast = false; }
+            case PORTAL -> { route.portal = true; route.building = false; }
+            case FRAME -> { route.frame = true; route.building = false; }
+            case CAST -> { route.cast = true; route.building = route.mine = false; }
+            case MINE -> { route.mine = true; route.building = route.cast = false; }
             case FORTRESS -> { profile.mark(Mark.FORTRESS); route.fortress = true; }
             case STRONGHOLD -> { profile.mark(Mark.STRONGHOLD); route.stronghold = true; }
             case SLOTS -> { return; } // UI opens a numeric choice
             case LIT -> slots(0);
             case DRAGON -> profile.mark(Mark.DRAGON);
             case READY -> route.ready = true;
-            case RETURN -> route.returnNow = true;
+            case RETURN -> { route.returnNow = true; route.collectingPearls = false; }
+            case RESTOCK -> route.restock = true;
+            case RESUPPLY -> route.followingEye = false;
+            case PEARLS -> {
+                route.ready = true;
+                route.collectingPearls = true;
+                if (route.searchEyes == 1) route.searchEyes = Math.min(16, route.powderTarget);
+            }
             case MORE, LESS -> {
                 int change = choice == Choice.MORE ? 1 : -1;
                 if ((last != null && last.dimension() == Observation.Dimension.NETHER) || profile.goal() == Goal.BLAZE)
@@ -228,11 +304,11 @@ public final class GuideSession {
                 else route.searchEyes = Math.clamp(route.searchEyes + change, 1, 16);
             }
             case FIND -> {
-                route.stronghold = false;
+                route.verifyPortal = route.stronghold = false;
                 route.slots = -1;
                 route.phase = 1;
             }
-            case SWAP -> route.cast = route.mine = route.portal = route.frame = false;
+            case SWAP -> route.building = route.cast = route.mine = route.portal = route.frame = false;
             case FINISH -> {
                 switch (profile.goal()) {
                     case FARM -> profile.mark(Mark.FARMED);
@@ -244,7 +320,11 @@ public final class GuideSession {
                 select(Goal.FREE);
                 return;
             }
-            case NEXT, SKIP -> route.phase++;
+            case NEXT, SKIP -> {
+                if (choice == Choice.NEXT && normal != null && normal.id().equals("dragon.crystal"))
+                    route.crystalsHandled = true;
+                else route.phase++;
+            }
         }
         resetPrompt();
     }

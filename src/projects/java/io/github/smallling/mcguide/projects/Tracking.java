@@ -24,6 +24,7 @@ final class Tracking implements GuideOverlay {
     String reading = "", restriction = "", distance = "";
     Double near, far, exit;
     Step hint;
+    BuildRun build;
 
     Tracking(ProjectsClient owner, Project project, int number, Progress site, Project.Fault fault) {
         this.owner = owner;
@@ -36,14 +37,20 @@ final class Tracking implements GuideOverlay {
     @Override public void openDetails() { owner.open(this); }
     @Override public void detached() {
         marker = -1;
+        if (build != null) build.save();
         if (owner.tracking == this) owner.tracking = null;
     }
 
     @Override public Step update(Observation obs) {
         marker = -1;
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.world == null || site.complete(project) && fault == null) return null;
+        if (mc.player == null || mc.world == null || build == null && site.complete(project) && fault == null) return null;
         restriction = Checks.difficulty(project, obs.peaceful(), obs.overworld());
+        if (build != null) {
+            hint = build.update(mc, project, restriction);
+            if (build.reading.outlined()) marker = build.mark().index();
+            return hint;
+        }
         reading = "";
         if (project.smelter()) {
             if (site.origin == null) survey = Survey.uniform(owner.plan(), Status.EMPTY);

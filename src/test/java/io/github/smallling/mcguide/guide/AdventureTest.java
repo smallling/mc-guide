@@ -9,6 +9,115 @@ import static org.junit.jupiter.api.Assertions.*;
 class AdventureTest {
     final Scene s = new Scene();
 
+    @Test void returningForPearlsDoesNotRequireCarryingThePowderAgain() {
+        s.session.select(Goal.DRAGON);
+        s.add(BLAZE_POWDER, 14);
+        s.update();
+        for (int i = 1; i < 14; i++) s.session.choose(Choice.MORE);
+        s.clear().add(ENDER_PEARL, 3);
+        s.dimension = Dimension.NETHER;
+        assertEquals("nether.land", s.id());
+        assertTrue(s.update().choices().contains(Choice.PEARLS));
+        s.session.choose(Choice.PEARLS);
+        assertTrue(s.update().action().contains("11"));
+        s.add(ENDER_PEARL, 11);
+        assertEquals("nether.return", s.id());
+        assertTrue(s.update().why().contains("珍珠"));
+        s.dimension = Dimension.OVERWORLD;
+        s.add(MINE_OBSIDIAN);
+        assertEquals("eyes.powder", s.id());
+        assertTrue(s.update().count().contains("0/14"));
+        s.add(BLAZE_POWDER, 14);
+        assertEquals("craft.ender_eye", s.id());
+        assertEquals(14, s.update().batches());
+    }
+
+    @Test void checkingStorageUsesTheActualFrameDeficitAndCanLeadBackToAnExistingPortal() {
+        s.profile.mark(Profile.Mark.NETHER);
+        s.session.slots(8);
+        s.add(ENDER_EYE, 2).add(ENDER_PEARL, 6).add(BLAZE_ROD).add(BLAZE_POWDER).add(MINE_OBSIDIAN);
+        assertEquals("eyes.powder", s.id());
+        assertTrue(s.update().count().contains("3/6"));
+        assertTrue(s.update().choices().containsAll(java.util.List.of(Choice.RESTOCK, Choice.SLOTS)));
+        s.session.choose(Choice.RESTOCK);
+        assertEquals("portal.choose", s.id());
+        s.session.choose(Choice.PORTAL);
+        assertEquals("portal.enter", s.id());
+        s.dimension = Dimension.NETHER;
+        assertEquals("nether.land", s.id());
+        s.dimension = Dimension.OVERWORLD;
+        s.update();
+        s.session.slots(8);
+        assertEquals("eyes.powder", s.id());
+        s.add(BLAZE_POWDER, 3);
+        assertEquals("craft.blaze_powder", s.id());
+    }
+
+    @Test void collectingPearlsOnTheWayBackIsOptionalAndUsesRealCounts() {
+        s.dimension = Dimension.NETHER;
+        s.add(BLAZE_ROD, 5).add(ENDER_EYE, 2).add(ENDER_PEARL, 3);
+        assertEquals("nether.land", s.id());
+        s.session.choose(Choice.READY);
+        assertEquals("nether.return", s.id());
+        assertTrue(s.update().choices().contains(Choice.PEARLS));
+        s.session.choose(Choice.PEARLS);
+        assertEquals("nether.pearls", s.id());
+        assertTrue(s.update().action().contains("7"));
+        s.add(ENDER_PEARL, 7);
+        assertEquals("nether.return", s.id());
+        assertFalse(s.update().choices().contains(Choice.PEARLS));
+        s.dimension = Dimension.OVERWORLD;
+        assertEquals("craft.blaze_powder", s.id());
+        assertEquals(5, s.update().batches());
+    }
+
+    @Test void returningEarlyAlwaysStopsTheDetour() {
+        s.dimension = Dimension.NETHER;
+        s.add(BLAZE_POWDER, 14);
+        s.update();
+        s.session.choose(Choice.READY);
+        s.session.choose(Choice.PEARLS);
+        assertEquals("nether.pearls", s.id());
+        s.session.choose(Choice.RETURN);
+        assertEquals("nether.return", s.id());
+        assertFalse(s.update().choices().contains(Choice.PEARLS));
+    }
+
+    @Test void spawningInsideAFortressStillChecksTheExitButDoesNotSendYouBack() {
+        s.update();
+        s.session.changeDimension();
+        s.dimension = Dimension.NETHER;
+        s.profile.mark(Profile.Mark.FORTRESS);
+        assertEquals("nether.land", s.id());
+        assertTrue(s.update().next().contains("掩体"));
+        s.session.choose(Choice.READY);
+        assertEquals("nether.blaze", s.id());
+        s.dimension = Dimension.OVERWORLD;
+        s.update();
+        s.dimension = Dimension.NETHER;
+        assertEquals("nether.land", s.id());
+        s.session.choose(Choice.READY);
+        assertEquals("nether.fortress", s.id());
+    }
+
+    @Test void fortressUnlockedOnTheWayAdvancesWithoutAManualConfirmation() {
+        s.update();
+        s.dimension = Dimension.NETHER;
+        s.update();
+        s.session.choose(Choice.READY);
+        assertEquals("nether.fortress", s.id());
+        s.profile.mark(Profile.Mark.FORTRESS);
+        assertEquals("nether.blaze", s.id());
+    }
+
+    @Test void joiningAnOldNetherSaveDoesNotAssumeThePlayerIsStillAtTheFortress() {
+        s.dimension = Dimension.NETHER;
+        s.profile.mark(Profile.Mark.FORTRESS);
+        assertEquals("nether.land", s.id());
+        s.session.choose(Choice.READY);
+        assertEquals("nether.fortress", s.id());
+    }
+
     @Test void readyPortalIsEnoughEvenWithoutDiamondTools() {
         s.session.select(Goal.NETHER);
         assertEquals("portal.choose", s.id());
@@ -138,10 +247,55 @@ class AdventureTest {
         s.session.choose(Choice.NEXT);
         assertEquals("dragon.fight", s.id());
         s.session.choose(Choice.DRAGON);
-        assertNull(s.update());
+        assertEquals("done.DRAGON", s.id());
         s.dimension = Dimension.OVERWORLD;
         assertNull(s.update());
         assertTrue(s.profile.knows(Profile.Mark.DRAGON));
+    }
+
+    @Test void afterRetrievingGearCheckTheLandingButRememberAnExplicitCrystalConfirmation() {
+        s.dimension = Dimension.END;
+        s.add(MINE_DIAMOND, SHIELD);
+        assertEquals("dragon.land", s.id());
+        s.session.choose(Choice.READY);
+        assertEquals("dragon.crystal", s.id());
+        s.session.choose(Choice.NEXT);
+        assertEquals("dragon.fight", s.id());
+        s.session.die();
+        s.dimension = Dimension.OVERWORLD;
+        s.clear();
+        assertEquals("recover.choose", s.id());
+        s.session.choose(Choice.RECLAIM);
+        s.dimension = Dimension.END;
+        s.add(MINE_DIAMOND, SHIELD);
+        assertEquals("recover.travel", s.id());
+        s.session.choose(Choice.RESUME);
+        assertEquals("dragon.land", s.id());
+        s.session.choose(Choice.READY);
+        assertEquals("dragon.fight", s.id());
+        s.focus = Focus.CRYSTAL;
+        assertEquals("dragon.crystal", s.id());
+        s.focus = Focus.NONE;
+        assertEquals("dragon.crystal", s.id());
+        s.session.choose(Choice.NEXT);
+        assertEquals("dragon.fight", s.id());
+        s.session.select(Goal.DRAGON);
+        s.session.choose(Choice.READY);
+        assertEquals("dragon.crystal", s.id());
+        assertFalse(s.profile.knows(Profile.Mark.DRAGON));
+    }
+
+    @Test void freshKillKeepsExitGuidanceThroughTheAnimationButNotOnALaterVisit() {
+        s.dimension = Dimension.END;
+        assertEquals("dragon.land", s.id());
+        s.profile.mark(Profile.Mark.DRAGON);
+        assertEquals("done.DRAGON", s.id());
+        for (int t = 0; t < 240; t++) s.session.tick(new Safety.Vitals(20, 20, 300, 300, false, false));
+        assertTrue(s.session.visible().action().contains("中央传送门"));
+        s.dimension = Dimension.OVERWORLD;
+        assertNull(s.update());
+        s.dimension = Dimension.END;
+        assertNull(s.update());
     }
 
     @Test void oldSaveWithEnteredNetherDoesNotRepeatWoodTutorial() {

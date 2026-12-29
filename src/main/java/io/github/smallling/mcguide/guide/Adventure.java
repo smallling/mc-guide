@@ -94,6 +94,10 @@ final class Adventure {
             return step("portal.build", "用 10 块黑曜石搭一个门框", "黑曜石 10/10",
                     "最小门框四角可以留空。", "外框宽 4 高 5，内部净空宽 2 高 3。上下各 2 块，左右各 3 块。不能使用哭泣的黑曜石。",
                     "完成后确认门框，再点火。").with(Choice.FRAME, Choice.PORTAL);
+        if (r.building)
+            return step("portal.building", "继续搭门框，检查内部净空", "随身黑曜石 " + s.count(OBSIDIAN) + " 块",
+                    "检测到你放下了黑曜石。", "门框外宽 4、高 5，内部留空宽 2、高 3。上下各 2 块，左右各 3 块，四角可留空。",
+                    "检查完整后确认门框。材料不足可以再采黑曜石。").with(Choice.FRAME, Choice.MINE, Choice.PORTAL);
         if (r.cast) {
             if (!s.has(BUCKET) && !s.has(WATER_BUCKET) && !s.has(LAVA_BUCKET)) return craft.make(BUCKET);
             if (!s.has(WATER_BUCKET) && r.phase == 0)
@@ -104,7 +108,7 @@ final class Adventure {
                     "这种方法不需要先采下黑曜石。", "用非易燃方块做挡板，留好退路。逐格放熔岩源让水流接触，别把水源堵住。先做底边，再做两侧和顶边。",
                     "移走水流和挡板，再检查门框。").with(Choice.FRAME, Choice.PORTAL, Choice.SWAP);
         }
-        if (r.mine || s.has(MINE_OBSIDIAN)) {
+        if (r.mine || s.has(MINE_OBSIDIAN) && !p.knows(Mark.NETHER)) {
             if (!s.has(MINE_OBSIDIAN)) return craft.make(DIAMOND_PICKAXE).with(Choice.CAST, Choice.PORTAL);
             return step("portal.mine", "再采 " + (10 - s.count(OBSIDIAN)) + " 块黑曜石",
                     "黑曜石 " + s.count(OBSIDIAN) + "/10", "你有适合采集黑曜石的工具。",
@@ -128,29 +132,50 @@ final class Adventure {
         if (goal == Goal.BLAZE && available >= target)
             return Guide.done(goal, "按当前目标，烈焰材料已够用").with(Choice.MORE, Choice.LESS);
         if (s.dimension() != Dimension.NETHER) return portal();
-        if (!r.ready && !r.fortress && !r.returnNow)
-            return step("nether.land", "在安全处记下返程门的位置", "",
-                    "刚进入下界，先确保能回去。", "封住危险缺口，检查熔岩和恶魂。"
+        int intendedEyes = r.searchEyes > 1 ? r.searchEyes : Math.min(16, r.powderTarget);
+        int goalPearls = Math.max(0, intendedEyes - s.count(ENDER_EYE));
+        int pearls = s.count(ENDER_PEARL);
+        boolean offer = goal != Goal.BLAZE && !r.returnNow && !s.peaceful() && pearls < goalPearls;
+        if (!r.ready && !r.fortress && !r.returnNow) {
+            Step land = step("nether.land", "在安全处记下返程门的位置", "",
+                    "刚进入下界，先确保能回去。", "跨熔岩前先给桥加侧墙和顶盖，防止被击退落入熔岩。"
                             + (s.has(GOLD_ARMOR) ? "已有金甲，仍要避开猪灵蛮兵。" : "有条件可穿一件金甲。")
-                            + "不要用床或依赖放水。", "准备好后再寻找下界要塞。")
-                    .with(Choice.READY, Choice.FORTRESS, Choice.RETURN);
-        if (available >= target || r.returnNow)
-            return step("nether.return", "沿标记回到传送门", "可用烈焰粉 " + available,
+                            + "不要用床或依赖放水。", r.freshFortress
+                            ? "已抵达下界要塞，准备好后先找掩体。" : "准备好后再寻找下界要塞。");
+            // A player may have deliberately left their powder in the Overworld.
+            return offer && r.searchEyes > 1 ? land.with(Choice.READY, Choice.FORTRESS, Choice.PEARLS, Choice.RETURN)
+                    : land.with(Choice.READY, Choice.FORTRESS, Choice.RETURN);
+        }
+        if (available >= target || r.returnNow || r.collectingPearls) {
+            if (offer && r.collectingPearls)
+                return step("nether.pearls", "在安全掩体下再收集 " + (goalPearls - pearls) + " 颗末影珍珠",
+                        "珍珠 " + pearls + "/" + goalPearls, "按你选的备料量扣除了已有的眼。随时可以先回去。",
+                        "诡异森林中可找末影人。选远离熔岩的平地，搭至少 3×3 的实心顶棚，下面净高两格。站在中央，一次只引一只，注意身后。",
+                        "回主世界后再合成、投出末影之眼。").with(Choice.RETURN);
+            if (r.collectingPearls)
+                return step("nether.return", "沿标记回到传送门", "随身珍珠 " + pearls,
+                        pearls >= goalPearls ? "已达到选定的珍珠备料量。" : "和平难度下无法继续猎取末影人。",
+                        "进门前先甩开追兵，敌对生物也能穿过门。回去核对随身和存放的烈焰粉。", "在主世界核对末影之眼的缺口。");
+            Step back = step("nether.return", "沿标记回到传送门", "可用烈焰粉 " + available,
                     available >= target ? "现有材料可覆盖你设定的准备量。" : "你选择先返回主世界。",
-                    "按自己的标记原路返回。末影之眼应在主世界使用。", "再按随身物品补齐末影之眼。");
+                    "按标记原路返回，进门前先甩开追兵，敌对生物也能穿过门。末影之眼应在主世界使用。", offer
+                            ? "也可顺路收珍珠。选中后，寻路备料目标为 " + intendedEyes + " 颗眼。"
+                            : "再按随身物品补齐末影之眼。");
+            return offer ? back.with(Choice.PEARLS) : back;
+        }
         if (s.peaceful()) return step("nether.peaceful", "先确认烈焰材料的其他来源", "和平难度",
                 "和平难度下不能靠击杀烈焰人取得烈焰棒。", "检查已有物资或其他玩家提供的材料。手册不会替你改难度。",
                 "可先返回主世界或切换目标。").with(Choice.RETURN);
-        if (!r.fortress) return step("nether.fortress",
-                p.knows(Mark.FORTRESS) ? "沿原有标记返回下界要塞" : "寻找深色下界砖桥廊",
+        if (!r.fortress && !r.freshFortress) return step("nether.fortress",
+                p.knows(Mark.FORTRESS) ? "确认是否已到下界要塞" : "寻找深色下界砖桥廊",
                 "烈焰粉 " + available + "/" + target,
                 "烈焰人通常在下界要塞内出现。", "每段路留标记。绕过熔岩海，在可见范围内寻找下界砖结构，别把堡垒遗迹当成要塞。",
                 "找到要塞后先建立有遮挡的退路。").with(Choice.FORTRESS, Choice.RETURN);
         Formula recipe = s.recipes().get(BLAZE_POWDER);
         if (recipe == null || !recipe.needs(1).equals(java.util.Map.of(BLAZE_ROD, 1))) return craft.unknown(BLAZE_POWDER);
         int rods = recipe.batches(target - available);
-        return step("nether.blaze", "利用掩体收集烈焰棒，还需 " + rods + " 根", "烈焰粉 " + available + "/" + target,
-                "按可调备料量估算，最终以门框空槽为准。", "先找能挡住火球的下界砖墙角。等齐射结束再攻击，注意周围凋灵骷髅。掉落有概率。",
+        return step("nether.blaze", "利用掩体收集烈焰棒，还需 " + rods + " 根", "随身可制粉 " + available + "/" + target,
+                "计算随身烈焰粉和棒，不含箱内存货。最终以门框空槽为准。", "用不燃方块封住头顶和两侧，留一条有护栏的退路。躲过齐射再出击，留意凋灵骷髅。烈焰棒不一定掉落。",
                 "多出的烈焰棒可以留作酿造。").with(Choice.LESS, Choice.MORE, Choice.RETURN);
     }
 
@@ -167,14 +192,18 @@ final class Adventure {
         if (p.knows(Mark.PORTAL_LIT) || r.slots == 0 || s.focus() == Focus.END_PORTAL) {
             if (goal == Goal.STRONGHOLD) return Guide.done(goal, "已确认末地传送门开启").with(Choice.SLOTS);
             if (!r.ready) return step("end.prepare", "入场前检查装备和返程打算", "传送门已开",
-                    "穿过传送门后无法直接原路返回。", "建议携带食物、水桶、方块和武器。"
-                            + (s.has(BOW) && s.has(ARROW) ? "你带了弓箭。" : "远程武器有助于处理水晶。")
-                            + "在主世界设置安全重生点。", "准备好后再决定是否入场。")
+                    "穿过传送门后无法直接原路返回。", "在主世界安全处用床设置重生点。备好护甲、食物、武器和搭桥方块。"
+                            + (s.has(BOW) && s.has(ARROW) ? "检查弓的耐久和箭的余量。" : "建议带弓和箭远射水晶。")
+                            + (s.has(WATER_BUCKET) ? "把水桶放到快捷栏。" : "带一桶水防摔。"),
+                    "准备好后再决定是否入场。")
                     .with(Choice.READY, Choice.SLOTS, Choice.DRAGON);
             return step("end.enter", "确认落脚准备后踏入末地门", "",
                     "已确认入场准备。", "携带重要物品前评估风险。进场后先停在黑曜石平台上观察。", "确认落脚点，再去主岛。")
                     .with(Choice.SLOTS, Choice.DRAGON);
         }
+        if (r.verifyPortal) return step("eyes.verify", "在外侧检查末地传送门是否开启", "已填完登记的空槽",
+                "刚刚填完了你登记的数量。", "站在门框外侧看向中央的星空状门面，别直接跳入。若未开启，请重新数空槽。",
+                "看向开启的门面，或手动确认。").with(Choice.LIT, Choice.SLOTS);
         if (r.stronghold && r.slots < 0) return step("stronghold.room", "找到传送门房间，数空着的门框", "空槽待确认",
                 "尚未掌握完整的门框信息。", "沿石砖走廊留下标记。注意蠹虫和熔岩，数清没有眼睛的门框，已填的不算。",
                 "只补已确认的空槽。").with(Choice.SLOTS, Choice.LIT, Choice.FIND);
@@ -182,6 +211,11 @@ final class Adventure {
             return step("stronghold.known", "按已知路线返回要塞", "", "你曾到过要塞。",
                     "沿之前的标记前往。若已找不到入口，可重新用末影之眼定位。", "确认实际空槽后再计算材料。")
                     .with(Choice.STRONGHOLD, Choice.SLOTS, Choice.FIND, Choice.LIT);
+        if (r.followingEye && r.slots < 0) return step("eyes.follow", "沿末影之眼飞行的方向前进",
+                "随身 " + s.count(ENDER_EYE) + " 颗", "寻路时会暂时消耗一颗眼，先观察它的落点。",
+                "记下方向，安全时捡回掉落的眼。走远一些再投。方向反转或向下时，在附近挖阶梯下行，别直挖脚下。",
+                "到要塞后确认门框空槽。如果眼破碎了，可以选择重新备料。")
+                .with(Choice.STRONGHOLD, Choice.SLOTS, Choice.RESUPPLY);
         int target = r.slots >= 0 ? r.slots : r.searchEyes;
         int missing = Math.max(0, target - s.count(ENDER_EYE));
         if (missing > 0) return prepareEyes(missing);
@@ -209,7 +243,16 @@ final class Adventure {
                     "珍珠 " + s.count(ENDER_PEARL) + "/" + batches, "目前的备料目标还差末影珍珠。",
                     "可查看牧师的实际交易，或用金锭与成年普通猪灵以物易物。非和平难度也可在有遮挡处对付末影人。",
                     "珍珠和烈焰粉可以合成末影之眼。"));
-        if (powder > 0) return portal();
+        if (powder > 0) {
+            if (!p.knows(Mark.NETHER) || r.restock) return portal();
+            int available = availablePowder();
+            Step check = step("eyes.powder", "先核对存放的烈焰棒和烈焰粉", "随身可制粉 " + available + "/" + batches,
+                    "珍珠已够，随身的烈焰材料还差 " + (batches - available) + " 份粉。",
+                    "先从存放点取出材料。这里只计算随身的棒和粉，不读取箱子。确实不够时再去下界补给。",
+                    "备齐烈焰粉后合成末影之眼。");
+            return r.slots >= 0 ? check.with(Choice.RESTOCK, Choice.SLOTS, Choice.LIT)
+                    : check.with(Choice.RESTOCK, Choice.MORE, Choice.LESS, Choice.SLOTS);
+        }
         return adjust(craft.make(ENDER_EYE, missing));
     }
 
@@ -222,12 +265,13 @@ final class Adventure {
         if (!r.ready) return step("dragon.land", "先检查落脚点与虚空边缘", "末地",
                 "初始平台与主岛可能隔开。", "先观察周围，远离边缘。需要搭桥时潜行并留足方块，避免直视末影人。不要使用床。",
                 "到达安全位置后观察末影龙。").with(Choice.READY, Choice.DRAGON);
-        if (r.phase == 0 || s.focus() == Focus.CRYSTAL)
+        if (!r.crystalsHandled || s.focus() == Focus.CRYSTAL)
             return step("dragon.crystal", "观察哪些末地水晶在为龙回血", "",
-                    "连接龙的水晶能为它恢复生命。", "优先从安全距离用弓处理外露水晶。水晶爆炸伤害很高，遇到铁栏杆先找掩护与撤离路线。",
+                    "连线的水晶能为龙回血，近距离引爆很危险。",
+                    "先用弓远射外露水晶。铁笼挡箭时，先留退路、防摔，再从侧面搭高，用镐拆一列铁栏杆。退回地面，拉开距离瞄准缺口再射。",
                     "确认水晶处理完再专注攻击末影龙。").with(Choice.NEXT, Choice.DRAGON);
         return step("dragon.fight", "避开龙息，等龙落在中央时攻击", "",
-                "紫色龙息区域会持续造成伤害。", "保持移动，留意冲撞和击飞。落地阶段避开翅膀，从安全角度近战攻击头部。",
+                "紫色龙息区域会持续造成伤害。", "立刻移出紫雾再进食。龙在空中时可用弓，停在中央时避开两翼，近战攻击头部。留意击飞，可提前在落脚处铺水防摔。",
                 "击败后可从中央传送门返回主世界。").with(Choice.DRAGON);
     }
 }

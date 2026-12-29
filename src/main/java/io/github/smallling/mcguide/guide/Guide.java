@@ -17,9 +17,11 @@ public final class Guide {
     static Step suggestFor(Observation s, Profile p, Route route, Goal goal) {
         if (goal == Goal.FREE) return null;
         if (goal == Goal.AUTO) {
-            if (p.knows(Mark.DRAGON)) return null;
+            if (p.knows(Mark.DRAGON))
+                return route.dragonAttempt && s.dimension() == Dimension.END
+                        ? new Adventure(s, p, route, Goal.DRAGON).suggest() : null;
             if (s.overworld() && s.naturalDay() && s.time() >= 11000 && s.time() <= 13000
-                    && !s.peaceful() && s.outside() && !route.settled && !p.knows(Mark.BASE)
+                    && !s.peaceful() && s.outside() && route.nightCooldown == 0 && !route.settled && !p.knows(Mark.BASE)
                     && !p.knows(Mark.NETHER) && s.focus() != Focus.BED) return night(s);
             if (s.food() <= 6 && !s.peaceful()) return food(s, p, route, true);
             if (s.focus() == Focus.DIAMOND_ORE && !s.holdingSuitableTool()) return diamondWarning(s);
@@ -72,7 +74,7 @@ public final class Guide {
         if (!s.overworld()) return null;
         if (s.has(ENDER_EYE) || s.has(BLAZE_POWDER) || s.has(BLAZE_ROD)
                 || p.knows(Mark.STRONGHOLD) || p.knows(Mark.PORTAL_LIT) || p.knows(Mark.END)
-                || p.knows(Mark.NETHER) || route.stronghold || route.portal || route.frame
+                || p.knows(Mark.NETHER) || route.stronghold || route.portal || route.frame || route.building || route.followingEye
                 || s.focus() == Focus.PORTAL || s.count(OBSIDIAN) >= 10) return Goal.DRAGON;
         if (s.has(MINE_DIAMOND) || p.knows(Mark.IRON_TOOLS)) {
             if (!s.has(Kind.SHIELD) && !p.knows(Mark.SHIELD) && !p.knows(Mark.NETHER)

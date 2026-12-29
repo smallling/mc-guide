@@ -1,0 +1,209 @@
+"""Cross-check an isolated campaign trace with the saved vanilla statistics and advancements."""
+import argparse
+import csv
+import json
+import re
+from pathlib import Path
+
+
+MILESTONES = {
+    "STONE_TOOLS": "story/upgrade_tools",
+    "IRON_TOOLS": "story/iron_tools",
+    "NETHER": "story/enter_the_nether",
+    "FORTRESS": "nether/find_fortress",
+    "STRONGHOLD": "story/follow_ender_eye",
+    "END": "story/enter_the_end",
+    "DRAGON": "end/kill_dragon",
+}
+
+
+def check(condition, message):
+    if not condition:
+        raise SystemExit("FAIL " + message)
+
+
+def contains_in_order(actual, expected):
+    seq = iter(actual)
+    for item in expected:
+        check(item in seq, f"missing or out of order {item}")
+
+
+def observed_eye_launch(rows, require_follow):
+    """Inventory changes may arrive a few ticks before the confirmed launch reaches the HUD."""
+    searching = False
+    for index, row in enumerate(rows):
+        if row["dimension"] != "overworld" or "STRONGHOLD" in row["advancements"]:
+            searching = False
+            continue
+        if index and rows[index - 1]["deaths"] != row["deaths"]:
+            searching = False
+        if row["hint"] == "eyes.trace" and int(row["eyes"]) > 0:
+            searching = True
+        if not searching or index == 0:
+            continue
+        before = rows[index - 1]
+        if (before["dimension"] != "overworld" or before["deaths"] != row["deaths"]
+                or int(before["eyes"]) - int(row["eyes"]) != 1):
+            continue
+        # The first development build did not have a separate in-flight hint.
+        if not require_follow and before["hint"] == "eyes.trace":
+            return True
+        for j in range(index, len(rows)):
+            candidate = rows[j]
+            if (int(candidate["tick"]) - int(row["tick"]) > 20
+                    or candidate["dimension"] != "overworld" or "STRONGHOLD" in candidate["advancements"]
+                    or candidate["deaths"] != row["deaths"] or candidate["eyes"] != row["eyes"]):
+                break
+            if candidate["hint"] == "eyes.follow":
+                return True
+    return False
+
+
+def observed_frame_fill(rows, slots):
+    """Check a controlled single registration with one placement per visible count."""
+    remaining = slots
+    initial = None
+    verified = False
+    for row in rows:
+        hint = row["hint"]
+        if initial is None:
+            if hint != "eyes.fill" or "STRONGHOLD" not in row["advancements"]:
+                continue
+            initial = previous_eyes = int(row["eyes"])
+            deaths = row["deaths"]
+        if (row["dimension"] != "overworld" or row["deaths"] != deaths
+                or "STRONGHOLD" not in row["advancements"]):
+            return False
+        eyes = int(row["eyes"])
+        # Counted frames are a controlled trial, with no trades, storage or replenishment.
+        if not 0 <= previous_eyes - eyes <= 1:
+            return False
+        previous_eyes = eyes
+        if hint == "end.prepare":
+            return verified and eyes == initial - slots
+        if hint == "eyes.verify":
+            if remaining or eyes != initial - slots:
+                return False
+            verified = True
+        elif hint == "eyes.fill":
+            if verified:
+                return False
+            match = re.search(r"剩余 (\d+) 个空槽", row["action"])
+            if not match:
+                return False
+            count = int(match[1])
+            # The inventory can change before the next refresh of the displayed count.
+            if count == remaining and remaining > 0 and eyes == initial - slots + count:
+                remaining -= 1
+            elif (count != remaining + 1 or count > slots
+                  or eyes not in (initial - slots + count, initial - slots + count - 1)):
+                return False
+        elif hint != "-" and not hint.startswith("danger."):
+            # A return to stronghold.room followed by re-registration can otherwise
+            # look indistinguishable from a perfect countdown.
+            return False
+    return False
+
+
+def quiet_return(rows, pass_tick):
+    """The trace only records changes. Material transfers do not break HUD silence."""
+    if not rows or pass_tick < int(rows[-1]["tick"]):
+        return False
+    for row in reversed(rows):
+        if (row["dimension"] != "overworld" or row["hint"] != "-"
+                or "DRAGON" not in row["advancements"] or row["deaths"] != rows[-1]["deaths"]):
+            return False
+        # The first quiet tick counts as tick one in CampaignAudit.
+        if pass_tick - int(row["tick"]) + 1 >= 60:
+            return True
+    return False
+
+
+def verify(path, require_follow=False, frames=None):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    check(lines and lines[0] == f"# {path.stem} seed=3125476 survival easy structures=true cheats=false bonusChest=false",
+          "world name or initial settings mismatch")
+    check(lines.count("# empty inventory") == 1 and lines.count("# credits") == 1,
+          "start or credits missing or repeated")
+    check(lines[-1].startswith("# MCGUIDE CAMPAIGN PASS "), "no verified return")
+    rows = list(csv.DictReader((s for s in lines if not s.startswith("#")), delimiter="\t"))
+    check(len(rows) > 1 and rows[-1]["hint"] == "-", "expected a quiet HUD after returning")
+    check(rows[0]["dimension"] == rows[-1]["dimension"] == "overworld", "wrong starting or ending dimension")
+    check(all(int(a["tick"]) < int(b["tick"]) for a, b in zip(rows, rows[1:])), "unordered trace")
+    check(rows[0]["deaths"] == "0", "unexpected initial death count")
+    check(all(int(b["deaths"]) - int(a["deaths"]) in (0, 1) for a, b in zip(rows, rows[1:])),
+          "non-continuous death counter")
+    check(lines[-1].split()[4] == "deaths=" + rows[-1]["deaths"], "inconsistent final death count")
+    check(int(lines[-1].split("tick=")[-1]) >= int(rows[-1]["tick"]), "record ended before final event")
+    contains_in_order((r["dimension"] for r in rows),
+                      ["overworld", "the_nether", "overworld", "the_end", "overworld"])
+    contains_in_order((r["hint"] for r in rows), [
+        "wood.log", "craft.wooden_pickaxe", "stone.gather", "craft.stone_pickaxe", "iron.mine",
+        "iron.wait", "iron.take", "craft.iron_pickaxe", "craft.shield", "craft.diamond_pickaxe",
+        "portal.mine", "portal.build", "portal.light", "portal.enter", "nether.land",
+        "nether.blaze", "nether.return", "craft.blaze_powder", "craft.ender_eye", "eyes.trace",
+        "eyes.fill", "end.prepare",
+        "dragon.land", "dragon.crystal", "dragon.fight", "done.DRAGON",
+    ])
+    before_credits = lines[:lines.index("# credits")]
+    check(any("\tthe_end\t" in row and "\tdone.DRAGON\t" in row for row in before_credits),
+          "no verified exit instruction before credits")
+    check(any(row["dimension"] == "the_nether" and int(row["rods"]) > 0 for row in rows),
+          "no blaze rods observed in the Nether")
+    check(any(row["dimension"] == "overworld" and row["hint"] == "eyes.trace"
+              and int(row["eyes"]) > 0 for row in rows), "no usable eye during stronghold search")
+    check(observed_eye_launch(rows, require_follow), "no verified eye launch during the search")
+    check(any(row["dimension"] == "overworld" and row["hint"] == "eyes.fill"
+              and "STRONGHOLD" in row["advancements"] for row in rows), "no frame check in the stronghold")
+    if frames is not None:
+        check(observed_frame_fill(rows, frames), "incomplete frame sequence or inventory mismatch")
+        print("verified", frames, "frame counts and portal confirmation")
+    after_credits = rows[sum(line[:1].isdigit() for line in before_credits):]
+    check(quiet_return(after_credits, int(lines[-1].split("tick=")[-1])),
+          "missing 60 quiet Overworld ticks after credits")
+    print("verified 60 quiet ticks after credits")
+    for row in rows:
+        dimension = row["dimension"]
+        if dimension in ("the_nether", "the_end"):
+            check(not row["hint"].startswith(("night.", "home.")), "unsafe shelter prompt")
+        if dimension == "the_end" and row["hint"] == "done.DRAGON":
+            check("DRAGON" in row["advancements"], "dragon confirmation preceded the advancement")
+
+    world = path.parent / "saves" / path.stem
+    files = list((world / "stats").glob("*.json"))
+    check(len(files) == 1, "expected the matching single-player save and one player")
+    stats = json.loads(files[0].read_text(encoding="utf-8"))["stats"]
+    progress = json.loads((world / "advancements" / files[0].name).read_text(encoding="utf-8"))
+    check(stats.get("minecraft:custom", {}).get("minecraft:deaths", 0) == int(rows[-1]["deaths"]),
+          "death count mismatch")
+    for mark, advancement in MILESTONES.items():
+        check(mark in rows[-1]["advancements"], f"client did not see {mark}")
+        check(progress.get("minecraft:" + advancement, {}).get("done"), f"missing {advancement}")
+    for advancement in ("story/smelt_iron", "story/mine_diamond", "story/form_obsidian", "nether/obtain_blaze_rod"):
+        check(progress.get("minecraft:" + advancement, {}).get("done"), f"missing {advancement}")
+    check(stats.get("minecraft:mined", {}).get("minecraft:obsidian", 0) >= 10,
+          "not enough mined obsidian for the specified route")
+    for category, names in {
+        "crafted": ["wooden_pickaxe", "stone_pickaxe", "iron_pickaxe", "diamond_pickaxe",
+                    "shield", "blaze_powder", "ender_eye"],
+        "mined": ["obsidian"],
+        "killed": ["blaze", "ender_dragon"],
+        "picked_up": ["raw_iron", "blaze_rod", "ender_pearl"],
+        "used": ["ender_eye", "bow"],
+    }.items():
+        for name in names:
+            amount = stats.get("minecraft:" + category, {}).get("minecraft:" + name, 0)
+            check(amount > 0, f"missing statistic {category}/{name}")
+            print(category, name, amount)
+    print("PASS", path.stem, len(rows), "events", rows[-1]["deaths"], "deaths")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("trace", type=Path, help="build/guide-smoke/mcguide-survival-….tsv")
+    parser.add_argument("--require-follow", action="store_true",
+                        help="Require the post-throw eyes.follow prompt introduced during beta.4")
+    parser.add_argument("--frames", type=int, choices=range(1, 13),
+                        help="Check a single stronghold registration and each remaining slot count")
+    args = parser.parse_args()
+    verify(args.trace, args.require_follow, args.frames)

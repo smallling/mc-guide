@@ -41,6 +41,8 @@ final class SoakTest {
             System.out.println("MCGUIDE SOAK BEGIN");
         }
         if (tick >= TICKS && System.nanoTime() - start >= NANOS) {
+            if (waiting || changes != TICKS / 100 || drags != TICKS / 200)
+                throw new AssertionError("Incomplete soak changes=" + changes + " transfers=" + drags);
             finished = true;
             System.out.printf(Locale.ROOT, "MCGUIDE SOAK PASS ticks=%d seconds=%.2f changes=%d drags=%d maxTicks=%d%n",
                     tick, (System.nanoTime() - start) / 1e9, changes, drags, maxDelay);
@@ -68,6 +70,7 @@ final class SoakTest {
             SmokeClient.dismiss(mc);
         }
         if (part == 28 || part == 128) {
+            if (waiting) throw new AssertionError("Missing server update for " + expectation);
             boolean stone = part == 28;
             expectation = stone ? "iron.mine" : "done.MINING";
             SmokeClient.inventory(mc, new ItemStack(stone ? Items.STONE_PICKAXE : Items.IRON_PICKAXE),

@@ -35,6 +35,12 @@ final class ProjectScreen extends Screen {
         }
     }
 
+    ProjectScreen(ProjectsClient owner, Project selected, int slot) {
+        this(owner, null);
+        select(selected, slot);
+        page = Page.GUIDE;
+    }
+
     private void select(Project chosen, int slot) {
         group = groups.indexOf(chosen.group());
         project = chosen;
@@ -46,7 +52,7 @@ final class ProjectScreen extends Screen {
     }
 
     private Tracking active() {
-        return owner.tracking != null && owner.tracking.site == site ? owner.tracking : null;
+        return owner.tracking != null && owner.tracking.build == null && owner.tracking.site == site ? owner.tracking : null;
     }
 
     @Override protected void init() {
@@ -83,11 +89,12 @@ final class ProjectScreen extends Screen {
             row(2, 1, h - 28, "确认调整", false, this::move);
             return;
         }
-        row(4, 0, 28, "步骤", page == Page.GUIDE, () -> show(Page.GUIDE));
-        row(4, 1, 28, project.smelter() ? "分层图纸" : project.iron() || project.spawn() ? "现场" : "读数与图纸",
+        row(5, 0, 28, "步骤", page == Page.GUIDE, () -> show(Page.GUIDE));
+        row(5, 1, 28, project.smelter() ? "分层图纸" : project.iron() || project.spawn() ? "现场" : "读数与图纸",
                 page == Page.FIELD || page == Page.LAYOUT, () -> show(Page.FIELD));
-        row(4, 2, 28, "备料", page == Page.STOCK, () -> show(Page.STOCK));
-        row(4, 3, 28, "排错", page == Page.FAULTS || page == Page.FIX, () -> show(Page.FAULTS));
+        row(5, 2, 28, "备料", page == Page.STOCK, () -> show(Page.STOCK));
+        row(5, 3, 28, "排错", page == Page.FAULTS || page == Page.FIX, () -> show(Page.FAULTS));
+        row(5, 4, 28, "逐格建造", false, () -> client.setScreen(new BuildScreen(owner, project, number)));
         boolean active = active() != null;
         row(3, 0, h - 27, "工地 " + (number + 1) + " / " + SiteBook.SITES, false, () -> {
             select(project, (number + 1) % SiteBook.SITES);
@@ -226,7 +233,7 @@ final class ProjectScreen extends Screen {
     }
 
     private void mark(int index) {
-        var target = SiteReader.target(client, project);
+        var target = SiteReader.target(client, project, owner.target(client));
         if (target == null) {
             note = project.spawner() ? "请先对准普通刷怪笼" : project.smelter() ? "对准成品箱或地面上表面"
                     : project.iron() ? "请对准床位旁的方块" : "请先对准平台上的方块";

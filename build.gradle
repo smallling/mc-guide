@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'io.github.smallling'
-version = '0.4.0-beta.3'
+version = '0.4.0-beta.4'
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -23,10 +23,11 @@ test {
     useJUnitPlatform()
 }
 
+def modVersion = project.version.toString()
 processResources {
-    inputs.property 'version', project.version
+    inputs.property 'version', modVersion
     filesMatching('fabric.mod.json') {
-        expand version: project.version
+        expand version: modVersion
     }
 }
 
@@ -38,7 +39,7 @@ def addonBundle = tasks.register('buildAddons') {
 // Loom adds every registered source set to the remapper. Keep the default project independent.
 def includeAddons = project.hasProperty('addons') || project.hasProperty('guideAddons') ||
         gradle.startParameter.taskNames.any { it.tokenize(':').last() in [
-                'buildAddons', 'playtestZip', 'addonTest', 'remapProjectsJar', 'remapQuestionsJar',
+                'buildAddons', 'playtestZip', 'exportPlans', 'addonTest', 'remapProjectsJar', 'remapQuestionsJar',
                 'compileProjectsJava', 'compileQuestionsJava', 'compileAddonTestJava'
         ] }
 if (includeAddons) {
@@ -48,8 +49,8 @@ if (includeAddons) {
             runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
         }
         tasks.named(module.processResourcesTaskName) {
-            inputs.property 'version', project.version
-            filesMatching('fabric.mod.json') { expand version: project.version }
+            inputs.property 'version', modVersion
+            filesMatching('fabric.mod.json') { expand version: modVersion }
             if (id == 'projects') {
                 from('docs/examples/auto-smelter.json') { into 'assets/mcguide_projects' }
             }
@@ -85,11 +86,22 @@ if (includeAddons) {
         useJUnitPlatform()
     }
     addonBundle.configure { dependsOn 'addonTest', addons*.remap }
+    def atlas = layout.buildDirectory.file('generated/guide/MC-Guide.html')
+    def exportPlans = tasks.register('exportPlans', JavaExec) {
+        group = 'documentation'
+        description = 'Generate the offline player handbook from the exact same construction plans.'
+        dependsOn 'addonTestClasses'
+        classpath = sourceSets.addonTest.runtimeClasspath
+        mainClass = 'io.github.smallling.mcguide.projects.PlanExport'
+        inputs.file 'scripts/atlas.html'
+        outputs.file atlas
+        args file('scripts/atlas.html').absolutePath, atlas.get().asFile.absolutePath
+    }
     // Select the outputs of these exact tasks, never every file left in build/libs after upgrades.
     tasks.register('playtestZip', Zip) {
         group = 'distribution'
         description = 'Test and package the current player JARs, with optional clients kept separate.'
-        dependsOn tasks.named('build'), addonBundle
+        dependsOn tasks.named('build'), addonBundle, exportPlans
         archiveClassifier = 'playtest'
         destinationDirectory = layout.buildDirectory.dir('distributions')
         reproducibleFileOrder = true
@@ -101,20 +113,28 @@ if (includeAddons) {
         }
         from('README.md', 'CHANGELOG.md', 'INSTALL.txt')
         from('docs') { into 'docs' }
+        from(atlas) { into 'docs' }
+        from('scripts') {
+            include 'check-campaign.py', 'test_check_campaign.py'
+            into 'scripts'
+        }
     }
 }
 
 // Opt-in integrated client test. Its initializer is never included in remapJar.
 if (project.hasProperty('guideSmoke')) {
-    def modes = ['Soak', 'Recovery', 'Redstone', 'Iron', 'Mobs', 'Rejoin', 'Uninstall', 'Browse', 'Idle']
+    def modes = ['Soak', 'Recovery', 'Redstone', 'Iron', 'Mobs', 'Rejoin', 'Uninstall', 'Browse',
+                 'Idle', 'Campaign', 'Placements', 'Builds', 'Blueprints', 'Harvest', 'Assembly', 'Facing', 'Order']
             .findAll { project.hasProperty("guide${it}") }
     if (modes.size() > 1) throw new GradleException('Run one smoke scenario at a time.')
     def withAddons = project.hasProperty('guideAddons')
     def scenario = modes ? modes.first().toLowerCase(Locale.ROOT) : withAddons ? 'extended' : 'default'
-    if ((scenario in ['browse', 'idle']) && !withAddons)
-        throw new GradleException('Use -PguideAddons for the browse or idle scenario.')
+    if ((scenario in ['browse', 'idle', 'builds', 'blueprints', 'harvest', 'assembly', 'facing', 'order']) && !withAddons)
+        throw new GradleException('Use -PguideAddons for this scenario.')
     if (scenario == 'uninstall' && withAddons)
         throw new GradleException('Run the uninstall scenario without -PguideAddons.')
+    if (scenario == 'campaign' && withAddons)
+        throw new GradleException('Run the survival campaign with the core mod alone.')
     sourceSets {
         smoke {
             compileClasspath += main.output + main.compileClasspath
@@ -122,6 +142,8 @@ if (project.hasProperty('guideSmoke')) {
         }
     }
     if (project.hasProperty('guideAddons')) {
+        sourceSets.smoke.java.srcDir('src/blueprintTest/java')
+        sourceSets.smoke.compileClasspath += sourceSets.projects.output
         sourceSets.smoke.runtimeClasspath += sourceSets.projects.output + sourceSets.questions.output
     }
     tasks.named('processSmokeResources') {
@@ -143,6 +165,7 @@ if (project.hasProperty('guideSmoke')) {
                 runDir "build/guide-smoke"
                 vmArg "-Dmcguide.smoke=true"
                 if (!(scenario in ['default', 'idle'])) vmArg "-Dmcguide.${scenario}=true"
+                if (withAddons && scenario in ['mobs', 'iron']) vmArg "-Dmcguide.planFixtures=true"
                 if (scenario == 'uninstall') vmArg "-Dmcguide.sample=${project.property('guideUninstall')}"
                 vmArg "-Xmx3G"
                 programArgs "--username", "GuideTester", "--width", "1100", "--height", "720"
@@ -159,6 +182,7 @@ if (project.hasProperty('guideSmoke')) {
         inputFile = smokeJar.flatMap { it.archiveFile }
         archiveClassifier = 'test'
         classpath.from sourceSets.main.output
+        if (withAddons) classpath.from sourceSets.projects.output
         destinationDirectory = layout.buildDirectory.dir('smoke-jars')
         addNestedDependencies = false
     }

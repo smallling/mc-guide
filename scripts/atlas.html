@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>MC Guide · 逐格建造图册</title>
+<style>
+:root{color-scheme:light;--ink:#153831;--muted:#5b726b;--rule:#ccdad1;--sand:#f5f4ed;--gold:#f4c369;--green:#207959}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sand);color:var(--ink);font:15px/1.6 "Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif}
+h1,h2,p{margin:0}
+.wrap{max-width:1340px;margin:auto;padding:0 38px}
+header{background:var(--ink);color:white}
+header .wrap,.bar,.row,.tools,.controls,.coords,.foot,.tabs{display:flex;align-items:center;gap:10px}
+header .wrap{height:64px;gap:14px}
+.brand{font-size:21px;font-weight:780;letter-spacing:-.7px}
+.mark{width:29px;height:29px}
+.kicker{color:#acdbca;letter-spacing:2.1px;font-size:13px;border-left:1px solid #496d62;padding-left:16px}
+.meta{margin-left:auto;color:#c2dbd2;font-size:13px;letter-spacing:.25px}
+h1{font-size:clamp(24px,2vw,34px);line-height:1.35;letter-spacing:-.8px}
+.bar{justify-content:space-between;flex-wrap:wrap;padding:23px 0 18px}
+.sub{font-size:13px;color:var(--muted);margin-top:4px}
+select,button,input{background:#fffdf7;border:1px solid var(--rule);border-radius:7px;color:inherit;font:inherit;font-size:14px;min-height:38px;max-width:100%;padding:6px 12px}
+input{font-variant-numeric:tabular-nums}
+button,select{cursor:pointer}
+button{white-space:nowrap;font-weight:560}
+button:hover:enabled,select:hover{border-color:#367f63;background:#e7f0e9;color:var(--ink)}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #e79423;outline-offset:2px}
+#projects{max-width:285px}
+.tools{flex-wrap:wrap}
+.workspace{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(316px,1fr);gap:16px}
+.drawing,.sheet,.materials{border-radius:13px;border:1px solid var(--rule);overflow:hidden}
+.drawing{background:#112e2a;color:#edf7ed;border-color:#214941;display:flex;flex-direction:column;min-width:0}
+.drawing .row{padding:13px 16px;justify-content:space-between;flex-wrap:wrap}
+.drawing button,.drawing select{background:#22433e;border:1px solid #376056;color:#dbf1e6;font-size:13px;min-height:31px;padding:4px 10px}
+.drawing button[aria-pressed=true]{background:#b0e4cf;color:#122f29;border-color:#b0e4cf}
+.tabs,.controls{gap:5px}
+#display{position:relative;flex:1;overflow:hidden;min-height:354px;border-block:1px solid #285249;background-image:linear-gradient(to right,#42756720 1px,transparent 1px),linear-gradient(#42756720 1px,transparent 1px);background-size:24px 24px}
+canvas{width:100%;height:100%;position:absolute;left:0;top:0;display:block;touch-action:manipulation}
+#north{position:absolute;right:8px;top:13px;text-align:center;color:#afdece;pointer-events:none;font-size:12px;line-height:1.55}
+#north b{display:block;color:#fff3c8;font:20px system-ui}
+/* Keep hover text from resizing the drawing between pointermove and click. */
+#tooltip{padding:10px 17px;flex:none;height:66px;overflow:auto;font-size:13px;color:#b7ded1;line-height:1.75;align-content:center}
+@media(min-width:1170px){#tooltip{height:47px}}
+@media(max-width:360px){#tooltip{height:88px}}
+.sheet,.materials{background:#fffefa}
+.sheet{display:flex;flex-direction:column;gap:14px;padding:19px 22px}
+.section{width:100%;font-size:15px;font-weight:620;background:#f3f6f1;border-color:#dce6de}
+.foot{justify-content:space-between;font-size:13px;color:var(--muted)}
+.step{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+#step{width:77px;height:33px;min-height:32px;text-align:right;padding:1px 4px;font-size:15px;font-weight:680;color:var(--ink)}
+#slider{width:100%;height:11px;min-height:11px;accent-color:var(--green);padding:0;margin:0;cursor:pointer}
+#action{font-size:22px;line-height:1.5;font-weight:750;letter-spacing:-.4px}
+#tag{color:var(--green);font-weight:700}
+#position{display:flex;flex-wrap:wrap;gap:7px;align-items:center;color:var(--muted);font-size:13px}
+#position b{background:#ecf3ee;border-radius:5px;padding:3px 8px;color:var(--ink);font:600 14px/1.55 ui-monospace,monospace}
+#note{min-height:52px;line-height:1.85}
+#placement{font-size:14px;font-weight:600;color:#116244;background:#eaf3eb;line-height:1.65;border-radius:6px;padding:8px 12px}
+#placement:empty{display:none}
+#guide{color:#685225;background:#fff4d9;border-left:3px solid #e5b358;padding:9px 12px;font-size:13px;line-height:1.72}
+#navigation{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}
+#navigation button{flex:1;padding-inline:6px}
+#next{background:#1a684d;color:white;border-color:transparent}
+#next:hover:enabled{background:#134c39}
+#origin{border-top:1px solid #d4ded6;padding-top:11px}
+summary{cursor:pointer;font-size:14px;font-weight:630}
+.coords{margin:11px 0 2px;align-items:flex-end}
+.coords label{font-size:12px;color:var(--muted);width:25%}
+.coords input{width:100%;display:block;padding-inline:5px}
+#anchor{color:var(--muted);font-size:13px;line-height:1.72;margin:8px 0}
+#coordNote{font-size:12px;color:#8a4329}
+.materials{margin-top:16px;padding:18px 23px 20px}
+.materials .row{justify-content:space-between;flex-wrap:wrap}
+.materials h2{font-size:18px}
+.materials .tabs button{font-size:13px;min-height:32px;padding:4px 11px}
+.materials button[aria-pressed=true]{color:#19553f;background:#e1f1e7;border-color:#c0dfcc}
+#parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:7px 24px;margin:12px 0 10px}
+#parts div{display:grid;grid-template-columns:1fr auto;column-gap:6px;align-content:start;font-size:14px;padding:6px 0;border-bottom:1px solid #dde6df}
+#parts b{font-variant-numeric:tabular-nums}
+#parts small{grid-column:1/-1;color:var(--muted);font-size:12px}
+#range{margin-top:8px;font-size:13px;color:var(--green);font-weight:600}
+.materials .tabs{flex-wrap:wrap}
+#extras{font-size:14px}
+footer{color:var(--muted);font-size:13px;margin:15px 0 27px;line-height:1.8}
+@media(max-width:940px){.wrap{padding:0 22px}.workspace{grid-template-columns:minmax(0,1.3fr) minmax(302px,1fr)}.sheet{padding:16px}.tools{gap:6px}.bar{padding-top:18px}}
+@media(max-width:770px){.workspace{grid-template-columns:1fr}.wrap{padding:0 13px}header .wrap{height:53px;gap:8px}.kicker{padding-left:10px;font-size:12px}.meta{font-size:11px}.bar{padding:14px 0;gap:11px}.tools{width:100%}#projects{flex:1;max-width:none;min-width:124px;width:0;padding-inline:6px}.drawing .row{padding:11px 10px;gap:7px}#display{min-height:clamp(240px,70vw,420px)}.drawing button,.drawing select{padding:3px 7px}#tooltip{min-height:42px;padding:9px 12px}.sheet{gap:12px}.materials{padding:15px}.brand{font-size:18px}#north{right:10px;top:7px}#parts{grid-template-columns:repeat(2,1fr);column-gap:14px}#parts div{font-size:13px}.mark{width:22px;height:22px}#note{min-height:0}}
+@media(max-width:380px){.meta{display:none}.tools button{padding-inline:6px}.drawing button,.drawing select{font-size:12px;padding-inline:5px}.sheet{padding:12px}#navigation button{font-size:13px}#parts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<svg class="mark" viewBox="0 0 30 30" aria-hidden="true"><path fill="none" stroke="#88cbab" stroke-width="2" d="M10 2H20L28 10V20L20 28H10L2 20V10Z"/><path fill="#fcc875" d="M23 7L18 18L12 12Z"/><path fill="#c3e9ce" d="M7 23L18 18L12 12Z"/></svg>
+<span class="brand">MC Guide</span><span class="kicker">逐格建造图册</span><span class="meta">Java 版 1.21.1</span>
+</div></header>
+<main class="wrap">
+<div class="bar"><div><h1 id="heading"></h1><div class="sub" id="geometry"></div></div>
+<div class="tools"><select aria-label="选择工程" id="projects"></select><button id="rotate" title="顺时针旋转图纸与方向">↻ 右转 90°</button><button id="reset">从头看</button></div></div>
+<div class="workspace">
+<section class="drawing" aria-label="逐层图纸">
+<div class="row">
+<div class="tabs"><button id="flat" aria-pressed="true">俯视</button><button id="iso" aria-pressed="false">立体</button></div>
+<div class="controls"><button id="down" aria-label="降低一层">−</button><select id="levels" aria-label="选择相对高度"></select><button id="up" aria-label="升高一层">＋</button></div>
+</div>
+<div id="display"><canvas id="board" aria-label="点击方块跳到相应的建造步骤"></canvas><div id="north">北<b>↑</b></div></div>
+<div id="tooltip" aria-live="polite"></div>
+</section>
+<section class="sheet" aria-label="施工说明">
+<select class="section" aria-label="施工段落" id="phases"></select>
+<div class="foot"><span id="tag"></span><div class="step"><label for="step">第</label><input id="step" type="number" min="1"><span id="total"></span></div></div>
+<input id="slider" type="range" min="1" aria-label="切换步骤">
+<h2 id="action"></h2>
+<div id="position"></div>
+<p id="note"></p>
+<p id="placement"></p>
+<p id="guide"></p>
+<div id="navigation"><button id="prevPhase">上一段</button><button id="prev">上一格</button><button id="next">下一格</button><button id="nextPhase">下一段</button></div>
+<details id="origin"><summary>设置原点，换算世界坐标</summary>
+<p id="anchor"></p><div class="coords"><label>X<input id="ox" type="number" aria-label="原点 X" placeholder="0"></label><label>Y<input id="oy" type="number" aria-label="原点 Y" placeholder="0"></label><label>Z<input id="oz" type="number" aria-label="原点 Z" placeholder="0"></label><button id="clear">清空</button></div>
+<p id="coordNote"></p></details>
+</section>
+</div>
+<section class="materials" aria-label="材料清单">
+<div class="row"><h2>材料清单</h2><div class="tabs"><button id="all" aria-pressed="true">整份图纸</button><button id="rest" aria-pressed="false">从本步起</button><button id="segment" aria-pressed="false">本段剩余</button></div></div>
+<p id="range"></p><div id="parts"></div><p id="extras"></p><div class="sub">数量按放置次数统计，包含图内临时垫块。组数按同一种材料估算。可以回收复用，已有地面也可抵扣。水和熔岩按需要放置的源方块计算。</div>
+</section>
+<footer>游戏内按 B 选择工程，再点「逐格建造」。网页只展示施工图，不读取存档。黄色表示当前步骤，电脑上可按左右方向键切换。逐格相符后，还需在游戏里试机。</footer>
+</main>
+<script>
+'use strict';
+const data = /*PLANS*/;
+const $ = (id) => document.getElementById(id);
+const T=data.tile, board=$('board'), ctx=board.getContext('2d');
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const key=p=>p.join('/');
+const groupList = new Map();
+for(const d of data.drawings){
+  if(!groupList.has(d.group)){
+    const group=document.createElement('optgroup');
+    group.label=d.group;
+    $('projects').append(group);
+    groupList.set(d.group,group);
+  }
+  groupList.get(d.group).append(new Option(d.name,d.id));
+}
+let drawing, step=0, turns=0, isometric=false, scope='all', low, high, floor, ceiling;
+let origin=null, positions=[], hitAreas=[], selectedAt, historyByLayer;
+const tint=new Map();
+function palettes(names, fill, line) {
+  for(const name of names.split(' ')) tint.set(T[name],[fill,line]);
+}
+palettes('STONE WALL','#47756b','#d5eddf');
+palettes('CARPET TORCH TRAPDOOR SIGN PLATE SLAB TOP_SLAB','#758b7b','#f8f5e3');
+palettes('GLASS DAY','#326d7a','#b2ebe9');
+palettes('TINTED','#483c59','#efd7ff');
+palettes('HOPPER CHEST FURNACE DISPENSER DROPPER CRAFTER','#956344','#ffe4be');
+palettes('BED HEAD SHUTTER BELL','#7d6183','#f7dff5');
+palettes('WHEAT CANE FARMLAND DIRT','#537843','#e1f7c9');
+palettes('WIRE REPEATER COMPARE SUBTRACT RED_TORCH FIRE POWER','#984752','#ffe2d4');
+palettes('WATER','#2f6fa2','#d5edff');
+palettes('LAVA','#c25526','#fff1c4');
+palettes('AIR','#1a3431','#9dbeb1');
+palettes('CHECK','#d9a94f','#18352c');
+function rotate(x,y,z){
+  switch(turns){
+    case 1:return [-z,y,x];
+    case 2:return [-x,y,-z];
+    case 3:return [z,y,-x];
+    default:return [x,y,z];
+  }
+}
+function axes(i){
+  return positions[i].map((n,k)=>n+(origin?origin[k]:0));
+}
+function changedGeometry(){
+  positions=drawing.steps.map(s=>rotate(s[0],s[1],s[2]));
+  low=[0,0,0];high=[0,0,0];
+  historyByLayer=new Map();
+  for(let i=0;i<positions.length;i++){
+    let p=positions[i];
+    p.forEach((n,k)=>{low[k]=Math.min(low[k],n);high[k]=Math.max(high[k],n)});
+    if(!historyByLayer.has(p[1]))historyByLayer.set(p[1],[]);
+    historyByLayer.get(p[1]).push(i);
+  }
+  floor=low[1];ceiling=high[1];
+  $('levels').replaceChildren();
+  for(const n of [...historyByLayer.keys()].sort((a,b)=>a-b))
+    $('levels').append(new Option('Y '+(n>0?'+':'')+n,n));
+  const size=low.map((n,k)=>high[k]-n+1);
+  $('geometry').textContent='占地 '+size[0]+' × '+size[2]+' 格　高度 '+size[1]+' 格　朝向 '+turns*90+'°';
+  $('anchor').textContent=drawing.anchor[turns];
+}
+function load(id){
+  drawing=data.drawings.find(d=>d.id===id)||data.drawings[0];step=turns=0;
+  $('projects').value=drawing.id;
+  $('heading').textContent=drawing.name;
+  $('phases').replaceChildren();
+  drawing.phases.forEach((p,i)=>$('phases').append(new Option((i+1)+'　'+p.title,i)));
+  $('slider').max=$('step').max=drawing.steps.length;
+  $('total').textContent='/ '+drawing.steps.length+' 步';
+  $('extras').textContent='整份图纸　'+drawing.extras;
+  for(const el of ['ox','oy','oz'])$(el).value='';
+  origin=null;
+  changedGeometry();
+  refresh();
+}
+function bill(){
+  const phase=drawing.steps[step][5], segment=scope==='segment';
+  const from=scope==='all'?0:step;
+  const until=segment && drawing.phases[phase+1]?drawing.phases[phase+1].start:drawing.steps.length;
+  const label=segment?drawing.phases[phase].title+'　':'';
+  $('range').textContent=label+(until===from+1?'第 '+until+' 步':'第 '+(from+1)+'–'+until+' 步');
+  const needs=new Map();
+  for(let i=from;i<until;i++){
+    const material=data.parts[drawing.steps[i][3]].material;
+    if(material)needs.set(material,(needs.get(material)||0)+1);
+  }
+  const list=$('parts');list.replaceChildren();
+  needs.forEach((qty,name)=>{
+    const line=document.createElement('div'), n=document.createElement('b');
+    n.textContent='× '+qty;
+    line.append(name,n);
+    const size=name==='墙上告示牌'?16:64;
+    if(qty>=size){
+      const stacks=document.createElement('small');
+      stacks.textContent=Math.floor(qty/size)+' 组'+(qty%size?' ＋ '+qty%size:'')+'（每组 '+size+'）';
+      line.append(stacks);
+    }
+    list.append(line);
+  });
+  if(needs.size===0)list.textContent='该范围没有需要放置的材料。请按步骤检查现场和另备物品。';
+  for(const id of ['all','rest','segment'])$(id).setAttribute('aria-pressed',scope===id);
+}
+function coordinates(){
+  const labels=['X','Y','Z'];
+  const box=$('position');
+  box.replaceChildren(origin?'世界坐标':'相对原点');
+  axes(step).forEach((n,k)=>{
+    const tag=document.createElement('b');
+    tag.textContent=labels[k]+' '+n;
+    box.append(tag);
+  });
+  const out=origin && (origin[1]+floor< -64 || origin[1]+ceiling>319 ||
+    [0,2].some(i=>Math.max(Math.abs(origin[i]+low[i]),Math.abs(origin[i]+high[i]))>=30000000));
+  $('coordNote').textContent=out?'警告 · 已超出主世界默认范围，请更换原点。':'坐标只在当前页面计算，切换工程后清空。';
+}
+function navigate(n){
+  step=clamp(Number.isFinite(n)?Math.floor(n):0,0,drawing.steps.length-1);
+  refresh();
+}
+function layer(y){
+  if(!historyByLayer.has(y))return;
+  const list=historyByLayer.get(y);
+  navigate(list.find(i=>drawing.steps[i][3]!==T.CHECK)??list[0]);
+}
+function explain(i){
+  const line=drawing.steps[i], detail=data.instructions[line[4]];
+  return '第 '+(i+1)+' 步　'+detail.title[turns]+'　'+axes(i).join('  ');
+}
+function refresh(){
+  const s=drawing.steps[step], info=data.instructions[s[4]], phase=s[5], y=s[1];
+  $('slider').value=$('step').value=step+1;
+  $('phases').value=phase;
+  $('levels').value=y;
+  $('down').disabled=y===floor;
+  $('up').disabled=y===ceiling;
+  $('prev').disabled=step===0;
+  $('next').disabled=step===drawing.steps.length-1;
+  $('prevPhase').disabled=phase===0;
+  $('nextPhase').disabled=phase===drawing.phases.length-1;
+  $('action').textContent=info.title[turns];
+  $('note').textContent=info.note[turns];
+  $('placement').textContent=info.placement[turns];
+  const manual=s[3]===T.CHECK;
+  $('tag').textContent=manual?'现场确认':s[3]===T.AIR?'检查净空':'逐格施工';
+  $('guide').textContent=manual?'完成这项检查后再继续。仅凭方块摆放无法确认试机通过。':drawing.anchor[turns];
+  coordinates();bill();render();
+}
+function clickTarget(x,y){
+  for(let i=hitAreas.length-1;i>=0;i--){
+    const item=hitAreas[i];
+    if(ctx.isPointInPath(item.path,x,y))return item.i;
+  }
+  return -1;
+}
+function render(){
+  const scale=Math.min(2,window.devicePixelRatio||1);
+  const width=board.clientWidth,height=board.clientHeight;
+  if(width<80 || height<62)return;
+  board.width=Math.round(width*scale);board.height=Math.round(height*scale);
+  ctx.setTransform(scale,0,0,scale,0,0);
+  hitAreas=[]; selectedAt=null;
+  $('north').hidden=isometric;
+  $('flat').setAttribute('aria-pressed',!isometric);
+  $('iso').setAttribute('aria-pressed',isometric);
+  const y=positions[step][1], current=new Map();
+  // A temporary block and its replacement can occupy the same position at different times.
+  for(const i of isometric?positions.keys():historyByLayer.get(y)){
+    const at=positions[i];
+    if(isometric && at[1]>y)continue;
+    if(i!==step && drawing.steps[i][3]===T.CHECK)continue;
+    const k=key(at);
+    if(!current.has(k)||i<=step)current.set(k,i);
+  }
+  if(!isometric)topView(width,height,current,y);
+  else perspective(width,height,current);
+  describe();
+}
+function describe(){
+  $('tooltip').textContent=isometric?'立体剖面显示至当前高度。点击可见部件查看该格，切到俯视可选内部方块。':'上北右东，边缘标相对坐标。点击格子跳到该步，悬停查看材料和坐标。';
+}
+function topView(w,h,cells,y){
+  const cols=high[0]-low[0]+1,rows=high[2]-low[2]+1;
+  const size=Math.min(78, (w-60)/cols,(h-42)/rows);
+  const x0=(w-cols*size)/2,z0=(h-rows*size)/2;
+  const text=Math.min(20,Math.floor(size*.47));
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=1;
+  const spacing=size<15 ? .7:1.4;
+  for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){
+    const left=x0+x*size,top=z0+z*size;
+    const i=cells.get(key([x+low[0],y,z+low[2]])),selected=i===step;
+    const path=new Path2D();
+    path.rect(left+spacing,top+spacing,size-spacing*2,size-spacing*2);
+    if(i===undefined){
+      ctx.fillStyle='#173933';ctx.fill(path);ctx.strokeStyle='#20413b';ctx.stroke(path);continue;
+    }
+    const tile=drawing.steps[i][3];
+    const colors=tint.get(tile)||['#40665d','#d2ebe2'];
+    ctx.fillStyle=selected?'#ffd479':colors[0];ctx.fill(path);
+    if(selected){
+      ctx.strokeStyle='#ffde9f';ctx.lineWidth=1.5;
+      ctx.strokeRect(left-.5,top-.5,size+1,size+1);ctx.lineWidth=1;
+    }
+    if(size>=14){
+      ctx.font=(selected?'700 ':'500 ')+Math.max(9,text)+'px system-ui';
+      ctx.fillStyle=selected?'#18372d':colors[1];
+      ctx.fillText(data.parts[tile].glyph,left+size/2,top+size/2);
+    }
+    hitAreas.push({path,i});
+  }
+  ctx.fillStyle='#9cbdb0';ctx.font='11px ui-monospace,monospace';
+  const labelEvery=Math.max(1,Math.ceil(23/size));
+  for(let i=0;i<cols;i+=labelEvery)ctx.fillText(i+low[0],x0+(i+.5)*size,z0+rows*size+12);
+  for(let i=0;i<rows;i+=labelEvery){
+    const val=i+low[2];
+    if(Math.abs(val)<1000)ctx.fillText(val,x0-14,z0+(i+.5)*size);
+  }
+}
+function perspective(w,h,cells){
+  const cols=high[0]-low[0]+1,rows=high[2]-low[2]+1, rise=positions[step][1]-floor+1;
+  const unit=Math.min(44,(w-44)/(cols+rows),(h-36)/((cols+rows)*.49+rise*1.1));
+  const baseX=(w-(cols-rows)*unit)/2;
+  const baseY=(h+rise*unit*1.1-(cols+rows)*unit*.49)/2;
+  const list=[...cells.values()].filter(i=>i===step || drawing.steps[i][3]!==T.AIR);
+  const depth=i=>positions[i][0]+positions[i][2]+positions[i][1];
+  list.sort((i,j)=>depth(i)-depth(j));
+  for(const i of list){
+    const p=positions[i], x=p[0]-low[0],z=p[2]-low[2],y=p[1]-floor;
+    const cx=baseX+(x-z)*unit,cy=baseY+((x+z)*.49-y*1.1)*unit;
+    const tile=drawing.steps[i][3];
+    const slim=[T.WIRE,T.REPEATER,T.COMPARE,T.SUBTRACT,T.PLATE,T.RAIL,T.WHEAT].includes(tile);
+    const bump=tile===T.TOP_SLAB ? .55:tile===T.TRAPDOOR ? .88:0;
+    const height=slim ? .16:tile===T.SLAB||tile===T.TOP_SLAB ? .55:tile===T.TRAPDOOR ? .22:1.1;
+    const top=cy-unit*(height+bump),side=unit*.49;
+    const path=new Path2D();
+    path.moveTo(cx,top);path.lineTo(cx+unit,top+side);path.lineTo(cx+unit,top+side+height*unit);
+    path.lineTo(cx,top+2*side+height*unit);path.lineTo(cx-unit,top+side+height*unit);
+    path.lineTo(cx-unit,top+side);path.closePath();
+    const colors=tint.get(tile)||['#417767'];
+    ctx.fillStyle=step===i?'#f6bd53':colors[0];
+    ctx.fill(path);ctx.strokeStyle='#102c28';ctx.lineWidth=.7;ctx.stroke(path);
+    ctx.fillStyle='rgba(4,20,18,.32)';
+    ctx.beginPath();ctx.moveTo(cx,top+2*side);ctx.lineTo(cx+unit,top+side);
+    ctx.lineTo(cx+unit,top+side+height*unit);ctx.lineTo(cx,top+side*2+height*unit);ctx.fill();
+    ctx.fillStyle='rgba(252,255,233,.14)';
+    ctx.beginPath();ctx.moveTo(cx,top);ctx.lineTo(cx+unit,top+side);ctx.lineTo(cx,top+2*side);
+    ctx.lineTo(cx-unit,top+side);ctx.fill();
+    if(step===i)selectedAt={x:cx,y:top+side};
+    hitAreas.push({path,i});
+  }
+  if(selectedAt){
+    ctx.fillStyle='#ffe5a6';ctx.strokeStyle='#543c18';ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.arc(selectedAt.x,selectedAt.y,Math.max(3,unit*.25),0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+}
+function hit(e){
+  const r=board.getBoundingClientRect();
+  return clickTarget((e.clientX-r.left)*board.width/r.width,(e.clientY-r.top)*board.height/r.height);
+}
+board.onpointermove=e=>{
+  const i=hit(e);
+  board.style.cursor=i<0?'default':'pointer';
+  if(i<0)describe();else $('tooltip').textContent=explain(i);
+};
+board.onpointerleave=describe;
+board.onclick=e=>{const i=hit(e);if(i>=0)navigate(i)};
+$('prev').onclick=()=>navigate(step-1);
+$('next').onclick=()=>navigate(step+1);
+$('prevPhase').onclick=()=>navigate(drawing.phases[drawing.steps[step][5]-1].start);
+$('nextPhase').onclick=()=>navigate(drawing.phases[drawing.steps[step][5]+1].start);
+$('phases').onchange=e=>navigate(drawing.phases[Number(e.target.value)].start);
+$('step').onchange=e=>navigate(Number(e.target.value)-1);
+$('slider').oninput=e=>navigate(Number(e.target.value)-1);
+$('projects').onchange=e=>load(e.target.value);
+$('reset').onclick=()=>navigate(0);
+$('rotate').onclick=()=>{turns=(turns+1)%4;changedGeometry();refresh()};
+$('levels').onchange=e=>layer(Number(e.target.value));
+$('down').onclick=()=>layer(Number($('levels').options[$('levels').selectedIndex-1].value));
+$('up').onclick=()=>layer(Number($('levels').options[$('levels').selectedIndex+1].value));
+$('flat').onclick=()=>{isometric=false;render()};
+$('iso').onclick=()=>{isometric=true;render()};
+for(const id of ['all','rest','segment'])$(id).onclick=()=>{scope=id;bill()};
+function readOrigin(){
+  const values=['ox','oy','oz'].map(id=>$(id).value.trim());
+  origin=values.every(s=>s!==''&&Number.isSafeInteger(Number(s)))?values.map(Number):null;
+  coordinates();
+  if(values.some(s=>s!=='')&&!origin)$('coordNote').textContent='请填写三个整数。当前仍显示相对坐标。';
+  render();
+}
+$('clear').onclick=()=>{for(const i of ['ox','oy','oz'])$(i).value='';readOrigin()};
+for(const i of ['ox','oy','oz'])$(i).oninput=readOrigin;
+document.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();navigate(step+(e.key==='ArrowRight'?1:-1));
+  }
+});
+load('panic');
+let bounds='';
+new ResizeObserver(()=>{
+  const next=board.clientWidth+'x'+board.clientHeight;
+  if(next!==bounds){bounds=next;render()}
+}).observe($('display'));
+</script>
+</body>
+</html>

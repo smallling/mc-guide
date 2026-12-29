@@ -8,6 +8,7 @@ import net.minecraft.block.HopperBlock;
 import net.minecraft.block.enums.BedPart;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LargeEntitySpawnHelper;
 import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.passive.VillagerEntity;
@@ -34,7 +35,8 @@ import static net.minecraft.util.math.Direction.*;
 /**
  * Test two compact Java iron farms in parallel, changing only the time of day and a shutter after
  * setup. No forced sleep, injected golems, loot or private villager state checks. The two pods
- * start with assigned beds and a meeting place. All construction is limited to this test save.
+ * in the reference fixture start with assigned beds and a meeting place. With the project
+ * add-on, villagers need to discover both naturally. All construction is limited to this save.
  */
 final class IronExercise {
     private volatile MinecraftServer target;
@@ -42,6 +44,7 @@ final class IronExercise {
     private boolean reported;
     private String error;
     private ServerWorld world;
+    private final PlanHook plans = PlanHook.farms();
     private final Pod panic = new Pod(-20, 3);
     private final Pod social = new Pod(20, 5);
     private int tick, phaseStart, cycle = 1;
@@ -74,6 +77,10 @@ final class IronExercise {
                 social.build();
             }
             if (tick % 5 != 0) return;
+            if (tick == 100) {
+                panic.checkDeck();
+                social.checkDeck();
+            }
             if (line != null) {
                 if (line.complete()) {
                     System.out.println("MCGUIDE IRON LINE PASS " + line.status());
@@ -87,8 +94,15 @@ final class IronExercise {
             int elapsed = tick - phaseStart;
             if (!night && elapsed % 1400 == 0) world.setTimeOfDay(9000 + 24000L * cycle);
             if (tick % 200 == 0) log("status");
-            if (night && elapsed > 100 && panic.rested() && social.rested()) {
+            if (night && elapsed > 100 && panic.rested() && social.rested()
+                    && panic.drained() && social.drained()) {
+                // At dusk, a previous golem may still be in lava or its ingots en route.
+                // Count only deliveries after the previous run has fully cleared both farms.
+                panic.initial = panic.count();
+                social.initial = social.count();
                 log("confirmed sleep");
+                System.out.println("MCGUIDE IRON baseline cycle=" + cycle + " panic=" + panic.initial
+                        + " social=" + social.initial);
                 night = false;
                 phaseStart = tick;
                 world.setTimeOfDay(9000 + 24000L * cycle);
@@ -132,6 +146,7 @@ final class IronExercise {
         private final Set<UUID> slept = new HashSet<>();
         private final Set<UUID> observed = new HashSet<>();
         private final Set<UUID> entered = new HashSet<>();
+        private ZombieEntity zombie;
         private int initial;
 
         Pod(int center, int size) { this.center = center; this.size = size; }
@@ -140,13 +155,20 @@ final class IronExercise {
         void put(int x, int y, int z, BlockState state) { world.setBlockState(p(x, y, z), state); }
 
         void build() {
+            if (plans == null) referenceStructure();
+            else plans.build(world, size == 3 ? "panic" : "social", p(0, -3, 0));
+            populate();
+        }
+
+        void referenceStructure() {
             // Enclosed 9 by 7 deck. A two-wide channel is the only exit.
             for (int x = -5; x <= 5; x++) for (int z = -6; z <= 4; z++) {
                 boolean border = Math.abs(x) == 5 || z == -6 || z == 4;
                 if (border) for (int y = -2; y <= 8; y++) put(x, y, z, STONE);
                 else if (z <= 1) {
                     put(x, -1, z, STONE);
-                    put(x, 2, z, STONE);
+                    Block surface = Math.abs(x) == 4 || z == -5 ? GLASS : STONE;
+                    put(x, 2, z, size == 3 && x == 0 && z == -5 ? TINTED_GLASS : surface);
                     if (Math.abs(x) >= 3 || z == 1 || z == -4 || z == -5) {
                         put(x, 0, z, STONE);
                         put(x, 1, z, STONE);
@@ -167,21 +189,51 @@ final class IronExercise {
             if (size == 3) {
                 put(0, 0, -5, AIR);
                 put(0, 1, -5, AIR);
-                ZombieEntity zombie = new ZombieEntity(world);
+            } else put(0, 0, -3, BELL);
+        }
+
+        /** Call the same floor eligibility rule as the villagers. No test golem is spawned. */
+        void checkDeck() {
+            int eligible = 0;
+            for (int x = -4; x <= 4; x++) for (int z = -5; z <= 1; z++) {
+                BlockPos base = p(x, 2, z), feet = base.up();
+                if (!world.getBlockState(feet).isOf(WATER))
+                    throw new AssertionError("Dry platform cell at " + feet);
+                boolean allowed = LargeEntitySpawnHelper.Requirements.IRON_GOLEM.canSpawnOn(
+                        world, base, world.getBlockState(base), feet, world.getBlockState(feet));
+                if (allowed != (Math.abs(x) < 4 && z > -5))
+                    throw new AssertionError("Unexpected golem spawn surface at " + base);
+                if (!allowed) continue;
+                var bounds = EntityType.IRON_GOLEM.getDimensions().getBoxAt(
+                        feet.getX() + .5, feet.getY(), feet.getZ() + .5);
+                if (world.getBlockCollisions(null, bounds).iterator().hasNext())
+                    throw new AssertionError("Golem spawn overlaps a block at " + feet);
+                eligible++;
+            }
+            if (eligible != 42 || size == 3 && !world.getBlockState(p(0, 2, -5)).isOf(TINTED_GLASS))
+                throw new AssertionError("Invalid deck or zombie shade");
+            System.out.println("MCGUIDE IRON deck size=" + size + " water=63 clear=" + eligible + " excluded=21");
+        }
+
+        void populate() {
+            if (size == 3) {
+                zombie = new ZombieEntity(world);
                 zombie.refreshPositionAndAngles(center + .5, 80, -4.5, 0, 0);
                 zombie.setCustomName(Text.literal("Iron trial"));
                 zombie.setPersistent();
                 world.spawnEntity(zombie);
-            } else put(0, 0, -3, BELL);
+            }
 
             for (int x = -size / 2; x <= size / 2; x++) {
-                var bed = RED_BED.getDefaultState().with(Properties.HORIZONTAL_FACING, NORTH);
-                world.setBlockState(p(x, 0, 0), bed.with(BedBlock.PART, BedPart.FOOT), Block.NOTIFY_LISTENERS);
-                world.setBlockState(p(x, 0, -1), bed.with(BedBlock.PART, BedPart.HEAD), Block.NOTIFY_LISTENERS);
+                if (plans == null) {
+                    var bed = RED_BED.getDefaultState().with(Properties.HORIZONTAL_FACING, NORTH);
+                    world.setBlockState(p(x, 0, 0), bed.with(BedBlock.PART, BedPart.FOOT), Block.NOTIFY_LISTENERS);
+                    world.setBlockState(p(x, 0, -1), bed.with(BedBlock.PART, BedPart.HEAD), Block.NOTIFY_LISTENERS);
+                }
                 var villager = new VillagerEntity(EntityType.VILLAGER, world);
                 villager.refreshPositionAndAngles(center + x + .5, 80, -1.5, 0, 0);
-                villager.getBrain().remember(MemoryModuleType.HOME, GlobalPos.create(world.getRegistryKey(), p(x, 0, -1)));
-                if (size == 5) villager.getBrain().remember(MemoryModuleType.MEETING_POINT,
+                if (plans == null) villager.getBrain().remember(MemoryModuleType.HOME, GlobalPos.create(world.getRegistryKey(), p(x, 0, -1)));
+                if (size == 5 && plans == null) villager.getBrain().remember(MemoryModuleType.MEETING_POINT,
                         GlobalPos.create(world.getRegistryKey(), p(0, 0, -3)));
                 world.spawnEntity(villager);
                 adults.add(villager);
@@ -189,10 +241,27 @@ final class IronExercise {
         }
 
         void shutter(boolean open) {
+            if (plans != null) {
+                var lever = p(-6, -2, -2);
+                world.setBlockState(lever, world.getBlockState(lever).with(Properties.POWERED, open));
+                world.updateNeighbors(lever.down(), LEVER);
+                return;
+            }
             for (int x = -2; x <= 2; x++) put(x, 1, -4, open ? AIR : STONE);
         }
 
         void sample() {
+            if (size == 3 && (!zombie.isAlive() || zombie.isOnFire() || zombie.getHealth() < zombie.getMaxHealth()))
+                throw new AssertionError("Exposed or injured zombie");
+            if (plans != null && size == 3 && tick - phaseStart >= 30) {
+                for (int x = -2; x <= 2; x++) {
+                    var shutter = world.getBlockState(p(x, 1, -4));
+                    if (!shutter.isOf(IRON_TRAPDOOR) || shutter.get(Properties.OPEN) != night)
+                        throw new AssertionError("Wrong shutter phase at " + x + " state=" + shutter);
+                }
+                if (adults.stream().anyMatch(v -> !v.isAlive() || v.getHealth() < v.getMaxHealth()))
+                    throw new AssertionError("Injured resident");
+            }
             if (night) {
                 for (var resident : adults) if (resident.isSleeping()) slept.add(resident.getUuid());
                 return;
@@ -205,6 +274,21 @@ final class IronExercise {
 
         int count() { return ((Inventory) world.getBlockEntity(p(5, -3, 3))).count(Items.IRON_INGOT); }
         String report() { return slept.size() + "/" + observed.size() + "/" + entered.size() + "/" + count(); }
+        boolean drained() {
+            if (!world.getEntitiesByType(EntityType.IRON_GOLEM, golem ->
+                    Math.abs(golem.getX() - center) < 8).isEmpty()) return false;
+            if (!world.getEntitiesByType(EntityType.ITEM, item -> Math.abs(item.getX() - center) < 8
+                    && item.getStack().isOf(Items.IRON_INGOT)).isEmpty()) return false;
+            for (int x = -4; x <= 4; x++) {
+                for (int z = 2; z <= 3; z++) {
+                    if (!(world.getBlockEntity(p(x, -3, z)) instanceof Inventory hopper))
+                        throw new AssertionError("Missing collection hopper at " + p(x, -3, z));
+                    if (hopper.count(Items.IRON_INGOT) > 0) return false;
+                }
+            }
+            return true;
+        }
+
         boolean rested() { return slept.size() == size; }
         boolean produced() { return !entered.isEmpty() && count() >= initial + 3; }
 
@@ -212,7 +296,6 @@ final class IronExercise {
             slept.clear();
             observed.clear();
             entered.clear();
-            initial = count();
         }
     }
 }

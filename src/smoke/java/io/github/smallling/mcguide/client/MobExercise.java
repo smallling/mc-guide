@@ -33,12 +33,14 @@ import static net.minecraft.util.math.Direction.*;
  * The central zombie room has a normal spawner. No hostile entities, loot or spawn attempts are injected.
  */
 final class MobExercise {
+    private final PlanHook plans = PlanHook.farms();
     private final Deck general = new Deck(26, false);
     private final Deck shortDeck = new Deck(-41, true);
     private final BlockPos cage = new BlockPos(0, 110, 20);
     private volatile MinecraftServer target;
     private volatile boolean done;
-    private boolean reported, activated;
+    private boolean reported, activated, spawning;
+    private final Set<UUID> fromCage = new HashSet<>();
     private int tick;
     private String error;
     private ServerWorld world;
@@ -79,7 +81,25 @@ final class MobExercise {
                 System.out.println("MCGUIDE MOBS quiet at 20");
                 move(7);
             }
-            if (!activated && tick > 160 && tick % 5 == 0 && nearCage()) {
+            if (plans != null && !activated && tick > 160 && tick % 5 == 0) {
+                for (var z : world.getEntitiesByType(EntityType.ZOMBIE, new Box(-5, 102, 15, 6, 115, 26), e -> e.isAlive())) {
+                    if (z.getY() >= 108) {
+                        if (!spawning) System.out.println("MCGUIDE PLAN cage spawning at " + tick);
+                        spawning = true;
+                        fromCage.add(z.getUuid());
+                    }
+                    if (z.getY() < 104 && fromCage.contains(z.getUuid())) {
+                        System.out.println("MCGUIDE PLAN same zombie reached XP slit " + z.getPos());
+                        activated = true;
+                        break;
+                    }
+                }
+                if (spawning && tick > 2300) throw new AssertionError("No zombie reached the slit");
+                if (!activated && tick > 1700 && !spawning) throw new AssertionError("No spawner output");
+            } else if (plans == null && !activated && tick > 160 && tick % 5 == 0 && nearCage()) {
+                activated = true;
+            }
+            if (activated && !world.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING)) {
                 activated = true;
                 System.out.println("MCGUIDE MOBS activated near 13 tick=" + tick);
                 // Seal the isolated cage again. Only the two decks are available for natural attempts.
@@ -87,7 +107,7 @@ final class MobExercise {
                 move(0);
                 world.getGameRules().get(GameRules.DO_MOB_SPAWNING).set(true, server);
             }
-            if (!activated && tick > 1400) throw new AssertionError("No ordinary spawner output");
+            if (plans == null && !activated && tick > 1400) throw new AssertionError("No ordinary spawner output");
             if (!activated) return;
             general.step();
             shortDeck.step();
@@ -112,7 +132,10 @@ final class MobExercise {
     }
 
     private void spawner() {
-        for (int x = -5; x <= 5; x++) for (int z = 15; z <= 25; z++) {
+        if (plans != null) {
+            world.setBlockState(cage, SPAWNER.getDefaultState());
+            plans.build(world, "spawner", cage);
+        } else for (int x = -5; x <= 5; x++) for (int z = 15; z <= 25; z++) {
             put(x, 108, z, STONE);
             put(x, 114, z, STONE);
             if (Math.abs(x) == 5 || z == 15 || z == 25)
@@ -139,6 +162,10 @@ final class MobExercise {
         }
 
         void build() {
+            if (plans != null) {
+                plans.build(world, creepers ? "creeper" : "natural", new BlockPos(left, 79, 0));
+                return;
+            }
             for (int x = left - 1; x <= right + 1; x++) {
                 boolean wall = x < left || x > right;
                 for (int z = -5; z <= 5; z++) {
@@ -176,13 +203,19 @@ final class MobExercise {
         }
 
         private void power(boolean on) {
+            if (plans != null) {
+                var button = new BlockPos(left + 7, 110, -8);
+                world.setBlockState(button, world.getBlockState(button).with(Properties.POWERED, on));
+                world.updateNeighbors(button.down(), STONE_BUTTON);
+                return;
+            }
             for (int x = left; x <= right; ++x) put(x, 110, -6, on ? REDSTONE_BLOCK : AIR);
         }
 
         private void load() {
             for (int x = left; x <= right; ++x) {
                 Inventory dispenser = (Inventory)world.getBlockEntity(new BlockPos(x, 110, -5));
-                if (dispenser.isEmpty()) dispenser.setStack(0, new ItemStack(Items.WATER_BUCKET));
+                if (dispenser != null && dispenser.isEmpty()) dispenser.setStack(0, new ItemStack(Items.WATER_BUCKET));
             }
         }
 
@@ -190,7 +223,11 @@ final class MobExercise {
             if (tick % 5 == 0) {
                 var box = new Box(left, 79, -4, right + 1, 112, 5);
                 for (var hostile : world.getEntitiesByClass(HostileEntity.class, box, h -> true)) {
-                    if (creepers && !(hostile instanceof CreeperEntity)) continue;
+                    if (creepers && !(hostile instanceof CreeperEntity)) {
+                        if (plans != null && hostile.getY() >= 109.9)
+                            throw new AssertionError("Unexpected hostile on low platform " + hostile);
+                        continue;
+                    }
                     if (hostile.getY() >= 109.9) {
                         if (seen.add(hostile.getUuid()) && cycle < 0 && !complete()) {
                             System.out.println("MCGUIDE MOBS observed " + hostile.getType().getTranslationKey()
@@ -206,7 +243,7 @@ final class MobExercise {
                 case 40, 200 -> power(false);
                 case 190 -> power(true);
                 case 255 -> {
-                    if (creepers) carpets();
+                    if (creepers && plans == null) carpets();
                     cycle = -1;
                 }
             }

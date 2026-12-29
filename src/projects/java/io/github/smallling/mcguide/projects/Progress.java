@@ -7,13 +7,15 @@ final class Progress {
     int phase, checked, alternative, turns;
     boolean xp;
     Pos origin, far, exit;
+    BuildMark construction;
 
     boolean valid(Project project) {
         int limit = 1 << project.stages().size();
         return phase >= 0 && phase < project.stages().size() && turns >= 0 && turns < 4
                 && checked >= 0 && checked < limit && alternative >= 0 && alternative < limit
                 && (checked & alternative) == 0 && (origin == null || origin.valid())
-                && (far == null || far.valid()) && (exit == null || exit.valid());
+                && (far == null || far.valid()) && (exit == null || exit.valid())
+                && (construction == null || construction.valid(project));
     }
 
     boolean complete(Project project) { return count() == project.stages().size(); }

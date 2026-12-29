@@ -3,6 +3,7 @@ package io.github.smallling.mcguide.client;
 import io.github.smallling.mcguide.guide.GuideSession;
 import io.github.smallling.mcguide.guide.Profile;
 import io.github.smallling.mcguide.guide.Step;
+import io.github.smallling.mcguide.mixin.BossBarAccess;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -57,6 +58,10 @@ public final class GuideUi {
         boolean bottom = corner == Profile.Corner.BOTTOM_LEFT || corner == Profile.Corner.BOTTOM_RIGHT;
         int x = right ? screenWidth - w - 8 : 8, y = bottom ? screenHeight - h - 56 : 8;
         if (right && !bottom && !client.player.getStatusEffects().isEmpty()) y += 54;
+        if (!bottom && !furnace) {
+            var bars = ((BossBarAccess) client.inGameHud.getBossBarHud()).mcguide$getBossBars();
+            y = HudLayout.belowBossBars(y, w, screenWidth, screenHeight, font.fontHeight, bars.size());
+        }
         if (furnace) {
             int room = (screenHeight - 166) / 2;
             if (room < h + 2) return;

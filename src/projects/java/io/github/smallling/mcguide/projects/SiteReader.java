@@ -35,12 +35,12 @@ final class SiteReader {
                 obs.count(FURNACE), obs.count(IRON_INGOT), obs.count(PLANKS), obs.count(STONE));
     }
 
-    static Pos target(MinecraftClient mc, Project project) {
-        if (!(mc.crosshairTarget instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return null;
+    static Pos target(MinecraftClient mc, Project project, HitResult target) {
+        if (!(target instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return null;
         BlockPos pos = hit.getBlockPos();
         if (mc.world == null || !mc.world.isChunkLoaded(pos)) return null;
         var state = mc.world.getBlockState(pos);
-        if (project.spawner() && !state.isOf(Blocks.SPAWNER)) return null;
+        if (state.isAir() || project.spawner() && !state.isOf(Blocks.SPAWNER)) return null;
         if (project.smelter() && !state.isOf(Blocks.CHEST)) {
             if (hit.getSide() != Direction.UP) return null;
             pos = pos.up();

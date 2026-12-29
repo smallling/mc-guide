@@ -6,6 +6,7 @@ import io.github.smallling.mcguide.guide.HintSlot;
 import io.github.smallling.mcguide.guide.Profile;
 import io.github.smallling.mcguide.guide.Safety;
 import io.github.smallling.mcguide.guide.Step;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
@@ -13,6 +14,8 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -21,7 +24,11 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.AreaEffectCloudEntity;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.AbstractFurnaceScreenHandler;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.GlobalPos;
@@ -63,6 +70,8 @@ public final class GuideClient {
     }
 
     private final HintSlot slot = new HintSlot();
+    private final PortalUses portalUses = new PortalUses();
+    private BlockPos buildAnchor;
     private final KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.mcguide.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "category.mcguide"));
     private GuideSession session;
@@ -74,8 +83,29 @@ public final class GuideClient {
     private boolean enabled;
     private int previousScreenId = -1;
 
+    // The first click after closing a pause menu can precede the next HUD refresh.
+    private boolean acceptingUses() {
+        var mc = MinecraftClient.getInstance();
+        return session != null && session.state() != null && player != null && player.isAlive()
+                && mc.player == player && mc.interactionManager != null
+                && mc.interactionManager.getCurrentGameMode() == GameMode.SURVIVAL;
+    }
+
     public void register() {
         instance = this;
+        UseBlockCallback.EVENT.register((actor, world, hand, hit) -> {
+            if (world.isClient() && actor == player && acceptingUses())
+                portalUses.use(world, actor.getStackInHand(hand), hit, age);
+            return ActionResult.PASS;
+        });
+        UseItemCallback.EVENT.register((actor, world, hand) -> {
+            if (world.isClient() && actor == player && acceptingUses())
+                portalUses.throwAttempt(world, actor.getStackInHand(hand), age);
+            return TypedActionResult.pass(actor.getStackInHand(hand));
+        });
+        ClientEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+            if (player != null && world == player.getWorld()) portalUses.observeSpawn(entity, player, age);
+        });
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> disconnect());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> disconnect());
         ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> {
@@ -93,6 +123,8 @@ public final class GuideClient {
     }
 
     private void invalidate() {
+        portalUses.clear();
+        buildAnchor = null;
         slot.detach();
         enabled = false;
         player = null;
@@ -127,28 +159,46 @@ public final class GuideClient {
         invalidate();
     }
 
+    private boolean nearBreath() {
+        if (player.getWorld().getRegistryKey() != World.END || !session.profile().alerts()) return false;
+        // Limit to clouds at this height and within one step. A cloud's bounding box
+        // is square, but the actual affected area is circular.
+        return !player.getWorld().getEntitiesByClass(AreaEffectCloudEntity.class,
+                player.getBoundingBox().expand(.75, 0, .75), cloud -> {
+                    if (cloud.getParticleType().getType() != ParticleTypes.DRAGON_BREATH) return false;
+                    double dx = player.getX() - cloud.getX(), dz = player.getZ() - cloud.getZ();
+                    double radius = cloud.getRadius() + .75;
+                    return dx * dx + dz * dz <= radius * radius;
+                }).isEmpty();
+    }
+
     private void tick(MinecraftClient mc) {
         boolean open = false;
         while (key.wasPressed()) open = true;
         enabled = false;
         if (mc.player == null || mc.world == null || mc.interactionManager == null
                 || mc.interactionManager.getCurrentGameMode() != GameMode.SURVIVAL) {
+            portalUses.clear();
             slot.detach();
             return;
         }
         if (mc.player != player) {
+            portalUses.clear();
+            buildAnchor = null;
             player = mc.player;
             age = stableTicks = 0;
             if (session == null) connect(mc);
         }
         if (!player.isAlive()) {
+            portalUses.clear();
+            buildAnchor = null;
             session.die();
             age = 0;
             return;
         }
         if (mc.isPaused()) return;
         session.tick(new Safety.Vitals(player.getHealth(), player.getMaxHealth(), player.getAir(),
-                player.getMaxAir(), player.isSubmergedInWater(), player.isOnFire()));
+                player.getMaxAir(), player.isSubmergedInWater(), player.isOnFire(), nearBreath()));
         boolean stable = player.currentScreenHandler.getCursorStack().isEmpty();
         stableTicks = stable ? stableTicks + 1 : 0;
         if (stationAnchor != null && !stationAnchor.isWithinDistance(player.getBlockPos(), 5)) {
@@ -163,13 +213,20 @@ public final class GuideClient {
         boolean furnace = player.currentScreenHandler instanceof AbstractFurnaceScreenHandler;
         boolean blocked = mc.currentScreen instanceof HandledScreen<?> && !furnace;
         if (age >= 10 && stableTicks >= 2 && !blocked &&
-                (session.state() == null || changed || age % (furnace ? 2 : 10) == 0 || open)) {
+                (session.state() == null || changed || portalUses.retrying() || age % (furnace ? 2 : 10) == 0 || open)) {
             var state = reader.read(mc);
             if (mc.getNetworkHandler() != null)
                 Advancements.observe(mc.getNetworkHandler().getAdvancementHandler(), session.profile());
-            session.update(state, player.getLastDeathPos().map(GuideClient::describe));
-            slot.refresh(session);
-            if (stationAnchor == null) stationAnchor = player.getBlockPos();
+            if (buildAnchor != null && !buildAnchor.isWithinDistance(player.getBlockPos(), 16)) {
+                session.route().leaveBuildSite();
+                buildAnchor = null;
+            }
+            portalUses.check(mc.world, age, session.state(), state).ifPresent(placed -> {
+                if (placed.obsidian() > 0) buildAnchor = player.getBlockPos();
+                session.update(state, player.getLastDeathPos().map(GuideClient::describe), placed);
+                slot.refresh(session);
+                if (stationAnchor == null) stationAnchor = player.getBlockPos();
+            });
         }
         enabled = session.state() != null;
         if (age % 100 == 0) store.save(session.profile());

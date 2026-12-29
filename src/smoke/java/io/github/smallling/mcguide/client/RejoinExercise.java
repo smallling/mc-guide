@@ -108,10 +108,31 @@ final class RejoinExercise {
             }
             case 85 -> {
                 expect(visit == 1 ? "wood.log" : "build.plan");
-                if (projects) KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_B, 0));
+                if (projects) {
+                    mc.player.setPitch(90f);
+                    KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_B, 0));
+                }
             }
             case 96 -> {
                 if (!projects) break;
+                click(mc, "红石入门");
+                click(mc, "自动路灯");
+                click(mc, "逐格建造");
+                require(mc, visit == 2 ? "重设原点" : "标记原点");
+                if (visit == 0) {
+                    click(mc, "下一格");
+                    click(mc, "标记原点");
+                    require(mc, "重设原点");
+                } else if (visit == 2) {
+                    click(mc, "上一格");
+                    require(mc, "回到书签");
+                    click(mc, "回到书签");
+                    require(mc, "继续建造");
+                }
+                System.out.println("MCGUIDE REJOIN BOOKMARK " + visit);
+                click(mc, "工程指南");
+                click(mc, "目录");
+                click(mc, "刷怪与铁锭");
                 click(mc, "普通刷怪笼经验房");
                 if (visit == 0) {
                     click(mc, "确认此步");

@@ -1,0 +1,135 @@
+package io.github.smallling.mcguide.projects;
+
+import net.minecraft.block.*;
+import net.minecraft.block.enums.*;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.state.property.Properties;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.BlockView;
+import net.minecraft.world.RaycastContext;
+
+import static io.github.smallling.mcguide.projects.Blueprint.Face;
+import static io.github.smallling.mcguide.projects.Blueprint.Pos;
+
+/** A bounded, client-side sight check of one requested position. Never searches adjacent chunks or containers. */
+final class BuildProbe {
+    enum State { HIDDEN, FAR, EMPTY, BLOCKED, ADJUST, FIT, MANUAL }
+    record Reading(State state, String note) {
+        boolean outlined() { return state != State.HIDDEN && state != State.FAR; }
+        boolean problem() { return state == State.BLOCKED || state == State.ADJUST; }
+    }
+    static final Reading UNKNOWN = new Reading(State.HIDDEN, "换个角度看目标格");
+    static final Reading MATCH = new Reading(State.FIT, "可见方块相符");
+    private static final Reading EMPTY = new Reading(State.EMPTY, "等你放置");
+    private static final Reading CHECK = new Reading(State.MANUAL, "现场确认后再继续");
+    // Height samples for wire and top/bottom slabs. Side samples for signs, buttons and thin doors.
+    private static final double[][] SAMPLES = {{.5,.5,.5}, {.5,.025,.5}, {.5,.95,.5},
+            {.055,.5,.5}, {.945,.5,.5}, {.5,.5,.055}, {.5,.5,.945}};
+
+    private BuildProbe() {}
+
+    static Pos anchor(MinecraftClient mc, Project project, HitResult target) {
+        if (project.spawner() || project.smelter()) return SiteReader.target(mc, project, target);
+        if (mc.world == null || !(target instanceof BlockHitResult hit)
+                || hit.getType() != HitResult.Type.BLOCK || hit.getSide() != Direction.UP
+                || !mc.world.isChunkLoaded(hit.getBlockPos()) || mc.world.getBlockState(hit.getBlockPos()).isAir()) return null;
+        var pos = hit.getBlockPos().up();
+        return new Pos(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    static Reading inspect(MinecraftClient mc, BuildPlan.Cell cell, Pos at, int turns) {
+        if (mc.world == null || mc.player == null) return UNKNOWN;
+        BlockPos pos = SiteReader.block(at);
+        var eye = mc.player.getEyePos();
+        if (eye.squaredDistanceTo(Vec3d.ofCenter(pos)) > 100) return new Reading(State.FAR, "靠近到 10 格内");
+        if (!mc.world.isChunkLoaded(pos)) return UNKNOWN;
+        var fluids = cell.tile() == Tile.WATER || cell.tile() == Tile.LAVA || cell.tile() == Tile.AIR
+                ? RaycastContext.FluidHandling.ANY : RaycastContext.FluidHandling.NONE;
+        for (var sample : SAMPLES) {
+            var to = Vec3d.of(pos).add(sample[0], sample[1], sample[2]);
+            var hit = mc.world.raycast(new RaycastContext(eye, to, RaycastContext.ShapeType.OUTLINE, fluids, mc.player));
+            boolean miss = hit.getType() == HitResult.Type.MISS;
+            if (!miss && !hit.getBlockPos().equals(pos)) continue;
+            if (cell.tile() == Tile.CHECK) return CHECK;
+            var state = mc.world.getBlockState(pos);
+            if (state.isAir()) return cell.tile() == Tile.AIR ? MATCH : EMPTY;
+            if (!miss || state.getBlock() instanceof FluidBlock) return compare(mc.world, pos, state, cell, turns);
+            if (state.isReplaceable() && cell.tile() != Tile.AIR) return EMPTY;
+        }
+        return UNKNOWN;
+    }
+
+    private static Reading adjust(String note) { return new Reading(State.ADJUST, note); }
+    private static boolean sameMaterial(BlockView world, BlockPos p, BlockState s, Tile tile) {
+        return switch (tile) {
+            case STONE, WALL -> s.isOpaqueFullCube(world, p) && s.isSolidBlock(world, p)
+                    && !s.hasBlockEntity() && !(s.getBlock() instanceof FallingBlock)
+                    && !s.emitsRedstonePower() && (tile != Tile.WALL || !s.isBurnable());
+            case GLASS -> s.isOf(Blocks.GLASS) || s.getBlock() instanceof StainedGlassBlock;
+            case SIGN -> s.getBlock() instanceof WallSignBlock;
+            case TRAPDOOR -> s.isIn(BlockTags.WOODEN_TRAPDOORS);
+            case BED, HEAD -> s.getBlock() instanceof BedBlock;
+            case CARPET -> s.isIn(BlockTags.WOOL_CARPETS);
+            case DIRT -> s.isOf(Blocks.DIRT) || s.isOf(Blocks.GRASS_BLOCK);
+            case SLAB, TOP_SLAB -> s.getBlock() instanceof SlabBlock && !s.isBurnable();
+            default -> Registries.BLOCK.getId(s.getBlock()).toString().equals("minecraft:" + tile.block);
+        };
+    }
+
+    static Reading compare(BlockView world, BlockPos pos, BlockState s, BuildPlan.Cell cell, int turns) {
+        Tile tile = cell.tile();
+        // A source can be replaceable, but cannot count as a clear shaft or the opposite fluid.
+        if (s.isOf(Blocks.LAVA) && tile != Tile.LAVA) return adjust("先退开，隔离熔岩");
+        if (s.isOf(Blocks.WATER) && (tile == Tile.AIR || tile == Tile.LAVA)) return adjust("先截水并排干此格");
+        if (!sameMaterial(world, pos, s, tile)) {
+            if (tile == Tile.FARMLAND && (s.isOf(Blocks.DIRT) || s.isOf(Blocks.GRASS_BLOCK)))
+                return adjust("用锄头耕地");
+            if (tile == Tile.AIR) return new Reading(State.BLOCKED, "先核对这里能否清空");
+            if (s.isReplaceable()) return EMPTY;
+            return new Reading(State.BLOCKED, "此处已有" + s.getBlock().getName().getString());
+        }
+        if (s.contains(Properties.WATERLOGGED) && s.get(Properties.WATERLOGGED)) return adjust("先排掉这里的水");
+        Face facing = cell.direction(turns);
+        if (facing != null) {
+            var wanted = Direction.valueOf(facing.name());
+            if (tile.inverted()) wanted = wanted.getOpposite();
+            Direction actual = switch (tile) {
+                case HOPPER -> s.get(HopperBlock.FACING);
+                case CRAFTER -> s.get(Properties.ORIENTATION).getFacing();
+                case PISTON, STICKY, OBSERVER, DISPENSER, DROPPER -> s.get(Properties.FACING);
+                default -> s.get(Properties.HORIZONTAL_FACING);
+            };
+            if (actual != wanted) return adjust("转向 · " + tile.arrow() + facing.text);
+        }
+        return switch (tile) {
+            case WATER, LAVA -> s.getFluidState().isStill() ? MATCH : adjust("这里需要源方块");
+            case SLAB, TOP_SLAB -> s.get(Properties.SLAB_TYPE) == (tile == Tile.SLAB ? SlabType.BOTTOM : SlabType.TOP)
+                    ? MATCH : adjust(tile == Tile.SLAB ? "换成下半砖" : "换成上半砖");
+            case TRAPDOOR -> s.get(Properties.BLOCK_HALF) != BlockHalf.TOP ? adjust("活板门要贴顶")
+                    : s.get(Properties.OPEN) ? adjust("合上活板门") : MATCH;
+            case SHUTTER -> s.get(Properties.BLOCK_HALF) == BlockHalf.BOTTOM ? MATCH : adjust("改装在下半格");
+            case BED, HEAD -> s.get(Properties.BED_PART) == (tile == Tile.BED ? BedPart.FOOT : BedPart.HEAD)
+                    ? MATCH : adjust("检查床头和床尾");
+            case DAY -> s.get(Properties.INVERTED) ? MATCH : adjust("切换到反转模式");
+            case REPEATER -> s.get(Properties.DELAY) == 1 ? MATCH : adjust("中继器调回一档");
+            case COMPARE, SUBTRACT -> s.get(Properties.COMPARATOR_MODE) ==
+                    (tile == Tile.COMPARE ? ComparatorMode.COMPARE : ComparatorMode.SUBTRACT)
+                    ? MATCH : adjust(tile == Tile.COMPARE ? "切到比较模式" : "切到减法模式");
+            case LEVER, FLOOR_BUTTON -> s.get(Properties.BLOCK_FACE) == BlockFace.FLOOR ? MATCH : adjust("装在地上");
+            case BUTTON -> s.get(Properties.BLOCK_FACE) == BlockFace.WALL ? MATCH : adjust("装在侧面");
+            case DOOR_LEFT, DOOR_RIGHT -> s.get(Properties.DOUBLE_BLOCK_HALF) != DoubleBlockHalf.LOWER
+                    ? adjust("应在铁门下半格")
+                    : s.get(Properties.DOOR_HINGE) == (tile == Tile.DOOR_LEFT ? DoorHinge.LEFT : DoorHinge.RIGHT)
+                    ? MATCH : adjust(tile == Tile.DOOR_LEFT ? "门轴应在左边" : "门轴应在右边");
+            case DOOR_TOP -> s.get(Properties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER ? MATCH : adjust("检查门的高度");
+            case CRAFTER -> s.get(Properties.ORIENTATION).getRotation() == Direction.UP ? MATCH : adjust("合成器顶面朝上");
+            default -> MATCH;
+        };
+    }
+}

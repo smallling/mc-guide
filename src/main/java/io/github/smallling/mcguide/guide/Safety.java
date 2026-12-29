@@ -2,11 +2,18 @@ package io.github.smallling.mcguide.guide;
 
 /** Evaluated every client tick even when ordinary inventory evaluation is throttled. */
 public final class Safety {
-    public record Vitals(float health, float maxHealth, int air, int maxAir, boolean submerged, boolean burning) {}
+    public record Vitals(float health, float maxHealth, int air, int maxAir, boolean submerged,
+                         boolean burning, boolean dragonBreath) {
+        public Vitals(float health, float maxHealth, int air, int maxAir, boolean submerged, boolean burning) {
+            this(health, maxHealth, air, maxAir, submerged, burning, false);
+        }
+    }
+    private static final Step BREATH = warning("breath", "先离开紫色龙息，再补给", "附近有末影龙留下的紫雾",
+            "留意脚下，向没有紫雾的安全地面移动。不要停在雾里吃东西或举盾。");
     private static final Step AIR = warning("air", "先找能呼吸的地方", "氧气正在降低",
             "沿安全路线浮出水面或回到空气处，避免在水下停留。");
-    private static final Step FIRE = warning("fire", "先离开火源，尽快灭火", "正在燃烧",
-            "离开火焰或熔岩，优先到安全地面。下界不要依赖放水。");
+    private static final Step FIRE = warning("fire", "离开火源，到掩体后灭火", "正在燃烧",
+            "先离开火焰或熔岩，躲开下一轮攻击。主世界可在安全的浅水里灭火。下界别依赖放水，退到有顶盖的掩体后及时进食。");
     private static final Step HURT = warning("hurt", "先脱险，找掩体", "低血量且连续受伤",
             "拉开与危险的距离，先找安全退路，再处理合成和补给。");
 
@@ -25,7 +32,7 @@ public final class Safety {
         }
         if (now.health() > now.maxHealth() * .3f || tick - lastHit > 60) hurtDanger = false;
         last = now;
-        Step next = airDanger ? AIR : now.burning() ? FIRE : hurtDanger ? HURT : null;
+        Step next = airDanger ? AIR : now.dragonBreath() ? BREATH : now.burning() ? FIRE : hurtDanger ? HURT : null;
         if (next != null) {
             warning = next;
             clearTicks = 0;
