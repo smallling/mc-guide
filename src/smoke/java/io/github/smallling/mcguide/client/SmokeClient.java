@@ -44,6 +44,7 @@ public final class SmokeClient implements ClientModInitializer {
     private RegistryKey<World> waitingFor;
     private SoakTest soak;
     private AddonExercise addons;
+    private RecoveryExercise recovery;
 
     @Override public void onInitializeClient() {
         if (!Boolean.getBoolean("mcguide.smoke") ||
@@ -51,6 +52,7 @@ public final class SmokeClient implements ClientModInitializer {
             throw new IllegalStateException("Only run via the dedicated Gradle task");
         if (Boolean.getBoolean("mcguide.soak")) soak = new SoakTest();
         if (Boolean.getBoolean("mcguide.extended")) addons = new AddonExercise();
+        if (Boolean.getBoolean("mcguide.recovery")) recovery = new RecoveryExercise();
         ClientTickEvents.END_CLIENT_TICK.register(this::run);
     }
 
@@ -94,6 +96,10 @@ public final class SmokeClient implements ClientModInitializer {
         }
         if (addons != null && frame >= 50) {
             addons.tick(mc);
+            return;
+        }
+        if (recovery != null && frame >= 50) {
+            recovery.tick(mc);
             return;
         }
         switch (++frame) {

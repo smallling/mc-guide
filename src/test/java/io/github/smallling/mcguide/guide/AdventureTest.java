@@ -149,6 +149,16 @@ class AdventureTest {
         assertNotEquals("wood.log", s.id());
     }
 
+    @Test void retractingASlotEstimateDoesNotPretendThePortalIsStillOpen() {
+        s.session.select(Goal.STRONGHOLD);
+        s.update();
+        s.session.slots(0);
+        assertEquals("done.STRONGHOLD", s.id());
+        s.session.slots(-1);
+        assertEquals("stronghold.room", s.id());
+        assertFalse(s.profile.knows(Profile.Mark.PORTAL_LIT));
+    }
+
     @Test void avoidWrongMiningToolAndRespectKnownEnchantment() {
         s.focus = Focus.DIAMOND_ORE;
         s.add(MINE_DIAMOND);

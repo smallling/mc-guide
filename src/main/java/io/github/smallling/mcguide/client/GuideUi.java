@@ -90,10 +90,11 @@ public final class GuideUi {
             var font = MinecraftClient.getInstance().textRenderer;
             int x = getX(), y = getY();
             boolean hover = isSelected() && active;
-            ctx.fill(x, y, x + width, y + height, selected ? GOLD : hover ? 0xff355e53 : 0xff203e38);
+            ctx.fill(x, y, x + width, y + height, !active ? 0xff19322e :
+                    selected ? GOLD : hover ? 0xff355e53 : 0xff203e38);
             if (hover) ctx.drawBorder(x, y, width, height, selected ? WHITE : GOLD);
             String label = fit(font, getMessage().getString(), width - 6);
-            int color = !active ? 0xff758b84 : selected ? INK : WHITE;
+            int color = !active ? 0xff94aaa4 : selected ? INK : WHITE;
             ctx.drawText(font, label, x + (width - font.getWidth(label)) / 2, y + (height - 8) / 2, color, false);
         }
 

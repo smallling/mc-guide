@@ -4,6 +4,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.text.Text;
+import io.github.smallling.mcguide.client.GuideClient;
 
 import static io.github.smallling.mcguide.client.GuideUi.*;
 import static io.github.smallling.mcguide.projects.Blueprint.Face;
@@ -257,7 +258,7 @@ final class ProjectScreen extends Screen {
 
 
     @Override public boolean keyPressed(int code, int scan, int modifiers) {
-        if (owner.key.matchesKey(code, scan)) { close(); return true; }
+        if (owner.key.matchesKey(code, scan) || GuideClient.isDetailsKey(code, scan)) { close(); return true; }
         return super.keyPressed(code, scan, modifiers);
     }
 

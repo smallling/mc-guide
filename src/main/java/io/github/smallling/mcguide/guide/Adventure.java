@@ -155,6 +155,10 @@ final class Adventure {
     }
 
     private Step endRoute() {
+        if (p.knows(Mark.DRAGON) && s.dimension() == Dimension.END && goal == Goal.DRAGON)
+            return step("done.DRAGON", "确认中央传送门已开启再返回", "已击败龙",
+                    "已记录击败末影龙。", "收好物品，避开残留龙息。确认中央基岩池内出现传送门再踏入，别走进虚空。",
+                    "返回后可自由探索，也可以主动选择末地城。").as(Step.Tone.DONE);
         if (p.knows(Mark.DRAGON)) return Guide.done(goal, "已击败末影龙，主线完成");
         if (s.dimension() == Dimension.END) return goal == Goal.STRONGHOLD
                 ? Guide.done(goal, "已经进入末地") : dragon();

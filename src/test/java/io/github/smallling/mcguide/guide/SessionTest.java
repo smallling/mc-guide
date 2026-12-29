@@ -154,4 +154,25 @@ class SessionTest {
         session.tick(new Safety.Vitals(16, 20, 300, 300, false, true));
         assertEquals("danger.fire", session.visible().id());
     }
+
+    @Test void automaticDetourEndsOnPickupAndDoesNotOverrideTheNextMilestone() {
+        s.add(MINE_IRON);
+        assertEquals("iron.mine", s.id());
+        assertTrue(session.alternate());
+        assertEquals(Goal.SHIELD.title, session.visible().title());
+        assertEquals("iron.mine", s.add(SHIELD).id());
+        assertEquals("portal.choose", s.add(MINE_DIAMOND).id());
+        assertEquals(Goal.AUTO, s.profile.goal());
+    }
+
+    @Test void changingDimensionDropsPositionButKeepsTheConfirmedSupplyGoal() {
+        session.select(Goal.DRAGON);
+        s.add(ENDER_EYE, 2).add(BLAZE_ROD, 2).update();
+        session.slots(6);
+        s.dimension = Observation.Dimension.NETHER;
+        assertEquals("nether.land", s.id());
+        session.choose(Choice.READY);
+        assertEquals("nether.return", s.id());
+        assertEquals(-1, session.route().slots());
+    }
 }

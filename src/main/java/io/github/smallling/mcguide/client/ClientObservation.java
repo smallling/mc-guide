@@ -90,7 +90,7 @@ final class ClientObservation {
         if (stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState())) bag.add(MINE_OBSIDIAN, 1);
         if (item == STONE || item == PLANKS || stack.isOf(Items.DIRT)
                 || stack.isOf(Items.NETHERRACK) || stack.isOf(Items.STONE)) bag.add(BLOCKS, n);
-        if (worn && !stack.isOf(Items.ELYTRA) && !stack.isOf(Items.CARVED_PUMPKIN)) {
+        if (worn && stack.getItem() instanceof net.minecraft.item.ArmorItem) {
             bag.add(ARMOR, 1);
             if (stack.isOf(Items.GOLDEN_BOOTS) || stack.isOf(Items.GOLDEN_CHESTPLATE)
                     || stack.isOf(Items.GOLDEN_LEGGINGS) || stack.isOf(Items.GOLDEN_HELMET))

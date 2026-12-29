@@ -86,6 +86,10 @@ public final class GuideSession {
         if (last != null && route.slots > 0 && now.count(Kind.ENDER_EYE) < last.count(Kind.ENDER_EYE))
             route.slots = -1;
         if (now.focus() == Observation.Focus.END_PORTAL && now.overworld()) route.slots = 0;
+        // A detour ends as soon as its purpose is met. Never pin automatic mode to a completed goal.
+        if (route.alternate.equals("mining") && now.has(Kind.SHIELD)
+                || route.alternate.equals("shield") && now.has(Kind.MINE_DIAMOND)
+                || route.alternate.equals("fuel") && now.has(Kind.FUEL)) route.alternate = "";
         profile.observe(now);
         last = now;
         recalculate(false);
@@ -167,8 +171,10 @@ public final class GuideSession {
         if (normal == null || alert != null || recovering) return false;
         if (normal.id().equals("fuel")) route.alternate = "fuel";
         else if (normal.id().equals("fuel.charcoal")) route.alternate = "";
-        else if (profile.goal() == Goal.AUTO && normal.title().equals("准备下矿")) route.alternate = "mining";
-        else if (profile.goal() == Goal.AUTO && normal.title().equals(Goal.SHIELD.title)) route.alternate = "shield";
+        else if (profile.goal() == Goal.AUTO && normal.title().equals("准备下矿")
+                && !last.has(Kind.SHIELD)) route.alternate = "mining";
+        else if (profile.goal() == Goal.AUTO && normal.title().equals(Goal.SHIELD.title)
+                && !last.has(Kind.MINE_DIAMOND)) route.alternate = "shield";
         else { skipped = true; return false; }
         resetPrompt();
         return true;
@@ -182,7 +188,11 @@ public final class GuideSession {
             route.stronghold = true;
         }
         if (n == 0) profile.mark(Mark.PORTAL_LIT);
-        if (n > 0) profile.forget(Mark.PORTAL_LIT);
+        else profile.forget(Mark.PORTAL_LIT);
+        if (n > 0) {
+            // A dimension switch clears the observed site, but retain the player's chosen supply target.
+            route.powderTarget = n;
+        }
         resetPrompt();
     }
 

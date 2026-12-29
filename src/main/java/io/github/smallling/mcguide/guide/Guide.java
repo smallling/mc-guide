@@ -27,8 +27,8 @@ public final class Guide {
                 return new Crafting(s, p, route, "收取铁锭").iron(Math.max(1, pickCost(s)));
             goal = automatic(s, p, route);
             if (goal == null) return null;
-            if (route.alternate.equals("mining")) goal = Goal.SHIELD;
-            else if (route.alternate.equals("shield")) goal = Goal.MINING;
+            if (goal == Goal.MINING && route.alternate.equals("mining")) goal = Goal.SHIELD;
+            else if (goal == Goal.SHIELD && route.alternate.equals("shield")) goal = Goal.MINING;
         }
         var craft = new Crafting(s, p, route, goal == Goal.MINING ? "准备下矿" : goal.title);
         return switch (goal) {

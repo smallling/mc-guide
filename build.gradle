@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'io.github.smallling'
-version = '0.4.0-beta.2'
+version = '0.4.0-beta.3'
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -114,6 +114,7 @@ if (project.hasProperty('guideSmoke')) {
                 runDir "build/guide-smoke"
                 vmArg "-Dmcguide.smoke=true"
                 if (project.hasProperty('guideSoak')) vmArg "-Dmcguide.soak=true"
+                if (project.hasProperty('guideRecovery')) vmArg "-Dmcguide.recovery=true"
                 if (project.hasProperty('guideAddons')) vmArg "-Dmcguide.extended=true"
                 vmArg "-Xmx3G"
                 programArgs "--username", "GuideTester", "--width", "1100", "--height", "720"

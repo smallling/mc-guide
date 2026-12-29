@@ -40,6 +40,10 @@ public final class GuideClient {
                 ? null : instance.slot.visible(instance.session);
     }
 
+    public static boolean isDetailsKey(int code, int scanCode) {
+        return instance != null && instance.key.matchesKey(code, scanCode);
+    }
+
     /** May also be called from a paused screen following an explicit player action. */
     public static boolean track(GuideOverlay overlay) {
         return instance != null && instance.slot.attach(overlay, instance.session);
