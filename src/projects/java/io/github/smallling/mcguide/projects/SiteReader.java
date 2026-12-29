@@ -4,6 +4,8 @@ import io.github.smallling.mcguide.guide.Observation;
 import net.minecraft.block.*;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.item.Items;
+import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.registry.Registries;
 import net.minecraft.screen.CrafterScreenHandler;
 import net.minecraft.screen.HopperScreenHandler;
@@ -60,9 +62,27 @@ final class SiteReader {
         if (state.isOf(Blocks.DAYLIGHT_DETECTOR)) return "阳光探测器 · "
                 + (state.get(Properties.INVERTED) ? "反转" : "普通") + " · 强度 " + state.get(Properties.POWER);
         if (state.isOf(Blocks.REDSTONE_LAMP)) return state.get(Properties.LIT) ? "红石灯亮" : "红石灯灭";
+        if (state.isOf(Blocks.OBSERVER)) return "侦测器观察面朝" + face(state.get(Properties.FACING))
+                + (state.get(ObserverBlock.POWERED) ? " · 有脉冲" : " · 当前无脉冲");
+        if (state.getBlock() instanceof PistonBlock) return (state.isOf(Blocks.STICKY_PISTON) ? "黏性活塞" : "活塞")
+                + "朝" + face(state.get(Properties.FACING)) + (state.get(PistonBlock.EXTENDED) ? " · 伸出" : " · 收回");
+        if (state.getBlock() instanceof DoorBlock) return state.get(DoorBlock.OPEN) ? "门已打开" : "门已关闭";
+        if (state.isOf(Blocks.CRAFTER)) return "合成器出料朝" + face(state.get(Properties.ORIENTATION).getFacing());
         if (state.isOf(Blocks.DROPPER)) return "投掷器 · 送出物品";
         if (state.isOf(Blocks.DISPENSER)) return "发射器 · 可操作水桶";
         return "";
+    }
+
+    private static String face(Direction direction) {
+        return direction == Direction.UP ? "上" : Face.parse(direction.asString()).text;
+    }
+
+    static java.util.UUID sleepingAdult(MinecraftClient mc, Pos origin) {
+        if (origin != null && mc.crosshairTarget instanceof EntityHitResult hit
+                && hit.getEntity() instanceof VillagerEntity villager && !villager.isBaby()
+                && villager.isSleeping() && block(origin).isWithinDistance(villager.getBlockPos(), 12)
+                && mc.player.canSee(villager)) return villager.getUuid();
+        return null;
     }
 
     static String localLight(MinecraftClient mc, Pos point) {

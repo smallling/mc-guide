@@ -10,7 +10,7 @@ import static io.github.smallling.mcguide.client.GuideUi.*;
 import static io.github.smallling.mcguide.projects.Blueprint.Face;
 
 final class ProjectScreen extends Screen {
-    private enum Page { LIST, GUIDE, FIELD, STOCK, FAULTS, FIX, MOVE }
+    private enum Page { LIST, GUIDE, FIELD, STOCK, FAULTS, FIX, MOVE, LAYOUT }
     private final ProjectsClient owner;
     private final java.util.List<String> groups;
     private int group, number, x, y, w, h;
@@ -21,6 +21,8 @@ final class ProjectScreen extends Screen {
     private String note = "";
     private Blueprint.Pos pending;
     private int turns;
+    private int layer;
+    private Layouts.Lab lab;
 
     ProjectScreen(ProjectsClient owner, Tracking active) {
         super(Text.literal("MC Guide 进阶工程"));
@@ -38,6 +40,7 @@ final class ProjectScreen extends Screen {
         project = chosen;
         number = slot;
         site = owner.book.get(chosen, slot);
+        layer = 0;
         fault = active() == null ? null : active().fault;
         note = "";
     }
@@ -81,7 +84,8 @@ final class ProjectScreen extends Screen {
             return;
         }
         row(4, 0, 28, "步骤", page == Page.GUIDE, () -> show(Page.GUIDE));
-        row(4, 1, 28, project.smelter() ? "分层图纸" : "现场", page == Page.FIELD, () -> show(Page.FIELD));
+        row(4, 1, 28, project.smelter() ? "分层图纸" : project.iron() || project.spawn() ? "现场" : "读数与图纸",
+                page == Page.FIELD || page == Page.LAYOUT, () -> show(Page.FIELD));
         row(4, 2, 28, "备料", page == Page.STOCK, () -> show(Page.STOCK));
         row(4, 3, 28, "排错", page == Page.FAULTS || page == Page.FIX, () -> show(Page.FAULTS));
         boolean active = active() != null;
@@ -97,6 +101,11 @@ final class ProjectScreen extends Screen {
         switch (page) {
             case GUIDE -> steps();
             case FIELD -> field();
+            case LAYOUT -> {
+                row(3, 0, h - 51, "降低一层", false, () -> { layer--; show(page); }).active = layer > 0;
+                row(3, 1, h - 51, "现场读数", false, () -> show(Page.FIELD));
+                row(3, 2, h - 51, "升高一层", false, () -> { layer++; show(page); }).active = layer + 1 < lab.layers().size();
+            }
             case STOCK -> {
                 if (project.smelter()) gatherButton(1, 0);
             }
@@ -207,15 +216,20 @@ final class ProjectScreen extends Screen {
                 });
         } else if (project.iron()) {
             String other = project.id().equals("panic") ? "social" : "panic";
+            row(2, 0, h - 51, "标记村民区", false, () -> mark(0));
             owner.catalog.stream().filter(p -> p.id().equals(other)).findFirst().ifPresent(p ->
-                    row(1, 0, h - 51, "查看" + p.name(), false, () -> { select(p, 0); show(Page.GUIDE); }));
-        }
+                    row(2, 1, h - 51, "查看" + p.name(), false, () -> { select(p, 0); show(Page.GUIDE); }));
+        } else row(1, 0, h - 51, "查看参考布局", false, () -> {
+            lab = owner.layouts().get(project);
+            show(Page.LAYOUT);
+        });
     }
 
     private void mark(int index) {
         var target = SiteReader.target(client, project);
         if (target == null) {
-            note = project.spawner() ? "请先对准普通刷怪笼" : project.smelter() ? "对准成品箱或地面上表面" : "请先对准平台上的方块";
+            note = project.spawner() ? "请先对准普通刷怪笼" : project.smelter() ? "对准成品箱或地面上表面"
+                    : project.iron() ? "请对准床位旁的方块" : "请先对准平台上的方块";
             return;
         }
         if (index > 0) {
@@ -234,6 +248,9 @@ final class ProjectScreen extends Screen {
         if (pending == null) {
             site.turns = turns;
             site.phase = site.checked = site.alternative = 0;
+        } else if (site.origin == null) {
+            site.origin = pending;
+            site.turns = turns;
         } else site.relocate(pending, turns);
         if (active() != null) active().gathering = false;
         changed(Page.FIELD);
@@ -287,6 +304,7 @@ final class ProjectScreen extends Screen {
             case GUIDE -> drawGuide(ctx);
             case STOCK -> drawStock(ctx);
             case FIELD -> drawField(ctx);
+            case LAYOUT -> drawLayout(ctx, mx - x, my - y);
             case FAULTS -> text(ctx, "选最接近的现象，再逐项排除", 12, 59, w - 24, GOLD);
             case FIX -> {
                 text(ctx, fault.symptom(), 12, 59, w - 24, RED);
@@ -394,9 +412,13 @@ final class ProjectScreen extends Screen {
             String guide = track == null || track.distance.isEmpty() ? project.spawner() ?
                     "对准普通刷怪笼并标记，默认激活范围约 16 格。" : "分别瞄准要核对的位置，标记脚下方块。" : track.distance;
             lines(ctx, guide, 12, 122, w - 24, 2, GREEN);
+        } else if (project.iron()) {
+            text(ctx, "村民区  " + (site.origin == null ? "请对准床旁方块标记" : site.origin.display()), 12, 74, w - 24, WHITE);
+            text(ctx, track == null ? "追踪后对准躺下的成年村民" : track.slept, 12, 90, w - 24, GREEN);
+            lines(ctx, "只记录标记点 12 格内、准星指到且可见的成年村民。记录保留一个游戏日，暂停后清空。看不到村民内部记忆，请自行核对。",
+                    12, 109, w - 24, 4, MUTED);
         } else {
             String check = switch (project.id()) {
-                case "panic", "social" -> "通过步骤页记录实际睡眠、首次出铁和跨夜复测。没有确认的村民睡眠和内部记忆都保持未知。";
                 case "crafter" -> "追踪后打开合成器，核对九格铁锭和禁用格。关闭容器后停止读取。";
                 case "sorter" -> "追踪后打开过滤漏斗核对首格与四个填充槽。比较器后第一格红石粉应从 2 升到 3 再回 2。";
                 default -> "对准红石粉、漏斗、中继器或阳光探测器后打开此页。短脉冲可能错过，可以改用拉杆或指示灯逐段测试。";
@@ -409,6 +431,52 @@ final class ProjectScreen extends Screen {
     private String point(Blueprint.Pos pos, Double distance) {
         if (pos == null) return "未标记";
         return pos.display() + (distance == null ? "" : "     " + Checks.format(distance));
+    }
+
+    private void drawLayout(DrawContext ctx, int mx, int my) {
+        var current = lab.layers().get(layer);
+        int rows = current.rows().size(), columns = current.rows().getFirst().length();
+        int region = h - 168;
+        int size = Math.min(29, Math.min((w - 24) / columns, region / rows));
+        int left = (w - columns * size) / 2;
+        int top = 69 + (region - rows * size) / 2;
+        String level = current.y() > 0 ? "+" + current.y() : String.valueOf(current.y());
+        text(ctx, "俯视 · 上北右东   高度 " + level, 12, 54, w - 92, GOLD);
+        right(ctx, (layer + 1) + " / " + lab.layers().size(), w - 12, 54, GREEN);
+        String hover = "";
+        for (int j = 0; j < rows; j++) for (int i = 0; i < columns; i++) {
+            int dx = left + i * size, dy = top + j * size;
+            int x0 = x + dx, y0 = y + dy, x1 = x0 + size - 1, y1 = y0 + size - 1;
+            String code = current.rows().get(j).substring(i, i + 1);
+            var s = owner.layouts().legend().get(code);
+            if (s == null) {
+                ctx.drawBorder(x0, y0, size - 1, size - 1, 0xff24413c);
+                continue;
+            }
+            int colour = switch (s.style()) {
+                case "power" -> 0xff7c3830;
+                case "wire" -> 0xff684642;
+                case "storage" -> 0xff365774;
+                case "base" -> 0xff46524e;
+                case "crop" -> 0xff42703b;
+                default -> 0xff306155;
+            };
+            ctx.fill(x0, y0, x1, y1, colour);
+            switch (s.edge()) {
+                case "east" -> ctx.fill(x1 - 2, y0 + 2, x1, y1 - 2, GOLD);
+                case "west" -> ctx.fill(x0, y0 + 2, x0 + 2, y1 - 2, GOLD);
+                case "north" -> ctx.fill(x0 + 2, y0, x1 - 2, y0 + 2, GOLD);
+                case "south" -> ctx.fill(x0 + 2, y1 - 2, x1 - 2, y1, GOLD);
+            }
+            ctx.drawText(textRenderer, s.glyph(), x0 + (size - textRenderer.getWidth(s.glyph())) / 2,
+                    y0 + (size - 8) / 2, WHITE, true);
+            if (mx >= dx && mx < dx + size && my >= dy && my < dy + size) {
+                ctx.drawBorder(x0, y0, size - 1, size - 1, WHITE);
+                hover = (lab.x() + i) + "  " + current.y() + "  " + (lab.z() + j) + "    " + s.meaning();
+            }
+        }
+        text(ctx, hover.isEmpty() ? "悬停查看部件 · 金边标方向 · 下层需支撑" : hover, 12, h - 94, w - 24, GREEN);
+        lines(ctx, current.how(), 12, h - 78, w - 24, 2, WHITE);
     }
 
     private void drawPlan(DrawContext ctx, Tracking track) {

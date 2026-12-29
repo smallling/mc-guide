@@ -14,6 +14,8 @@ final class Tracking implements GuideOverlay {
     final Project project;
     final int number;
     final Progress site;
+    private final SleepLog sleep = new SleepLog();
+    String slept = "";
     Project.Fault fault;
     boolean gathering;
     Survey survey;
@@ -51,6 +53,11 @@ final class Tracking implements GuideOverlay {
         if (!gathering) {
             reading = SiteReader.focus(mc);
             if (project.spawn()) measure(mc);
+            if (project.iron()) {
+                int count = sleep.sample(site.origin, mc.world.getTime(), SiteReader.sleepingAdult(mc, site.origin));
+                slept = site.origin == null ? "先标记村民区，或自行确认睡眠"
+                        : SleepLog.status(count, project.id().equals("panic") ? 3 : 5);
+            }
         }
         hint = suggest();
         return hint;
@@ -83,6 +90,8 @@ final class Tracking implements GuideOverlay {
         String count = (site.phase + 1) + "/" + project.stages().size();
         if (!restriction.isEmpty()) return step("rules", restriction, "环境限制", project.summary(), stage.how(), stage.test());
         if (fault != null) return step("check", fault.action(), "排错", fault.symptom(), fault.check(), "排除故障后回到原步骤。");
+        if (project.iron() && site.phase == 1 && site.origin != null)
+            return step("sleep", slept, "近期观察", stage.action(), stage.how(), stage.test());
         if (project.smelter()) {
             if (gathering) return step("stock", bill.next(), "备料", project.supplies(),
                     "按上次可见部件估算。未确认的格子不计入已知缺口。", "回工地后再检查。");

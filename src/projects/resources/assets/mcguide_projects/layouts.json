@@ -1,0 +1,499 @@
+{
+  "legend": {
+    "#": {
+      "glyph": "石",
+      "meaning": "实心支撑或可移动门板",
+      "block": "stone",
+      "facing": "",
+      "edge": "",
+      "style": "base"
+    },
+    "-": {
+      "glyph": "粉",
+      "meaning": "红石粉，确保和相邻线路连通",
+      "block": "redstone_wire",
+      "facing": "",
+      "edge": "",
+      "style": "wire"
+    },
+    "R": {
+      "glyph": "源",
+      "meaning": "红石块，持续供电",
+      "block": "redstone_block",
+      "facing": "",
+      "edge": "",
+      "style": "power"
+    },
+    "A": {
+      "glyph": "控",
+      "meaning": "临时电源位置，断电时留空",
+      "block": "",
+      "facing": "",
+      "edge": "",
+      "style": "power"
+    },
+    "L": {
+      "glyph": "灯",
+      "meaning": "红石灯",
+      "block": "redstone_lamp",
+      "facing": "",
+      "edge": "",
+      "style": "device"
+    },
+    "t": {
+      "glyph": "光",
+      "meaning": "阳光探测器，反转模式",
+      "block": "daylight_detector",
+      "facing": "",
+      "edge": "",
+      "style": "device"
+    },
+    "r": {
+      "glyph": "继",
+      "meaning": "中继器向南输出",
+      "block": "repeater",
+      "facing": "north",
+      "edge": "south",
+      "style": "wire"
+    },
+    "E": {
+      "glyph": "继",
+      "meaning": "中继器向东输出",
+      "block": "repeater",
+      "facing": "west",
+      "edge": "east",
+      "style": "wire"
+    },
+    "m": {
+      "glyph": "门",
+      "meaning": "铁门，左右两扇外侧装轴",
+      "block": "iron_door",
+      "facing": "south",
+      "edge": "",
+      "style": "device"
+    },
+    "p": {
+      "glyph": "黏",
+      "meaning": "黏性活塞朝东",
+      "block": "sticky_piston",
+      "facing": "east",
+      "edge": "east",
+      "style": "device"
+    },
+    "q": {
+      "glyph": "黏",
+      "meaning": "黏性活塞朝西",
+      "block": "sticky_piston",
+      "facing": "west",
+      "edge": "west",
+      "style": "device"
+    },
+    "c": {
+      "glyph": "比",
+      "meaning": "比较器向西输出",
+      "block": "comparator",
+      "facing": "east",
+      "edge": "west",
+      "style": "wire"
+    },
+    "C": {
+      "glyph": "比",
+      "meaning": "比较器向东输出",
+      "block": "comparator",
+      "facing": "west",
+      "edge": "east",
+      "style": "wire"
+    },
+    ">": {
+      "glyph": "漏",
+      "meaning": "漏斗出口向东",
+      "block": "hopper",
+      "facing": "east",
+      "edge": "east",
+      "style": "storage"
+    },
+    "<": {
+      "glyph": "漏",
+      "meaning": "漏斗出口向西",
+      "block": "hopper",
+      "facing": "west",
+      "edge": "west",
+      "style": "storage"
+    },
+    "H": {
+      "glyph": "漏",
+      "meaning": "漏斗出口向南",
+      "block": "hopper",
+      "facing": "south",
+      "edge": "south",
+      "style": "storage"
+    },
+    "v": {
+      "glyph": "下",
+      "meaning": "漏斗出口朝下",
+      "block": "hopper",
+      "facing": "down",
+      "edge": "",
+      "style": "storage"
+    },
+    "d": {
+      "glyph": "土",
+      "meaning": "泥土或其他可种甘蔗的方块",
+      "block": "dirt",
+      "facing": "",
+      "edge": "",
+      "style": "base"
+    },
+    "w": {
+      "glyph": "水",
+      "meaning": "水源，底下和四周用方块围住",
+      "block": "water",
+      "facing": "",
+      "edge": "",
+      "style": "storage"
+    },
+    "s": {
+      "glyph": "蔗",
+      "meaning": "甘蔗",
+      "block": "sugar_cane",
+      "facing": "",
+      "edge": "",
+      "style": "crop"
+    },
+    "a": {
+      "glyph": "试",
+      "meaning": "手动补种的第三节测试甘蔗",
+      "block": "",
+      "facing": "",
+      "edge": "",
+      "style": "crop"
+    },
+    "P": {
+      "glyph": "推",
+      "meaning": "普通活塞，活塞头朝东",
+      "block": "piston",
+      "facing": "east",
+      "edge": "east",
+      "style": "device"
+    },
+    "O": {
+      "glyph": "侦",
+      "meaning": "侦测器看向东侧，红点朝西",
+      "block": "observer",
+      "facing": "east",
+      "edge": "east",
+      "style": "wire"
+    },
+    "f": {
+      "glyph": "田",
+      "meaning": "耕地，另留日常灌溉水",
+      "block": "farmland",
+      "facing": "",
+      "edge": "",
+      "style": "base"
+    },
+    "D": {
+      "glyph": "发",
+      "meaning": "发射器朝东，内放一只水桶",
+      "block": "dispenser",
+      "facing": "east",
+      "edge": "east",
+      "style": "device"
+    },
+    "W": {
+      "glyph": "麦",
+      "meaning": "成熟小麦，冲收后需补种",
+      "block": "wheat",
+      "facing": "",
+      "edge": "",
+      "style": "crop"
+    },
+    "T": {
+      "glyph": "投",
+      "meaning": "投掷器朝东",
+      "block": "dropper",
+      "facing": "east",
+      "edge": "east",
+      "style": "device"
+    },
+    "B": {
+      "glyph": "箱",
+      "meaning": "箱子，上方留出开盖空间",
+      "block": "chest",
+      "facing": "",
+      "edge": "",
+      "style": "storage"
+    },
+    "u": {
+      "glyph": "火",
+      "meaning": "红石火把，装在南侧支撑块的北面",
+      "block": "redstone_wall_torch",
+      "facing": "north",
+      "edge": "north",
+      "style": "power"
+    },
+    "K": {
+      "glyph": "合",
+      "meaning": "合成器向东出料，顶面朝上",
+      "block": "crafter",
+      "facing": "east",
+      "edge": "east",
+      "style": "device"
+    }
+  },
+  "examples": [
+    {
+      "id": "lamp",
+      "x": 0,
+      "z": 0,
+      "layers": [
+        {
+          "y": 0,
+          "rows": [
+            "L"
+          ],
+          "how": "在露天位置放红石灯，拉杆测试后移除拉杆。"
+        },
+        {
+          "y": 1,
+          "rows": [
+            "t"
+          ],
+          "how": "探测器直接贴在灯上，右键切换反转模式。"
+        }
+      ]
+    },
+    {
+      "id": "doors",
+      "x": 0,
+      "z": -3,
+      "layers": [
+        {
+          "y": 0,
+          "rows": [
+            "AA",
+            "--",
+            "rr",
+            "mm"
+          ],
+          "how": "两个控点分别试开。将内外踏板引到两控点，保持中继器朝南。"
+        },
+        {
+          "y": 1,
+          "rows": [
+            "..",
+            "..",
+            "..",
+            "mm"
+          ],
+          "how": "门的上半部会自动放置，保留上方和通行空间。"
+        }
+      ]
+    },
+    {
+      "id": "repeater",
+      "x": -1,
+      "z": 0,
+      "layers": [
+        {
+          "y": 0,
+          "rows": [
+            "R-------------E----"
+          ],
+          "how": "先全铺红石粉，再将第 14 格换成向东输出的中继器。"
+        }
+      ]
+    },
+    {
+      "id": "piston",
+      "x": -1,
+      "z": 0,
+      "layers": [
+        {
+          "y": 0,
+          "rows": [
+            "Ap#..#qA"
+          ],
+          "how": "先给一侧控点通电，门板应向中间移动一格。"
+        },
+        {
+          "y": 1,
+          "rows": [
+            "Ap#..#qA"
+          ],
+          "how": "上下两行相同，四个控点用等延迟支线接在一起。"
+        }
+      ]
+    },
+    {
+      "id": "clock",
+      "x": -2,
+      "z": -1,
+      "layers": [
+        {
+          "y": 0,
+          "rows": [
+            "..AA..",
+            "#c><C#"
+          ],
+          "how": "两只漏斗相向，比较器往外读数。北侧两控点同时给电可停机。"
+        },
+        {
+          "y": 1,
+          "rows": [
+            "......",
+            "-p.Rq-"
+          ],
+          "how": "红石块只放一块。两端红石粉要能给活塞供电，不能点成孤立圆点。"
+        }
+      ]
+    },
+    {
+      "id": "cane",
+      "x": -2,
+      "z": 0,
+      "layers": [
+        {
+          "y": -1,
+          "rows": [
+            "##dw"
+          ],
+          "how": "种植土和水源在同一层，先围好水。"
+        },
+        {
+          "y": 0,
+          "rows": [
+            ".#s."
+          ],
+          "how": "保留甘蔗最下方一节。"
+        },
+        {
+          "y": 1,
+          "rows": [
+            "#Ps."
+          ],
+          "how": "活塞对准第二节，背后的实心块承托红石粉。"
+        },
+        {
+          "y": 2,
+          "rows": [
+            "-Oa."
+          ],
+          "how": "侦测器观察面朝东，红点向西。补第三节试收。"
+        }
+      ]
+    },
+    {
+      "id": "wheat",
+      "x": -1,
+      "z": -1,
+      "layers": [
+        {
+          "y": -1,
+          "rows": [
+            "..#####.",
+            "##fffff#",
+            "..#####."
+          ],
+          "how": "缩短测试水道，田尾可接收集沟。"
+        },
+        {
+          "y": 0,
+          "rows": [
+            "..#####.",
+            "AD.WWWW#",
+            "..#####."
+          ],
+          "how": "发射器向东，正前方留一格。触发两次，先放水再收水。"
+        }
+      ]
+    },
+    {
+      "id": "dropper",
+      "x": -1,
+      "z": 0,
+      "layers": [
+        {
+          "y": 0,
+          "rows": [
+            "ATB"
+          ],
+          "how": "先用按钮从西侧逐次送入脉冲。自动反馈接线见步骤页。"
+        }
+      ]
+    },
+    {
+      "id": "sorter",
+      "x": 0,
+      "z": 0,
+      "layers": [
+        {
+          "y": -2,
+          "rows": [
+            "H....",
+            "B....",
+            "....."
+          ],
+          "how": "底部出料漏斗向南接成品箱。这里不能被火把锁住。"
+        },
+        {
+          "y": -1,
+          "rows": [
+            "v####",
+            "u...#",
+            "#####"
+          ],
+          "how": "受控漏斗向下。火把贴在南排最西端支撑块的北面。"
+        },
+        {
+          "y": 0,
+          "rows": [
+            ">C---",
+            "....r",
+            "-----"
+          ],
+          "how": "过滤漏斗朝东。比较器后接三格粉，再向南中继，沿南排回折。"
+        },
+        {
+          "y": 1,
+          "rows": [
+            "H....",
+            "B....",
+            "....."
+          ],
+          "how": "输送漏斗向南接旁路箱。可先短时锁住输送漏斗让过滤层取料。"
+        }
+      ]
+    },
+    {
+      "id": "alarm",
+      "x": 0,
+      "z": -2,
+      "layers": [
+        {
+          "y": 0,
+          "rows": [
+            "..R.",
+            "..-.",
+            "BCCL"
+          ],
+          "how": "两只比较器连续向东输出。第二只保持比较模式，北侧参考信号 15。"
+        }
+      ]
+    },
+    {
+      "id": "crafter",
+      "x": -1,
+      "z": 0,
+      "layers": [
+        {
+          "y": 0,
+          "rows": [
+            "AKB"
+          ],
+          "how": "九格都启用，每格放铁锭，左侧给一次脉冲，右侧箱子接铁块。"
+        }
+      ]
+    }
+  ]
+}

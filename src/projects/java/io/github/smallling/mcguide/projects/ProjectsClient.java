@@ -28,6 +28,7 @@ import java.util.Map;
 public final class ProjectsClient implements ClientModInitializer {
     private final Map<String, SiteBook> books = new HashMap<>();
     private Blueprint blueprint;
+    private Layouts layouts;
     KeyBinding key;
     List<Project> catalog;
     Tracking tracking;
@@ -102,6 +103,11 @@ public final class ProjectsClient implements ClientModInitializer {
     Blueprint plan() {
         if (blueprint == null) blueprint = Blueprint.load();
         return blueprint;
+    }
+
+    Layouts layouts() {
+        if (layouts == null) layouts = Layouts.load();
+        return layouts;
     }
 
     boolean start(Tracking next) {

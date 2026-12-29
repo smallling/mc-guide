@@ -54,6 +54,19 @@ class ProjectTest {
         assertEquals(Face.NORTH, plan.steps().get(3).face(1));
     }
 
+    @Test void eachRedstoneDeviceHasAnInspectableReference() {
+        var layouts = Layouts.load();
+        assertEquals(11, layouts.examples().size());
+        int layers = 0;
+        for (var p : catalog) {
+            if (p.spawn() || p.iron() || p.smelter()) continue;
+            var lab = layouts.get(p);
+            assertEquals(p.id(), lab.id());
+            layers += lab.layers().size();
+        }
+        assertEquals(22, layers);
+    }
+
     @Test void countChestsConsumedByHoppersAndReserveEachItemOnce() {
         var ground = Survey.uniform(plan, Status.EMPTY);
         var all = ground.bill(empty);
@@ -109,6 +122,22 @@ class ProjectTest {
         assertTrue(Checks.crafter(1, 8, 0).contains("禁用"));
         assertTrue(Checks.crafter(0, 8, 1).contains("移走"));
         assertTrue(Checks.crafter(0, 9, 0).contains("试做"));
+    }
+
+    @Test void visibleSleepIsDeduplicatedAgesOutAndDoesNotLeakAcrossGroups() {
+        var sleep = new SleepLog();
+        Pos origin = new Pos(2, 64, 8);
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        assertEquals(0, sleep.sample(null, 20, first));
+        assertEquals(1, sleep.sample(origin, 25, first));
+        assertEquals(1, sleep.sample(origin, 50, first));
+        assertEquals(2, sleep.sample(origin, 70, second));
+        assertTrue(SleepLog.status(2, 3).contains("1 人未确认"));
+        assertEquals(2, sleep.sample(origin, 24049, null));
+        assertEquals(1, sleep.sample(origin, 24050, null));
+        assertEquals(0, sleep.sample(new Pos(22, 64, 8), 24051, null));
+        assertEquals(1, sleep.sample(origin, 25000, second));
+        assertEquals(0, sleep.sample(origin, 10, null));
     }
 
     @Test void sitesAreIsolatedAndAnUnknownFormatIsNeverOverwritten(@TempDir Path dir) throws Exception {
