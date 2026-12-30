@@ -247,6 +247,25 @@ final class AddonExercise {
                 expect("danger.fire");
                 capture(mc, "a14-interrupt");
             }
+            // Looking up a stalled tower must leave the tracked iron farm intact.
+            case 963 -> key(GLFW.GLFW_KEY_B);
+            case 973 -> {
+                click(mc, "目录");
+                click(mc, "自然刷怪塔");
+                click(mc, "排错");
+                click(mc, "没有怪");
+            }
+            case 983 -> {
+                capture(mc, "a15-stalled");
+                click(mc, "目录");
+                click(mc, "苦力怕火药塔");
+                click(mc, "排错");
+                click(mc, "没有生成");
+            }
+            case 993 -> {
+                capture(mc, "a16-neighbor");
+                click(mc, "返回游戏");
+            }
             case 1028 -> {
                 expect("work.social.stage");
                 traveling = true;
