@@ -1,0 +1,421 @@
+package io.github.smallling.mcguide.client;
+
+import io.github.smallling.mcguide.guide.Kind;
+import io.github.smallling.mcguide.guide.Profile;
+import io.github.smallling.mcguide.guide.Step;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.EndPortalFrameBlock;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.DeathScreen;
+import net.minecraft.client.gui.screen.DisconnectedScreen;
+import net.minecraft.client.gui.screen.DownloadingTerrainScreen;
+import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
+import net.minecraft.client.gui.widget.PressableWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.network.ServerAddress;
+import net.minecraft.client.network.ServerInfo;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.util.ScreenshotRecorder;
+import net.minecraft.item.Items;
+import net.minecraft.screen.GenericContainerScreenHandler;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.GameMode;
+import net.minecraft.world.World;
+import org.lwjgl.glfw.GLFW;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+import static io.github.smallling.mcguide.client.NetworkTest.*;
+
+/** Guest with no integrated server. Wait for network state, then give the guide a fixed tick budget. */
+final class RemoteChecks implements Consumer<MinecraftClient> {
+    private record Probe(String name, BooleanSupplier ready, int ticks, Runnable action) {}
+    private final Deque<Probe> probes = new ArrayDeque<>();
+    private final boolean projects = FabricLoader.getInstance().isModLoaded("mcguide_projects");
+    private MinecraftClient mc;
+    private int tick, visit, request, delay, elapsed;
+    private boolean connecting, stopping;
+    private long opened, chestStart;
+
+    @Override public void accept(MinecraftClient client) {
+        if (stopping) return;
+        mc = client;
+        tick++;
+        require(mc.getServer() == null && !mc.isIntegratedServerRunning(), "Guest started a local world");
+        require(!(mc.currentScreen instanceof DisconnectedScreen), "Unexpected disconnect on visit " + visit);
+        if (!connecting) {
+            if (!(mc.currentScreen instanceof TitleScreen) || mc.getOverlay() != null) return;
+            require(GuideClient.currentHint() == null, "HUD leaked back to title");
+            var config = FabricLoader.getInstance().getConfigDir();
+            require(!Files.exists(config.resolve("mcguide")) && !Files.exists(config.resolve("mcguide-projects")),
+                    "Remote data escaped the client session");
+            if (visit == VISITS) {
+                System.out.println("MCGUIDE NETWORK GUEST PASS projects=" + projects);
+                stopping = true;
+                mc.scheduleStop();
+                return;
+            }
+            String port = read("port-" + visit);
+            if (port == null) return;
+            String address = "127.0.0.1:" + Integer.parseInt(port);
+            var info = new ServerInfo("Guide QA", address, ServerInfo.ServerType.LAN);
+            connecting = true;
+            request = delay = elapsed = 0;
+            sequence();
+            ConnectScreen.connect(mc.currentScreen, mc, ServerAddress.parse(address), info, false, null);
+            return;
+        }
+        Probe next = probes.element();
+        require(++elapsed < 2400, "Timeout waiting for " + next.name + ", screen " + mc.currentScreen);
+        if (mc.world == null || mc.player == null || mc.getNetworkHandler() == null
+                || mc.currentScreen instanceof DownloadingTerrainScreen || mc.getOverlay() != null) return;
+        if (!next.ready.getAsBoolean()) {
+            delay = 0;
+            return;
+        }
+        if (++delay <= next.ticks) return;
+        probes.remove();
+        elapsed = delay = 0;
+        next.action.run();
+        System.out.printf("MCGUIDE NETWORK GUEST visit=%d tick=%d pass=%s%n", visit, tick, next.name);
+    }
+
+    private void after(String name, int ticks, Runnable action) {
+        probes.add(new Probe(name, () -> true, ticks, action));
+    }
+
+    private void when(String name, BooleanSupplier ready, int ticks, Runnable action) {
+        probes.add(new Probe(name, ready, ticks, action));
+    }
+
+    private void server(String action) {
+        String key = visit + "-" + request++;
+        after("send-" + action, 0, () -> write(key + ".request", action));
+        when("server-" + action, () -> action.equals(read(key + ".reply")), 0, () -> {});
+    }
+
+    private static void press(int code) {
+        KeyBinding.onKeyPressed(InputUtil.fromKeyCode(code, 0));
+    }
+
+    private PressableWidget button(String label) {
+        if (mc.currentScreen != null) for (var child : mc.currentScreen.children())
+            if (child instanceof PressableWidget btn && btn.active && btn.getMessage().getString().equals(label))
+                return btn;
+        throw new AssertionError("Missing " + label + " on " + mc.currentScreen);
+    }
+
+    private void click(String... labels) {
+        for (String label : labels) button(label).onPress();
+    }
+
+    private void guide() {
+        require(mc.currentScreen == null, "Blocked handbook: " + mc.currentScreen);
+        press(GLFW.GLFW_KEY_G);
+    }
+
+    private Step expect(String id) {
+        Step hint = GuideClient.currentHint();
+        require(hint != null && hint.id().equals(id), "Expected " + id + ", got " + hint);
+        System.out.printf("MCGUIDE NETWORK HINT %d %s %s %s%n", visit, id, hint.action(), hint.count());
+        return hint;
+    }
+
+    private void save(String name) {
+        try (var image = ScreenshotRecorder.takeScreenshot(mc.getFramebuffer())) {
+            var dir = mc.runDirectory.toPath().resolve("captures");
+            Files.createDirectories(dir);
+            image.writeTo(dir.resolve(visit + "-" + name + ".png"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private int eyes() { return mc.player.getInventory().count(Items.ENDER_EYE); }
+
+    private void use(BlockPos pos) {
+        var hit = new BlockHitResult(Vec3d.ofCenter(pos).add(0, .5, 0), Direction.UP, pos, false);
+        require(mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit).isAccepted(), "Rejected " + pos);
+    }
+
+    private void transfer(boolean fromChest) {
+        var handler = mc.player.currentScreenHandler;
+        int end = fromChest ? 27 : handler.slots.size();
+        for (int i = fromChest ? 0 : 27; i < end; i++) {
+            if (!handler.getSlot(i).getStack().isOf(Items.ENDER_EYE)) continue;
+            mc.interactionManager.clickSlot(handler.syncId, i, 0, SlotActionType.QUICK_MOVE, mc.player);
+            return;
+        }
+        throw new AssertionError("Nothing to transfer");
+    }
+
+    private void sequence() {
+        server("ready");
+        when("tcp-pair", () -> mc.player.squaredDistanceTo(.5, 85, .5) < .01
+                && mc.world.getBlockState(CHEST).isOf(Blocks.CHEST)
+                && mc.getNetworkHandler().getPlayerList().size() == 2, 30, () -> {
+            var connection = mc.getNetworkHandler().getConnection();
+            require(!connection.isLocal() && connection.getAddress() instanceof InetSocketAddress remote
+                    && remote.getAddress().isLoopbackAddress(), "Expected a real TCP guest");
+            delayIncoming(connection);
+            var seen = new ClientObservation().read(mc);
+            require(seen.inventoryEmpty() && !seen.has(Kind.MINE_OBSIDIAN) && seen.canSmeltIron(),
+                    "Host inventory leaked or recipe missing");
+            if (visit < 2) expect("wood.log");
+            else {
+                // Vanilla milestones can legitimately reappear when reconnecting to A.
+                var p = new Profile();
+                Advancements.observe(mc.getNetworkHandler().getAdvancementHandler(), p);
+                require(!p.knows(Profile.Mark.NETHER), "Wrong server advancements");
+                if (p.knows(Profile.Mark.STONE_TOOLS)) require(GuideClient.currentHint() == null, "Old target leaked");
+                else expect("wood.log");
+            }
+            save("start");
+            guide();
+        });
+        after("default-preferences", 6, () -> {
+            click("偏好设置");
+            button("提示位置 · 左上");
+            opened = mc.world.getTime();
+        });
+        after("non-pausing-menu", 12, () -> {
+            require(!mc.isPaused() && mc.world.getTime() > opened, "Online menu paused the game");
+            save("session");
+            click("关闭");
+        });
+        if (visit == 0) {
+            recipes();
+            storage();
+            placement();
+            recovery();
+        } else if (visit == 1) {
+            for (var mode : new GameMode[]{GameMode.ADVENTURE, GameMode.SPECTATOR}) {
+                server(mode.getName());
+                when("hide-" + mode.getName(), () -> mc.interactionManager.getCurrentGameMode() == mode, 15, () -> {
+                    require(GuideClient.currentHint() == null, "Survival HUD in " + mode);
+                    press(GLFW.GLFW_KEY_G);
+                    press(GLFW.GLFW_KEY_U);
+                    press(GLFW.GLFW_KEY_B);
+                });
+                after("ignore-keys-" + mode.getName(), 8, () ->
+                        require(mc.currentScreen == null, "Opened a guide menu in " + mode));
+            }
+            server("survival");
+            when("back-in-survival", () -> mc.interactionManager.getCurrentGameMode() == GameMode.SURVIVAL,
+                    25, () -> expect("wood.log"));
+            server("nether");
+            when("nether", () -> mc.world.getRegistryKey().equals(World.NETHER), 28, () -> {
+                expect("nether.land");
+                save("nether");
+            });
+            server("return");
+            when("overworld", () -> mc.world.getRegistryKey().equals(World.OVERWORLD), 28, () -> {
+                expect("eyes.pearls");
+                save("overworld");
+            });
+        } else {
+            server("iron");
+            when("fresh-recipe", () -> mc.player.getInventory().contains(Items.FURNACE.getDefaultStack()), 24,
+                    () -> expect("iron.place"));
+        }
+        preferences();
+        server("leave");
+        after("disconnect", 5, () -> {
+            leave(mc);
+            require(GuideClient.currentHint() == null, "Stale hint on disconnect");
+            visit++;
+            connecting = false;
+        });
+    }
+
+    private void recipes() {
+        server("iron");
+        when("iron", () -> mc.player.getInventory().count(Items.RAW_IRON) == 1, 22, () ->
+                require(expect("iron.place").count().equals("粗铁还差 2 块"), "Wrong iron shortfall"));
+        server("missing");
+        when("recipe-unknown", () -> !new ClientObservation().read(mc).canSmeltIron(), 22, () -> {
+            require(expect("recipe.check.iron_ingot").recipe() == null, "Invented a smelting recipe");
+            save("missing-recipe");
+        });
+        server("restored");
+        when("recipe-restored", () -> new ClientObservation().read(mc).canSmeltIron(), 22,
+                () -> expect("iron.place"));
+    }
+
+    private void storage() {
+        server("eyes");
+        when("eyes-on-hand", () -> eyes() == 16, 24, () -> {
+            expect("eyes.trace");
+            guide();
+        });
+        after("target-16", 6, () -> {
+            for (int i = 1; i < 16; i++) click("增加目标量");
+            click("关闭");
+            mc.player.setPitch(35);
+            mc.player.setYaw(0);
+        });
+        after("open", 8, () -> {
+            chestStart = System.nanoTime();
+            use(CHEST);
+        });
+        when("chest-ack", () -> mc.player.currentScreenHandler instanceof GenericContainerScreenHandler,
+                0, () -> {
+                    long elapsed = (System.nanoTime() - chestStart) / 1_000_000;
+                    System.out.println("MCGUIDE NETWORK chest_open_ms=" + elapsed);
+                    require(elapsed >= 2 * Integer.getInteger("mcguide.latency", 0), "Latency fixture inactive");
+                });
+        after("deposit", 8, () -> transfer(false));
+        server("stored");
+        when("close", () -> eyes() == 0, 8, () -> mc.player.closeHandledScreen());
+        after("eyes-recheck", 25, () -> {
+            require(expect("eyes.recheck").count().equals("随身 0/16"), "Lost custom target");
+            save("eyes-recheck");
+            guide();
+        });
+        after("check-then-retrieve", 10, () -> {
+            save("eyes-recheck-detail");
+            click("关闭");
+            use(CHEST);
+        });
+        when("withdraw", () -> mc.player.currentScreenHandler instanceof GenericContainerScreenHandler
+                && mc.player.currentScreenHandler.getSlot(0).getStack().isOf(Items.ENDER_EYE),
+                8, () -> transfer(true));
+        server("retrieved");
+        when("close-again", () -> eyes() == 16, 8, () -> mc.player.closeHandledScreen());
+        after("search-resumed", 25, () -> {
+            expect("eyes.trace");
+            var inv = mc.player.getInventory();
+            for (int i = 0; i < 9; i++) if (inv.getStack(i).isOf(Items.ENDER_EYE)) inv.selectedSlot = i;
+            require(mc.player.getMainHandStack().isOf(Items.ENDER_EYE), "No eye on hotbar");
+            guide();
+        });
+    }
+
+    private void placement() {
+        after("count", 6, () -> click("登记空槽", "2 格", "关闭"));
+        server("other-player");
+        when("ignore-other-player", () -> mc.world.getBlockState(OTHER).get(EndPortalFrameBlock.EYE), 25, () -> {
+            require(eyes() == 16 && expect("eyes.fill").action().contains("剩余 2 个"), "Teammate counted as local");
+            mc.player.setYaw(90);
+            mc.player.setPitch(25);
+        });
+        after("observe-host", 10, () -> {
+            save("other-player");
+            mc.player.setYaw(180);
+            mc.player.setPitch(26);
+        });
+        after("first-use", 8, () -> use(LEFT));
+        when("one-left", () -> eyes() == 15 && mc.world.getBlockState(LEFT).get(EndPortalFrameBlock.EYE),
+                23, () -> {
+                    require(expect("eyes.fill").action().contains("剩余 1 个"), "Local placement missed");
+                    save("one-left");
+                    use(RIGHT);
+                });
+        server("placed");
+        when("no-false-portal", () -> eyes() == 14 && mc.world.getBlockState(RIGHT).get(EndPortalFrameBlock.EYE),
+                23, () -> {
+                    expect("eyes.verify");
+                    save("verify");
+                });
+    }
+
+    private void recovery() {
+        server("creative");
+        when("hide-creative", () -> mc.interactionManager.getCurrentGameMode() == GameMode.CREATIVE, 12, () -> {
+            require(GuideClient.currentHint() == null, "Survival HUD in creative");
+            press(GLFW.GLFW_KEY_G);
+        });
+        after("creative-key", 6, () -> require(mc.currentScreen == null, "Survival menu in creative"));
+        server("survival");
+        when("restore-survival", () -> mc.interactionManager.getCurrentGameMode() == GameMode.SURVIVAL,
+                22, () -> expect("eyes.verify"));
+        server("death");
+        when("respawn", () -> mc.currentScreen instanceof DeathScreen && !mc.player.isAlive(), 28, () -> {
+            require(GuideClient.currentHint() == null, "HUD visible on death screen");
+            mc.player.requestRespawn();
+        });
+        when("revived", () -> mc.player.isAlive() && mc.player.getLastDeathPos().isPresent(), 26, () -> {
+            if (mc.currentScreen instanceof DeathScreen) mc.setScreen(null);
+            require(eyes() == 0, "Expected empty inventory on respawn, got eyes=" + eyes());
+            require(expect("recover.choose").how().contains("主世界"), "Missing last death");
+            guide();
+        });
+        after("choose-recovery", 7, () -> {
+            save("respawn");
+            click("取回物品", "关闭");
+        });
+        after("recovery-location", 10, () -> {
+            var pos = mc.player.getLastDeathPos().orElseThrow().pos();
+            require(expect("recover.travel").why().contains(pos.toShortString()), "Incorrect last death");
+            guide();
+        });
+        after("resume", 7, () -> click("接续目标", "关闭"));
+    }
+
+    private void preferences() {
+        after("options", 12, this::guide);
+        after("set-local-options", 8, () -> {
+            click("偏好设置", "提示位置 · 左上");
+            button("提示位置 · 右上");
+            click("选择目标", "修建小屋", "关闭");
+            mc.player.setPitch(90);
+        });
+        after("personal-goal", 22, () -> {
+            expect("build.plan");
+            save("goal");
+        });
+        if (!projects) return;
+        if (visit == 0 && FabricLoader.getInstance().isModLoaded("mcguide_questions")) {
+            after("ask", 3, () -> press(GLFW.GLFW_KEY_U));
+            after("preview", 10, () -> {
+                var field = mc.currentScreen.children().stream().filter(TextFieldWidget.class::isInstance)
+                        .map(TextFieldWidget.class::cast).findFirst().orElseThrow();
+                field.setText("这一步需要多少木板？");
+                click("附上当前提示 · 关", "预览发送内容");
+            });
+            after("offline-answer", 9, () -> {
+                save("preview");
+                click("返回编辑", "本地做法");
+            });
+            after("close-answer", 10, () -> {
+                save("offline");
+                mc.currentScreen.close();
+            });
+        }
+        after("open-project", 9, () -> {
+            expect("build.plan");
+            press(GLFW.GLFW_KEY_B);
+        });
+        after("no-stale-site", 12, () -> {
+            click("红石入门", "自动路灯", "逐格建造");
+            button("标记原点");
+            click("下一格", "标记原点");
+            button("重设原点");
+        });
+        after("start-project", 9, () -> {
+            save("site");
+            click("工程指南", "目录", "刷怪与铁锭", "普通刷怪笼经验房");
+            button("确认此步");
+            click("确认此步", "追踪工程");
+        });
+        after("project-isolation", 15, () -> {
+            expect("work.spawner.rules");
+            save("project");
+        });
+    }
+}

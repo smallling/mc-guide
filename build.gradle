@@ -187,3 +187,63 @@ if (project.hasProperty('guideSmoke')) {
         addNestedDependencies = false
     }
 }
+
+// Remapped test clients in separate JVMs, without the development classpath on either side.
+if (project.hasProperty('guideNetwork')) {
+    sourceSets {
+        networkTest {
+            compileClasspath += main.output + main.compileClasspath
+            runtimeClasspath += main.output + main.runtimeClasspath
+        }
+    }
+    def networkJar = tasks.register('networkTestJar', Jar) {
+        from sourceSets.networkTest.output
+        archiveClassifier = 'network-named'
+        destinationDirectory = layout.buildDirectory.dir('smoke-jars')
+    }
+    tasks.register('remapNetworkTestJar', net.fabricmc.loom.task.RemapJarTask) {
+        dependsOn networkJar
+        inputFile = networkJar.flatMap { it.archiveFile }
+        archiveClassifier = 'network-test'
+        classpath.from sourceSets.main.output
+        destinationDirectory = layout.buildDirectory.dir('smoke-jars')
+        addNestedDependencies = false
+    }
+}
+
+if (project.hasProperty('guideNetwork') || project.hasProperty('guideSmoke')) {
+    // Resolve the same original Fabric dependencies used by a normal player instance.
+    def runtimeMods = configurations.detachedConfiguration(
+            dependencies.create('net.fabricmc:intermediary:1.21.1:v2'),
+            dependencies.create('net.fabricmc.fabric-api:fabric-api:0.116.5+1.21.1'))
+    runtimeMods.transitive = false
+    tasks.register('prepareGuideRuntime') {
+        group = 'verification'
+        description = 'Write a local launcher manifest for the isolated multiplayer and production tests.'
+        dependsOn tasks.named('remapJar'), tasks.named('downloadAssets')
+        if (project.hasProperty('guideNetwork')) dependsOn tasks.named('remapNetworkTestJar')
+        if (project.hasProperty('guideSmoke')) dependsOn tasks.named('remapGuideTestJar')
+        if (project.hasProperty('guideAddons')) dependsOn 'remapProjectsJar', 'remapQuestionsJar'
+        doLast {
+            def cache = new File(gradle.gradleUserHomeDir, 'caches/fabric-loom')
+            def assets = new File(cache, 'assets')
+            def game = new File(cache, '1.21.1/minecraft-client.jar')
+            def api = runtimeMods.files.find { it.name.startsWith('fabric-api-') }
+            def intermediary = runtimeMods.files.find { it.name.startsWith('intermediary-') }
+            def index = new File(assets, 'indexes/1.21.1-17.json')
+            if (![game, api, intermediary, index].every { it?.isFile() }) {
+                throw new GradleException('Missing original client, mappings, assets or Fabric API in the Loom cache.')
+            }
+            def libs = sourceSets.main.runtimeClasspath.files.findAll { f ->
+                f.name.endsWith('.jar') && f.toPath().startsWith(new File(gradle.gradleUserHomeDir, 'caches/modules-2').toPath()) &&
+                        !['dev-launch-injector-', 'terminalconsoleappender-', 'mixinextras-fabric-'].any { f.name.startsWith(it) }
+            }
+            def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }.get()
+            def files = [java: launcher.executablePath.asFile.absolutePath, assets: assets.absolutePath,
+                    assetIndex: index.name - '.json', version: modVersion, fabric: api.absolutePath,
+                    libraries: (libs + [intermediary, game]).collect { it.absolutePath }]
+            layout.buildDirectory.file('guide-runtime.json').get().asFile.text =
+                    groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(files))
+        }
+    }
+}
