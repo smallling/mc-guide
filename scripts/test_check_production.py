@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from check_production import DAY, FARMS, MINUTE, VILLAGES, summarize
-from production_report import daily, details, export, series
+from production_report import bundled, daily, details, export, series
 
 
 def trial(unattended=False, period=600, days=3):
@@ -42,6 +42,31 @@ def deliver(rows, i, name, item, count):
 
 
 class ProductionTest(unittest.TestCase):
+    def test_bundled_measured_runs_use_manifest_labels_and_hashes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            manifest = {}
+            for k, count in [("B", 2), ("A", 1)]:
+                rows = trial()
+                deliver(rows, 22, "panic", "iron_ingot", count)
+                path = root / (k + ".jsonl.gz")
+                path.write_bytes(gzip.compress("".join(json.dumps(r) + "\n" for r in rows).encode()))
+                record, = series([path])
+                manifest[k] = dict(sha256_jsonl=record["sha256"], measured_ticks=record["ticks"],
+                                   measured_ms=record["elapsed_ms"])
+            index = root / "manifest.json"
+            index.write_text(json.dumps(manifest), encoding="utf-8")
+            self.assertEqual([(r["id"], r["farms"]["panic"]["count"]) for r in bundled(root)],
+                             [("A", 1), ("B", 2)])
+            manifest["A"]["sha256_jsonl"] = manifest["B"]["sha256_jsonl"]
+            index.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Trial A"):
+                bundled(root)
+            del manifest["A"]
+            index.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "labels"):
+                bundled(root)
+
     def test_pickup_warmup_and_two_time_bases(self):
         rows = trial()
         deliver(rows, 20, "panic", "iron_ingot", 14)

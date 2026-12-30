@@ -28,6 +28,9 @@ th button{font-size:.95rem;padding:.25em .75em}#overview td:nth-child(2){text-al
 .metrics{display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:20px;gap:18px;border-bottom:1px solid var(--line)}
 .metrics b{display:block;font-size:clamp(1.38rem,3vw,2rem);font-weight:650;line-height:1.2;margin-top:4px}.metrics div:first-child b{color:var(--green)}
 #flow{margin:14px 0;color:var(--muted);font-size:.93rem}.key{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:.87rem;color:var(--muted);align-items:center}
+#storage{border-left:4px solid #cc8a24;background:#fff4d9;margin:16px 0 22px;padding:14px 18px}
+#storage p{font-size:.93rem;margin:.42em 0 .75em}#storage button{font-size:.88rem;margin:.15rem .5rem .15rem 0}
+#minutes .active{box-shadow:inset 4px 0 #b27708}
 .key span:before{content:'';display:inline-block;width:12px;height:12px;margin-right:6px;background:var(--green)}
 .key span:nth-child(2):before{background:var(--gold)}
 #chart{height:205px;display:flex;gap:3px;min-width:100%;position:relative;isolation:isolate;padding:2px 3px 0}
@@ -76,12 +79,16 @@ nav{display:grid;grid-template-columns:repeat(2,1fr)}nav button{padding:.56em .3
 <div class="well">
 <div id="metrics" class="metrics" aria-live="polite"></div>
 <p id="flow"></p>
+<aside id="storage" hidden>
+<h3>箱子占满 27 格以后</h3>
+<p id="pressure"></p><div id="milestones"></div>
+</aside>
 <div class="heading"><h3 id="metricName"></h3><div class="key"><span>每天新增</span><span>已选昼夜</span></div></div>
 <div id="bars" class="scroll"><div id="chart" aria-label="每日新增物品，方向键选择日期"></div></div>
 <div class="day">
 <div class="heading"><h3 id="dayTotal"></h3><label>记录<select id="daySelect"></select></label></div>
 <p id="dayInfo" class="sub"></p><div id="items"></div>
-<details><summary>展开每分钟记录</summary>
+<details id="minuteDetails"><summary>展开每分钟记录</summary>
 <div class="scroll" tabindex="0" role="region" aria-label="每分钟库存快照"><table id="minutes"><thead>
 <tr><th>分钟</th><th>新增</th><th>箱中</th><th>占用格</th><th>漏斗积压</th><th>上层新见</th><th>下部抵达</th><th>存活</th><th>最长存活观察秒数</th><th>已睡村民</th><th>满两分钟的蜘蛛</th></tr>
 </thead><tbody></tbody></table></div>
@@ -169,6 +176,32 @@ function selectTrial(index){
   $("absent").textContent=missing?"本轮未建造"+names[missing]+"，仍有两种刷铁机。":"";
   overview();selectFarm(available[farm]?farm:Object.keys(available)[0]);
 }
+function showStorage(trial,data,primary){
+  const minute=data.first_all_slots_used_min;
+  $("storage").hidden=!trial.unattended||minute===null;
+  $("milestones").replaceChildren();
+  if($("storage").hidden)return;
+  const first=data.minutes[minute-1],end=data.minutes[data.minutes.length-1];
+  const amount=m=>farm==="natural"&&powder()?m.stored_powder:m.stored;
+  const growth=amount(end)-amount(first);
+  const later=data.minutes.length===minute?"这是最后一次采样。":
+    "此后 "+(data.minutes.length-minute)+" 分钟又进箱 "+fmt(growth)+" 件，漏斗内物品从 "+fmt(first.queued)+" 件变为 "+fmt(end.queued)+" 件。";
+  $("pressure").textContent="第 "+minute+" 分钟首次观测到 27 格都在使用，箱中"+primary+"共 "+fmt(amount(first))+" 件。"+
+    later+"已有物品仍可能继续堆叠。格数和漏斗计数包含所有物品，漏斗内的物品不计入产量。";
+  for(const slots of [24,27]){
+    const index=data.minutes.findIndex(m=>m.slots>=slots);
+    const button=document.createElement("button");
+    button.textContent="首次达到 "+slots+" 格 · 第 "+(index+1)+" 分钟";
+    button.onclick=()=>{
+      selectDay(Math.floor(index/20));
+      $("minuteDetails").open=true;
+      const row=$("minutes").tBodies[0].rows[index%20];
+      row.classList.add("active");row.tabIndex=-1;row.focus({preventScroll:true});
+      row.scrollIntoView({block:"center",inline:"start"});
+    };
+    $("milestones").append(button);
+  }
+}
 function selectFarm(id){
   farm=id;
   for(const button of $("tabs").children)button.setAttribute("aria-pressed",String(button.dataset.id===id));
@@ -191,6 +224,7 @@ function selectFarm(id){
   notes.push("每 5 分钟分段，有 "+data.empty_5min+" 段未收到目标物品");
   if(data.last_output_min!==null)notes.push("最后一次新增在第 "+data.last_output_min+" 分钟");
   $("flow").textContent=notes.join(" · ");
+  showStorage(trial,data,primary);
   $("metricName").textContent=names[id]+" · "+primary;
   const top=Math.max(...data.daily,1);
   const chart=$("chart");chart.replaceChildren();

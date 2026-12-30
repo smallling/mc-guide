@@ -44,6 +44,18 @@ M 和 N 模拟玩家待在等候点，**从预热起就不按按钮，也不动�
 
 ## 复跑与核对
 
+### 从试玩包的原始记录重新生成报告
+
+含报告的试玩包可以直接打开 `docs/production.html`。如需复核，在仓库根目录或试玩包解压目录运行下面的命令。只依赖 Python 3.10 或更高版本，不启动 Minecraft。
+
+```sh
+python3 scripts/production_report.py --bundled --out report
+```
+
+程序按 A 到 N 的顺序读 `test-data/production/`，对每组解压后的原始记录重新计算 SHA-256，核对清单中的计量刻数和实际时长，再逐行检查并生成 `report/production.html` 和 `report/production.csv`。清单可以发现文件错配，无法独立认证来源。随附的逐日数据为 `docs/production.csv`，可与新生成的表格比较。
+
+### 实际运行游戏
+
 用 Java 21、Python 3.10+ 和图形环境。从项目根目录运行，首次需要下载依赖和游戏资源。
 
 ```sh
@@ -74,6 +86,8 @@ python3 -m unittest discover -s scripts
 ```
 
 把多份完整记录按想比较的顺序传给报告工具。每份都重新复核，拒绝重复文件。结果目录内的 `production.html` 支持按组、装置、日期和分钟查看，可以切换普通塔的全部物品和火药，也可以用自己的收箱记录换算。相邻的 `production.csv` 每轮每座实际搭建的装置每天一行，`output` 记录默认口径，`gunpowder` 记录塔的火药。缺建的装置没有行，建了但没收到的会保留零值。
+
+不收箱的装置若曾用到全部 27 格，逐日图上方会列出首次占满时的数量、此后又送进多少和末次漏斗读数。点击「首次达到 24 格」或「首次达到 27 格」可以定位到对应的分钟记录。筛选火药时，进箱件数只算火药，格数和漏斗库存仍包括所有物品。
 
 ```sh
 python3 scripts/production_report.py --out build/production-report \

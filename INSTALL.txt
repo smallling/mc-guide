@@ -18,3 +18,8 @@ MC Guide 试玩包 · Minecraft Java 版 1.21.1 · Fabric 客户端
 不要把整个压缩包、文件夹或源码压缩包放进 mods。服务端无需安装。
 首次试玩建议使用新世界或备份存档。停用时先关闭游戏，再移出相应 JAR。
 详细用法见 docs/playtest.md，验证结果与限制见 docs/verification.md。
+
+产量实测与游戏安装相互独立。含报告的试玩包可直接打开 docs/production.html 查看结果。
+逐日数据见 docs/production.csv。要从原始记录复核，请在解压目录用 Python 3.10 或更高版本运行
+python3 scripts/production_report.py --bundled --out report
+再打开 report/production.html。scripts/production.html 是空白模板。

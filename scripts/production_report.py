@@ -84,13 +84,35 @@ def export(trials, html, table):
         writer.writerows(rows)
 
 
+def bundled(folder):
+    """Load the measured runs in their published order, even on shells without wildcard expansion."""
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict) or not 1 <= len(manifest) <= 26:
+        raise ValueError("Invalid trial list")
+    labels = [chr(ord("A") + n) for n in range(len(manifest))]
+    if sorted(manifest) != labels:
+        raise ValueError("Expected consecutive trial labels starting at A")
+    trials = series([folder / (label + ".jsonl.gz") for label in labels])
+    for data in trials:
+        label = data["id"]
+        record = manifest[label]
+        if (data["sha256"] != record["sha256_jsonl"] or data["ticks"] != record["measured_ticks"]
+                or data["elapsed_ms"] != record["measured_ms"]):
+            raise ValueError(f"Trial {label} does not match the manifest")
+    return trials
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("files", type=Path, nargs="+", help="ledgers, in the order to label A through Z")
+    parser.add_argument("files", type=Path, nargs="*", help="ledgers, in the order to label A through Z")
+    parser.add_argument("--bundled", action="store_true", help="verify and compare the included production records")
     parser.add_argument("--out", required=True, type=Path, help="output directory")
     args = parser.parse_args()
+    if args.bundled == bool(args.files):
+        parser.error("Use --bundled or supply one or more ledgers")
     try:
-        trials = series(args.files)
+        folder = Path(__file__).resolve().parents[1] / "test-data" / "production"
+        trials = bundled(folder) if args.bundled else series(args.files)
         args.out.mkdir(exist_ok=True, parents=True)
         export(trials, args.out / "production.html", args.out / "production.csv")
     except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
