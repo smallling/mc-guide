@@ -31,6 +31,11 @@ th button{font-size:.95rem;padding:.25em .75em}#overview td:nth-child(2){text-al
 #storage{border-left:4px solid #cc8a24;background:#fff4d9;margin:16px 0 22px;padding:14px 18px}
 #storage p{font-size:.93rem;margin:.42em 0 .75em}#storage button{font-size:.88rem;margin:.15rem .5rem .15rem 0}
 #minutes .active{box-shadow:inset 4px 0 #b27708}
+#shared{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+#shared .scroll{margin-top:8px}#shared p{margin-bottom:.7em}
+#quietJump{display:flex;flex-wrap:wrap;gap:.5em;margin:.7rem 0}#quietJump button{font-size:.88rem}
+#sharedTable th[scope=row]{text-align:left}#sharedTable td{font-variant-numeric:tabular-nums}
+@media(max-width:520px){#sharedTable{font-size:.84rem}#sharedTable td,#sharedTable th{padding:.5em .25em}}
 #compare .options{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))}
 #compare select{display:block;width:100%;margin:6px 0 0}
 #contrast td small{display:block;font-size:.79rem}
@@ -101,6 +106,17 @@ nav{display:grid;grid-template-columns:repeat(2,1fr)}nav button{padding:.56em .3
 </thead><tbody></tbody></table></div>
 <p class="sub">每分钟对应 1,200 刻。“新增”和“箱中”取当前图表的物品口径。占用格和漏斗积压包括所有物品。箱内快照在当次收货前记录。“满两分钟的蜘蛛”是当前仍存活的观察数，未分种类记录时显示“—”。存活时长从首次在上层观测到该实体起算，20 刻按 1 秒换算。已睡村民按当晚累计人数计。</p>
 </details>
+</div>
+<div id="shared" hidden>
+<h3>对齐两座塔的记录</h3>
+<p id="quietNote"></p>
+<div id="quietJump"></div>
+<div class="scroll" tabindex="0" role="region" aria-label="当前昼夜的双塔记录">
+<table id="sharedTable">
+<thead><tr><th scope="col" id="sharedDay"></th><th scope="col">普通塔</th><th scope="col">限高塔</th></tr></thead>
+<tbody></tbody>
+</table></div>
+<p class="sub">选上方的日期可同步查看两座塔。新见数来自上层的首次观察，存活数只统计试验区域内仍能跟踪的生物。两座塔会共享刷怪条件。一边箱子仍有空格却停收时，可同时检查另一座塔有无怪物积留。仅凭这张表无法断定已触及刷怪上限。</p>
 </div></div>
 </section>
 <section id="compare" hidden>
@@ -195,7 +211,57 @@ function selectTrial(index){
   const missing=farms.find(key=>!available[key]);
   $("absent").hidden=!missing;
   $("absent").textContent=missing?"本轮未建造"+names[missing]+"，仍有两种刷铁机。":"";
-  overview();selectFarm(available[farm]?farm:Object.keys(available)[0]);
+  overview();alignTowers(available);selectFarm(available[farm]?farm:Object.keys(available)[0]);
+}
+function focusMinute(index){
+  selectDay(Math.floor(index/20));
+  $("minuteDetails").open=true;
+  const row=$("minutes").tBodies[0].rows[index%20];
+  row.classList.add("active");row.tabIndex=-1;row.focus({preventScroll:true});
+  row.scrollIntoView({block:"center",inline:"start"});
+}
+function alignTowers({natural,creeper}){
+  $("shared").hidden=!(natural&&creeper);
+  $("quietJump").replaceChildren();
+  $("quietNote").textContent="";
+  if($("shared").hidden)return;
+  const a=natural.minutes,b=creeper.minutes;
+  let longest=0,start=0,current=0;
+  for(let i=0;i<a.length;i++){
+    current=a[i].seen+b[i].seen===0?current+1:0;
+    if(current>longest){start=i-current+1;longest=current}
+  }
+  if(!longest){
+    $("quietNote").textContent="本轮每个计量分钟至少有一座塔在上层观察到新生物。";
+    return;
+  }
+  const last=start+longest-1;
+  const span=longest===1?"第 "+(start+1)+" 分钟":"第 "+(start+1)+" 至 "+(last+1)+" 分钟";
+  $("quietNote").textContent="本轮两塔上层同时没有新见生物的最长时段为 "+longest+" 分钟（"+span+"）。"+
+      "末次采样时，普通塔仍有 "+a[last].alive+" 只存活，限高塔有 "+b[last].alive+" 只。";
+  for(const index of new Set([start,last])){
+    const button=document.createElement("button");
+    button.textContent="查看第 "+(index+1)+" 分钟";
+    button.onclick=()=>focusMinute(index);
+    $("quietJump").append(button);
+  }
+}
+function compareTowerDay(day){
+  const body=$("sharedTable").tBodies[0];
+  body.replaceChildren();
+  if($("shared").hidden)return;
+  $("sharedDay").textContent="第 "+(day+1)+" 天";
+  const captures=["natural","creeper"].map(k=>trials[run].farms[k].minutes.slice(day*20,day*20+20));
+  for(const [title,value] of [
+      ["上层新见",m=>sum(m,"seen")],["下部抵达",m=>sum(m,"arrived")],
+      ["进箱火药",m=>m.reduce((n,x)=>n+(x.items.gunpowder||0),0)],
+      ["同时存活峰值",m=>peak(m,"alive")],
+      ["占用格数峰值",m=>peak(m,"slots")+"/27"],
+      ["漏斗积压峰值",m=>peak(m,"queued")]]){
+    const row=body.insertRow(),header=document.createElement("th");
+    header.scope="row";header.textContent=title;row.append(header);
+    for(const series of captures)row.insertCell().textContent=value(series);
+  }
 }
 function showStorage(trial,data,primary){
   const minute=data.first_all_slots_used_min;
@@ -213,18 +279,13 @@ function showStorage(trial,data,primary){
     const index=data.minutes.findIndex(m=>m.slots>=slots);
     const button=document.createElement("button");
     button.textContent="首次达到 "+slots+" 格 · 第 "+(index+1)+" 分钟";
-    button.onclick=()=>{
-      selectDay(Math.floor(index/20));
-      $("minuteDetails").open=true;
-      const row=$("minutes").tBodies[0].rows[index%20];
-      row.classList.add("active");row.tabIndex=-1;row.focus({preventScroll:true});
-      row.scrollIntoView({block:"center",inline:"start"});
-    };
+    button.onclick=()=>focusMinute(index);
     $("milestones").append(button);
   }
 }
 function selectFarm(id){
   farm=id;
+  $("shared").hidden=!["natural","creeper"].includes(id)||trials[run].towers!=="both";
   for(const button of $("tabs").children)button.setAttribute("aria-pressed",String(button.dataset.id===id));
   const trial=trials[run],data=readings(trial,id),primary=materials[data.primary]||"全部物品";
   const range=fmt(Math.min(...data.daily))+" – "+fmt(Math.max(...data.daily));
@@ -270,6 +331,7 @@ function selectFarm(id){
 }
 function selectDay(i){
   day=i;$("daySelect").value=String(i);
+  compareTowerDay(i);
   const chart=$("chart");
   [...chart.children].forEach((b,k)=>b.setAttribute("aria-pressed",String(i===k)));
   const selected=chart.children[i],container=$("bars");
