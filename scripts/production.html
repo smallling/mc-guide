@@ -31,6 +31,13 @@ th button{font-size:.95rem;padding:.25em .75em}#overview td:nth-child(2){text-al
 #storage{border-left:4px solid #cc8a24;background:#fff4d9;margin:16px 0 22px;padding:14px 18px}
 #storage p{font-size:.93rem;margin:.42em 0 .75em}#storage button{font-size:.88rem;margin:.15rem .5rem .15rem 0}
 #minutes .active{box-shadow:inset 4px 0 #b27708}
+#compare .options{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))}
+#compare select{display:block;width:100%;margin:6px 0 0}
+#contrast td small{display:block;font-size:.79rem}
+#contrast th[scope=row]{white-space:normal}
+#contrast tr:nth-child(2),#contrast tr:nth-child(3){background:#eaf1e9}
+@media(max-width:520px){#contrast{font-size:.84rem}#contrast td,#contrast th{padding:.55em .32em}
+#contrast td small{font-size:.73rem}#contrast th[scope=row]{max-width:6.6em}}
 .key span:before{content:'';display:inline-block;width:12px;height:12px;margin-right:6px;background:var(--green)}
 .key span:nth-child(2):before{background:var(--gold)}
 #chart{height:205px;display:flex;gap:3px;min-width:100%;position:relative;isolation:isolate;padding:2px 3px 0}
@@ -95,6 +102,20 @@ nav{display:grid;grid-template-columns:repeat(2,1fr)}nav button{padding:.56em .3
 <p class="sub">每分钟对应 1,200 刻。“新增”和“箱中”取当前图表的物品口径。占用格和漏斗积压包括所有物品。箱内快照在当次收货前记录。“满两分钟的蜘蛛”是当前仍存活的观察数，未分种类记录时显示“—”。存活时长从首次在上层观测到该实体起算，20 刻按 1 秒换算。已睡村民按当晚累计人数计。</p>
 </details>
 </div></div>
+</section>
+<section id="compare" hidden>
+<h2>取相同天数对照</h2>
+<div class="options">
+<label>参照试验<select id="reference"></select></label>
+<label>对照试验<select id="candidate"></select></label>
+</div>
+<p class="sub" aria-live="polite" id="samplePeriod"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="相同计量天数的进箱量">
+<table id="contrast">
+<thead><tr><th scope="col">进箱总数</th><th scope="col" id="leftRun"></th><th scope="col" id="rightRun"></th><th scope="col">差额</th></tr></thead>
+<tbody></tbody>
+</table></div>
+<p class="sub">差额为对照减参照。浅绿色两行只比火药。普通塔的全部物品已经包含火药。未建造的装置不计差额。自然生成有波动，如果站位或操作条件也不同，单看差额无法判断原因。</p>
 </section>
 <section id="calculator">
 <h2>换成你的箱子</h2>
@@ -279,6 +300,41 @@ function selectDay(i){
       row.insertCell().textContent=v;
   });
 }
+function compare(){
+  const left=trials[+$("reference").value],right=trials[+$("candidate").value];
+  for(const key of ["reference","candidate"]){
+    const other=$(key==="reference"?"candidate":"reference");
+    for(const entry of $(key).options)entry.disabled=entry.value===other.value;
+  }
+  const days=Math.min(left.days,right.days);
+  $("samplePeriod").textContent="各取预热结束后的前 "+days+" 个昼夜（"+fmt(days*24000)+" 刻）。小字为有新增进箱的天数。";
+  $("leftRun").textContent=left.id;
+  $("rightRun").textContent=right.id;
+  const body=$("contrast").tBodies[0];
+  body.replaceChildren();
+  for(const [title,id,powderOnly] of [
+    ["普通塔全部物品","natural"],["普通塔火药","natural",true],["限高塔火药","creeper"],
+    ["恐慌型铁锭","panic"],["交流型铁锭","social"]]){
+    const row=body.insertRow(),th=document.createElement("th");
+    th.scope="row";th.textContent=title;row.append(th);
+    const totals=[left,right].map(trial=>{
+      const source=trial.farms[id],cell=row.insertCell();
+      if(!source){cell.textContent="未建";return null}
+      const daily=(powderOnly?source.gunpowder:source).daily.slice(0,days);
+      const total=daily.reduce((a,b)=>a+b,0);
+      const note=document.createElement("small");
+      note.textContent=daily.filter(n=>n>0).length+"/"+days+" 天";
+      cell.textContent=fmt(total);cell.append(note);
+      return total;
+    });
+    const diff=row.insertCell();
+    if(totals.includes(null))diff.textContent="—";
+    else{
+      const delta=totals[1]-totals[0];
+      diff.textContent=(delta>0?"+":"")+fmt(delta);
+    }
+  }
+}
 function calculate(){
   const out=$("answer");out.classList.remove("error");
   const fields=[...$("calc").querySelectorAll("input")];
@@ -295,6 +351,7 @@ if(trials.length){
   $("runs").textContent=trials.length;$("days").textContent=sum(trials,"days");
   for(const [i,t] of trials.entries()){
     $("trial").add(option(i,t.id+" · "+label(t)));
+    for(const menu of ["reference","candidate"])$(menu).add(option(i,t.id+" · "+label(t)));
     const p=document.createElement("p"),hash=document.createElement("code");
     p.textContent=t.id+"　"+fmt(t.elapsed_ms/3600000)+" 小时 · "+fmt(t.ticks)+" 刻 · SHA-256 ";
     hash.textContent=t.sha256;p.append(hash);$("sources").append(p);
@@ -302,6 +359,12 @@ if(trials.length){
   for(const [id,name] of Object.entries(names)){
     const button=document.createElement("button");button.textContent=name;button.dataset.id=id;
     button.onclick=()=>selectFarm(id);$("tabs").append(button);
+  }
+  if(trials.length>=2){
+    $("compare").hidden=false;
+    $("candidate").value="1";
+    for(const menu of ["reference","candidate"])$(menu).onchange=compare;
+    compare();
   }
   $("trial").onchange=e=>selectTrial(+e.target.value);
   $("daySelect").onchange=e=>selectDay(+e.target.value);
