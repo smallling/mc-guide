@@ -51,6 +51,16 @@ python3 scripts/check_production.py build/production-…/guide-smoke/production.
 python3 -m unittest discover -s scripts
 ```
 
+把多份完整记录按想比较的顺序传给报告工具。每份都重新复核，拒绝重复文件。结果目录内的 `production.html` 支持按组、装置、日期和分钟查看，也可以用自己的收箱记录换算。相邻的 `production.csv` 每轮每装置每天一行。
+
+```sh
+python3 scripts/production_report.py --out build/production-report \
+  build/production-第一组/guide-smoke/production.jsonl \
+  build/production-第二组/guide-smoke/production.jsonl
+```
+
+## 读数口径
+
 - 预热 24,000 刻，随后连续计量完整昼夜。服务器每刻核对世界时间和正常速度，每秒核对玩家位置、状态和游戏规则。每 1,200 刻采一条库存记录，同时核对区块模拟。脚本校验前后计数、采样完整性、控制动作与收箱守恒。时间不完整或日志缺行会失败。
 - 预热结束清空末端箱，**不清漏斗**。默认每 6,000 刻记录并取走箱内物品一次，以模拟定期收货。`--unattended` 只在计量阶段停止收箱，仍按时冲水和切换拉杆。物品数按相邻时刻的箱内净增量相加，并与已取走加期末余量交叉核对。占满 27 格不代表所有格子都叠满。
 - 每 5 刻按实体标识去重。统计在上层见过的怪物或铁傀儡，以及同一实体随后是否到达落井下部或处理槽。跨计量边界可能先在预热期出现、后在计量期抵达。实体采样会漏掉极短事件，用于排错。村民睡眠按每夜实际躺下的不同村民数统计。

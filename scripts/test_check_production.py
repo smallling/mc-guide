@@ -1,13 +1,18 @@
+import csv
+import json
+from pathlib import Path
+import tempfile
 import unittest
 
 from check_production import DAY, FARMS, MINUTE, VILLAGES, summarize
+from production_report import daily, export, series
 
 
-def trial(unattended=False, period=600):
+def trial(unattended=False, period=600, days=3):
     """One warm-up and three measured days. The sample balance has no production by default."""
     rows = []
-    for tick in range(0, 4 * DAY + 1, MINUTE):
-        row = dict(days=3, mirror=False, unattended=unattended, period=period,
+    for tick in range(0, (days + 1) * DAY + 1, MINUTE):
+        row = dict(days=days, mirror=False, unattended=unattended, period=period,
                    tick=tick, age=tick + 10, elapsed_ms=60 * tick,
                    collect=tick > 0 and tick % 6000 == 0 and (tick <= DAY or not unattended))
         for name in FARMS:
@@ -60,6 +65,30 @@ class ProductionTest(unittest.TestCase):
         farm = summarize(rows)["farms"]["creeper"]
         self.assertEqual(farm["chest"], {"gunpowder": 14, "string": 2})
         self.assertEqual((farm["count"], farm["daily"], farm["cycles"]), (14, [1, 0, 13], 60))
+
+    def test_report_uses_measured_minutes_and_checks_each_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "production.jsonl"
+            rows = trial()
+            deliver(rows, 18, "natural", "bone", 9)
+            deliver(rows, 21, "natural", "bone", 4)
+            deliver(rows, 26, "natural", "arrow", 2)
+            source.write_text("".join(json.dumps(item) + "\n" for item in rows), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Duplicate trial"):
+                series([source, source])
+            trials = series([source])
+            self.assertEqual(len(trials[0]["farms"]["natural"]["minutes"]), 60)
+            table = list(daily(trials))
+            self.assertEqual(len(table), 12)
+            self.assertEqual(table[0]["output"], 6)
+            self.assertEqual(table[0]["elapsed_ms"], 60 * DAY)
+            target = Path(folder) / "production.html"
+            export(trials, target, target.with_suffix(".csv"))
+            html = target.read_text(encoding="utf-8")
+            self.assertNotIn("/*TRIALS*/[]", html)
+            self.assertIn(trials[0]["sha256"], html)
+            with target.with_suffix(".csv").open(encoding="utf-8") as csv_input:
+                self.assertEqual(next(csv.DictReader(csv_input))["output"], "6")
 
     def test_empty_day_is_data(self):
         result = summarize(trial(period=2400))

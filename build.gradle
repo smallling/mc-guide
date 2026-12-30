@@ -115,7 +115,8 @@ if (includeAddons) {
         from('docs') { into 'docs' }
         from(atlas) { into 'docs' }
         from('scripts') {
-            include 'check-campaign.py', 'test_check_campaign.py', 'check_production.py', 'test_check_production.py'
+            include 'check-campaign.py', 'test_check_campaign.py', 'check_production.py', 'test_check_production.py',
+                    'production_report.py', 'production.html'
             into 'scripts'
         }
     }

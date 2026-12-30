@@ -168,12 +168,16 @@ def summarize(rows):
     return result
 
 
-def load(path):
+def read_trial(path):
     raw = path.read_bytes()
     rows = [json.loads(line) for line in raw.splitlines()]
     result = summarize(rows)
     result["sha256"] = hashlib.sha256(raw).hexdigest()
-    return result
+    return result, rows
+
+
+def load(path):
+    return read_trial(path)[0]
 
 
 def main():
