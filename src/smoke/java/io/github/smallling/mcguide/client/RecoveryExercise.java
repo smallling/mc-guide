@@ -10,6 +10,7 @@ import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameRules;
+import net.minecraft.world.World;
 
 import static io.github.smallling.mcguide.client.SmokeClient.*;
 
@@ -19,7 +20,7 @@ final class RecoveryExercise {
     private boolean dying, requested;
     private BlockPos roof;
 
-    void tick(MinecraftClient mc) {
+    void tick(MinecraftClient mc, SmokeClient smoke) {
         if (dying) {
             if (++wait > 400) throw new AssertionError("Respawn timeout " + deaths + " " + mc.currentScreen);
             if (!requested && mc.currentScreen instanceof DeathScreen && wait > 25) {
@@ -52,6 +53,9 @@ final class RecoveryExercise {
             case 1675 -> mc.player.isOnFire() || !mc.player.hasStatusEffect(StatusEffects.POISON);
             case 1694 -> !mc.player.hasStatusEffect(StatusEffects.WITHER);
             case 1710 -> mc.player.hasStatusEffect(StatusEffects.WITHER) || mc.player.hasStatusEffect(StatusEffects.POISON);
+            case 1716, 1858 -> mc.player.getInventory().count(Items.STONE_PICKAXE) != 1;
+            case 1815 -> mc.player.getInventory().count(Items.WARPED_STEM) != 1;
+            case 1835 -> mc.player.getInventory().count(Items.WOODEN_PICKAXE) != 1;
             default -> false;
         };
         if (pending) {
@@ -281,6 +285,50 @@ final class RecoveryExercise {
                 if (step != null && step.id().startsWith("danger."))
                     throw new AssertionError("Stale effect after clearing: " + step);
                 System.out.println("MCGUIDE POISON AND WITHER PASS");
+                inventory(mc, new ItemStack(Items.STONE_PICKAXE));
+            }
+            // Re-enter the Nether while retrieving a lost kit, then switch to local resupply.
+            case 1735 -> kill(mc, false);
+            case 1775 -> {
+                hint("recover.choose");
+                pressG();
+            }
+            case 1785 -> {
+                click(mc, "取回物品");
+                dismiss(mc);
+                smoke.travel(mc, World.NETHER);
+            }
+            case 1798 -> {
+                hint("recover.travel");
+                pressG();
+            }
+            case 1807 -> {
+                click(mc, "就地补给");
+                detail(mc, "recover.stems");
+            }
+            case 1815 -> {
+                capture(mc, "r13-stems");
+                dismiss(mc);
+                inventory(mc, new ItemStack(Items.WARPED_STEM));
+            }
+            case 1835 -> {
+                hint("craft.oak_planks");
+                inventory(mc, new ItemStack(Items.WOODEN_PICKAXE), new ItemStack(Items.STICK, 2),
+                        new ItemStack(Items.CRAFTING_TABLE));
+            }
+            case 1858 -> {
+                hint("recover.blackstone");
+                capture(mc, "r14-blackstone");
+                inventory(mc, new ItemStack(Items.STONE_PICKAXE));
+            }
+            case 1880 -> {
+                hint("recover.return");
+                capture(mc, "r15-refit-return");
+                smoke.travel(mc, World.OVERWORLD);
+            }
+            case 1905 -> {
+                hint("iron.mine");
+                System.out.println("MCGUIDE RECOVERY NETHER REFIT PASS");
                 System.out.println("MCGUIDE RECOVERY PASS");
                 mc.scheduleStop();
             }

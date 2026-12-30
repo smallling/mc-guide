@@ -66,7 +66,8 @@ final class Crafting {
         }
         String action = "用" + station + "合成" + (n.isEmpty() ? "" : " " + n) + kind.label;
         if (kind == PLANKS && recipe.needs(1).size() == 1 && recipe.cost(LOG) == 1)
-            action = "把 " + times + " 块原木做成木板";
+            action = s.dimension() == Observation.Dimension.NETHER
+                    ? "把 " + times + " 块菌柄或原木做成木板" : "把 " + times + " 块原木做成木板";
         if (kind == BLAZE_POWDER && recipe.needs(1).size() == 1 && recipe.cost(BLAZE_ROD) == 1)
             action = "把 " + times + " 根烈焰棒分解成烈焰粉";
         return step("craft." + kind.icon, action, "材料已齐", why,
@@ -179,8 +180,9 @@ final class Crafting {
 
     private Step gather(Kind item, int missing, Kind output) {
         int total = s.count(item) + missing;
-        String count = count(item, total);
-        String why = "准备" + output.label + "还差 " + missing + " 份" + item.label + "。";
+        String material = item == LOG && s.dimension() == Observation.Dimension.NETHER ? "木料" : item.label;
+        String count = material + " " + s.count(item) + "/" + total;
+        String why = "准备" + output.label + "还差 " + missing + " 份" + material + "。";
         String next = "继续准备" + output.label + "。";
         return switch (item) {
             case LOG -> {

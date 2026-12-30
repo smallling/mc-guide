@@ -157,7 +157,7 @@ public final class SmokeClient implements ClientModInitializer {
             return;
         }
         if (recovery != null && frame >= 50) {
-            recovery.tick(mc);
+            recovery.tick(mc, this);
             return;
         }
         if (redstone != null && frame >= 50) {

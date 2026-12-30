@@ -14,6 +14,33 @@ public final class Guide {
         return suggestFor(s, p, route, p.goal());
     }
 
+    /** Recovery can be chosen at the death site, after crossing back through the portal. */
+    static Step refit(Observation s, Profile p, Route route) {
+        Step step = suggestFor(s, p, route, Goal.MINING);
+        if (s.dimension() != Dimension.NETHER && s.dimension() != Dimension.END) return step;
+        // Preserve actionable recipes, synchronized furnace contents and visible ores.
+        if (step.id().equals("iron.mine") && s.focus() == Focus.IRON_ORE) return step;
+        boolean fuel = step.id().equals("fuel") || step.id().equals("fuel.charcoal");
+        if (!fuel && !step.id().equals("wood.log") && !step.id().equals("stone.gather")
+                && !step.id().equals("iron.mine")) return step;
+        if (s.dimension() == Dimension.END)
+            return Step.of("recover.end", "末地补给", "先找掩体，检查随身和暂存物资", "",
+                    "末地没有普通树林和铁矿脉。", "避开龙息和虚空，别直视末影人。检查能安全到达的补给箱，或向队友求助。",
+                    "返回传送门激活后才能从那里回家。不要在末地使用床。");
+        if (step.id().equals("wood.log"))
+            return Step.of("recover.stems", "下界补给", "用绯红菌柄或诡异菌柄做木板", step.count(),
+                    step.why(), "先在安全处查看暂存箱。附近有巨型菌时，可采集菌柄做木板和工具。下界木板不能当燃料。",
+                    "附近没有材料时，沿标记回传送门补给。");
+        if (step.id().equals("stone.gather"))
+            return Step.of("recover.blackstone", "下界补给", "用木镐或更好的镐采集黑石", step.count(),
+                    step.why(), "黑石可做石镐。开挖前先看脚下和侧面的熔岩，玄武岩不能代替黑石。",
+                    "缺铁时沿标记回主世界补给。");
+        return Step.of("recover.return", "下界补给", "检查暂存箱，缺料就沿标记返程", step.count(),
+                fuel ? "下界木板不能当燃料，菌柄也不能烧成木炭。" : "下界通常找不到铁矿脉。",
+                "先检查带来的补给，核对每个岔路。过桥前清怪、补护栏，不要向下跳。",
+                "回到主世界后继续按背包里的材料补给。");
+    }
+
     static Step suggestFor(Observation s, Profile p, Route route, Goal goal) {
         if (goal == Goal.FREE) return null;
         if (goal == Goal.AUTO) {

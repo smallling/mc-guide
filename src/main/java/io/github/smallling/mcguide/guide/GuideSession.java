@@ -202,7 +202,7 @@ public final class GuideSession {
     private void recalculate(boolean force) {
         if (last == null) return;
         if (refitting && last.has(Kind.MINE_DIAMOND)) finishRecovery();
-        Step next = refitting ? Guide.suggestFor(last, profile, route, Goal.MINING)
+        Step next = refitting ? Guide.refit(last, profile, route)
                 : Guide.suggest(last, profile, route);
         if (next != null && (next.id().equals("craft.ender_eye") || next.id().equals("craft.blaze_powder")
                 || next.id().equals("eyes.trace") || next.id().equals("eyes.fill"))) route.restock = false;

@@ -456,6 +456,63 @@ class SessionTest {
         assertEquals("craft.shield", s.id());
     }
 
+    @Test void refitAtNetherLossSiteUsesLocalMaterialsThenReturnsToOverworldMining() {
+        session.select(Goal.BUILD);
+        loseAt("下界 -3, 55, 52");
+        session.choose(Choice.RECLAIM);
+        session.changeDimension();
+        s.dimension = Observation.Dimension.NETHER;
+        assertEquals("recover.travel", s.id());
+        session.choose(Choice.REFIT);
+        assertEquals("recover.stems", s.id());
+        assertTrue(session.visible().action().contains("菌柄"));
+        assertTrue(session.detail().count().startsWith("木料 "));
+        assertTrue(session.detail().why().contains("木料"));
+        assertTrue(session.detail().choices().containsAll(java.util.List.of(Choice.RECLAIM, Choice.RESUME)));
+        assertEquals(Step.Tone.RECOVERY, session.detail().tone());
+        assertEquals("craft.oak_planks", s.add(LOG).id());
+        assertTrue(session.detail().action().contains("菌柄"));
+        assertEquals("recover.blackstone", s.clear().add(MINE_STONE, CRAFTING_TABLE).add(STICK, 2).id());
+        assertEquals("table.place", s.add(STONE, 3).id());
+        s.focus = Observation.Focus.TABLE;
+        assertEquals("craft.stone_pickaxe", s.id());
+        s.focus = Observation.Focus.NONE;
+        assertEquals("recover.return", s.clear().add(MINE_IRON).id());
+        s.focus = Observation.Focus.IRON_ORE;
+        assertEquals("iron.swap", s.id());
+        s.holdingSuitable = true;
+        assertEquals("iron.mine", s.id());
+        s.focus = Observation.Focus.NONE;
+        assertEquals("recover.return", s.id());
+        session.changeDimension();
+        s.dimension = Observation.Dimension.OVERWORLD;
+        assertEquals("iron.mine", s.id());
+        assertEquals("build.plan", s.add(MINE_DIAMOND).id());
+        assertFalse(session.interrupted());
+    }
+
+    @Test void refitPreservesAvailableSuppliesAndPrivacyAcrossDimensions() {
+        loseAt("下界 -3, 55, 52");
+        session.choose(Choice.REFIT);
+        s.dimension = Observation.Dimension.NETHER;
+        assertEquals("iron.place", s.add(RAW_IRON, FURNACE).id());
+        s.focus = Observation.Focus.FURNACE;
+        assertEquals("recover.return", s.id());
+        s.focus = Observation.Focus.NONE;
+        assertTrue(session.visible().why().contains("燃料"));
+        s.furnace = new Observation.Furnace(true, 0, true, false, false, 1, 0);
+        assertEquals("iron.take", s.id());
+        s.furnace = null;
+        session.changeDimension();
+        s.dimension = Observation.Dimension.END;
+        assertEquals("recover.end", s.clear().id());
+        assertTrue(session.detail().next().contains("不要在末地使用床"));
+        session.forgetDeathLocations();
+        assertFalse(session.detail().choices().contains(Choice.RECLAIM));
+        assertEquals("craft.oak_planks", s.add(LOG).id());
+        assertTrue(session.detail().choices().contains(Choice.RESUME));
+    }
+
     @Test void refitKeepsOriginalIntentEvenOnReconnect() {
         session.select(Goal.BUILD);
         s.add(MINE_DIAMOND, FOOD).update();
