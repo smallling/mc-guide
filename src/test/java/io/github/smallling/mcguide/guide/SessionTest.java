@@ -224,6 +224,23 @@ class SessionTest {
         assertNull(session.visible());
     }
 
+    @Test void lavaRequiresSurfacingFirstAndChangesBackToFireOnLand() {
+        String normal = s.id();
+        session.tick(new Safety.Vitals(20, 20, 300, 300, false, false, false, true));
+        assertEquals("danger.lava", session.visible().id());
+        assertTrue(session.visible().action().contains("跳跃上浮"));
+        s.tick(1);
+        assertEquals(normal, s.id());
+        session.tick(new Safety.Vitals(4, 20, 300, 300, false, true, false, true));
+        assertEquals("danger.lava", session.visible().id());
+        session.tick(new Safety.Vitals(3, 20, 300, 300, false, true));
+        assertEquals("danger.fire", session.visible().id());
+        s.tick(59);
+        assertEquals("danger.fire", session.visible().id());
+        s.tick(1);
+        assertEquals(normal, s.id());
+    }
+
     @Test void lastLiveFireWarnsOnRecoveryWithoutGuessingCauseOrSurvivingDrops() {
         s.add(MINE_IRON, FOOD).update();
         var fire = new Safety.Vitals(3, 20, 300, 300, false, true);

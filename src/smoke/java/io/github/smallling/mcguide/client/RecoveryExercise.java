@@ -3,6 +3,8 @@ package io.github.smallling.mcguide.client;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.DeathScreen;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
@@ -44,6 +46,9 @@ final class RecoveryExercise {
             case 53, 442 -> !mc.player.getInventory().getStack(0).isOf(Items.IRON_PICKAXE);
             case 1460 -> mc.player.getBlockX() != 64;
             case 1540 -> mc.player.getBlockX() != 80 || mc.player.getInventory().count(Items.STONE_PICKAXE) != 1;
+            case 1640 -> !mc.player.isInLava() || !mc.player.hasStatusEffect(StatusEffects.FIRE_RESISTANCE);
+            case 1655 -> mc.player.hasStatusEffect(StatusEffects.FIRE_RESISTANCE);
+            case 1664 -> mc.player.isInLava() || !mc.player.isOnFire();
             default -> false;
         };
         if (pending) {
@@ -215,6 +220,34 @@ final class RecoveryExercise {
                 if (((GuideScreen) mc.currentScreen).currentStep().id().startsWith("recover."))
                     throw new AssertionError("Recovery still active");
                 System.out.println("MCGUIDE RECOVERY SECOND LOSS PASS");
+                dismiss(mc);
+                move(mc, 96);
+                var server = mc.getServer();
+                server.execute(() -> {
+                    var player = server.getPlayerManager().getPlayerList().getFirst();
+                    player.addStatusEffect(new StatusEffectInstance(StatusEffects.FIRE_RESISTANCE, 800));
+                    server.getOverworld().setBlockState(new BlockPos(96, 80, 0), Blocks.LAVA.getDefaultState());
+                });
+            }
+            case 1655 -> {
+                if (GuideClient.currentHint() != null && GuideClient.currentHint().id().startsWith("danger."))
+                    throw new AssertionError("Unnecessary warning with long fire resistance");
+                var server = mc.getServer();
+                server.execute(() -> server.getPlayerManager().getPlayerList().getFirst()
+                        .removeStatusEffect(StatusEffects.FIRE_RESISTANCE));
+            }
+            case 1664 -> {
+                if (!mc.player.isInLava()) throw new AssertionError("Lost contact with lava");
+                hint("danger.lava");
+                capture(mc, "r09-lava");
+                move(mc, 108);
+                var server = mc.getServer();
+                server.execute(() -> server.getPlayerManager().getPlayerList().getFirst().setOnFireForTicks(60));
+            }
+            case 1675 -> {
+                hint("danger.fire");
+                capture(mc, "r10-shore");
+                System.out.println("MCGUIDE LAVA AND LAND PASS");
                 System.out.println("MCGUIDE RECOVERY PASS");
                 mc.scheduleStop();
             }

@@ -25,6 +25,7 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.AreaEffectCloudEntity;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.AbstractFurnaceScreenHandler;
 import net.minecraft.util.ActionResult;
@@ -209,8 +210,11 @@ public final class GuideClient {
             return;
         }
         if (mc.isPaused()) return;
+        var resistance = player.getStatusEffect(StatusEffects.FIRE_RESISTANCE);
+        boolean protectedFromFire = resistance != null && (resistance.isInfinite() || resistance.getDuration() > 100);
         session.tick(new Safety.Vitals(player.getHealth(), player.getMaxHealth(), player.getAir(),
-                player.getMaxAir(), player.isSubmergedInWater(), player.isOnFire(), nearBreath()));
+                player.getMaxAir(), player.isSubmergedInWater(), player.isOnFire() && !protectedFromFire,
+                nearBreath(), player.isInLava() && !protectedFromFire));
         boolean stable = player.currentScreenHandler.getCursorStack().isEmpty();
         stableTicks = stable ? stableTicks + 1 : 0;
         if (stationAnchor != null && !stationAnchor.isWithinDistance(player.getBlockPos(), 5)) {

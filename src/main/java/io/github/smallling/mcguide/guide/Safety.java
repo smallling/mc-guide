@@ -3,7 +3,11 @@ package io.github.smallling.mcguide.guide;
 /** Evaluated every client tick even when ordinary inventory evaluation is throttled. */
 public final class Safety {
     public record Vitals(float health, float maxHealth, int air, int maxAir, boolean submerged,
-                         boolean burning, boolean dragonBreath) {
+                         boolean burning, boolean dragonBreath, boolean inLava) {
+        public Vitals(float health, float maxHealth, int air, int maxAir, boolean submerged, boolean burning,
+                      boolean dragonBreath) {
+            this(health, maxHealth, air, maxAir, submerged, burning, dragonBreath, false);
+        }
         public Vitals(float health, float maxHealth, int air, int maxAir, boolean submerged, boolean burning) {
             this(health, maxHealth, air, maxAir, submerged, burning, false);
         }
@@ -12,6 +16,9 @@ public final class Safety {
             "留意脚下，向没有紫雾的安全地面移动。不要停在雾里吃东西或举盾。");
     private static final Step AIR = warning("air", "先找能呼吸的地方", "氧气正在降低",
             "沿安全路线浮出水面或回到空气处，避免在水下停留。");
+    private static final Step LAVA = Step.of("danger.lava", "先保安全", "按住跳跃上浮，游向能上岸的低处", "",
+            "身体正在接触熔岩。", "能用抗火药水就尽快用。按住跳跃并朝安全边缘移动，留意头顶障碍。下界不能靠放水脱险。",
+            "上岸后先离开边缘，仍在燃烧时尽快灭火。").as(Step.Tone.ALERT);
     private static final Step FIRE = warning("fire", "离开火源，到掩体后灭火", "正在燃烧",
             "先离开火焰或熔岩，躲开下一轮攻击。主世界可在安全的浅水里灭火。下界别依赖放水，退到有顶盖的掩体后及时进食。");
     private static final Step HURT = warning("hurt", "先脱险，找掩体", "生命值偏低且刚刚受伤",
@@ -38,11 +45,15 @@ public final class Safety {
         }
         if (now.health() > now.maxHealth() * .3f || tick - lastHit > 60) hurtDanger = false;
         last = now;
-        Step next = airDanger ? AIR : now.dragonBreath() ? BREATH : now.burning() ? FIRE : hurtDanger ? HURT : null;
+        Step next = airDanger ? AIR : now.inLava() ? LAVA : now.dragonBreath() ? BREATH
+                : now.burning() ? FIRE : hurtDanger ? HURT : null;
         if (next != null) {
             warning = next;
             clearTicks = 0;
-        } else if (warning != null && ++clearTicks >= 60) warning = null;
+        } else if (warning == LAVA || warning != null && ++clearTicks >= 60) {
+            // Once clear of the fluid, jumping may push a player off a narrow ledge.
+            warning = null;
+        }
         return warning;
     }
 
