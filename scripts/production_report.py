@@ -28,6 +28,7 @@ def details(rows, name):
             queued=sum(current["hopper"].values()),
             seen=sum(current["seen"].values()) - sum(previous["seen"].values()),
             arrived=current["arrived"] - previous["arrived"], alive=current["alive"],
+            oldest=current["oldest_ticks"],
             slept=current.get("slept"), controls=controls, faults=faults,
             elapsed_ms=row["elapsed_ms"] - rows[index - 1]["elapsed_ms"]))
     return observed
@@ -57,10 +58,12 @@ def daily(trials):
             for i, output in enumerate(farm["daily"]):
                 minutes = farm["minutes"][i * PER_DAY:(i + 1) * PER_DAY]
                 yield dict(trial=trial["id"], mirror=int(trial["mirror"]), pickup=int(not trial["unattended"]),
-                           period_ticks=trial["period"], farm=name, day=i + 1, metric=farm["primary"],
+                           stand_z=trial["stand_z"], period_ticks=trial["period"], farm=name,
+                           day=i + 1, metric=farm["primary"],
                            output=output, elapsed_ms=sum(m["elapsed_ms"] for m in minutes),
                            seen=sum(m["seen"] for m in minutes), arrived=sum(m["arrived"] for m in minutes),
                            max_slots=max(m["slots"] for m in minutes), max_queued=max(m["queued"] for m in minutes),
+                           long_presence=sum(m["oldest"] >= 2400 for m in minutes),
                            slept=minutes[-1]["slept"], controls=sum(m["controls"] for m in minutes),
                            faults=sum(m["faults"] for m in minutes))
 

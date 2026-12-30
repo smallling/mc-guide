@@ -56,6 +56,8 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
     private static final Gson JSON = new Gson();
     private final int days = Integer.getInteger("mcguide.days", 12);
     private final boolean mirror = Boolean.getBoolean("mcguide.mirror");
+    // The offset keeps even the closest edge of each deck beyond the usual 32-block despawn boundary.
+    private final int standZ = Integer.getInteger("mcguide.standZ", 0);
     private final boolean unattended = Boolean.getBoolean("mcguide.unattended");
     private final int period = Integer.getInteger("mcguide.period", 600);
     private final Path log = FabricLoader.getInstance().getGameDir().resolve("production.jsonl");
@@ -70,6 +72,7 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
 
     public ProductionTrial() {
         require(days >= 1 && days <= 60 && (period == 600 || period == 1200 || period == 2400), "Trial duration");
+        require(standZ == 0 || standZ == -26, "Unknown waiting position");
         ServerTickEvents.END_SERVER_TICK.register(this::run);
     }
 
@@ -92,9 +95,9 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         for (int y = 135; y <= 138; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
             if (x == 0 && z == 0 && (y == 136 || y == 137)) continue;
             var block = y == 138 ? Blocks.STONE : Blocks.GLASS;
-            world.setBlockState(new BlockPos(x, y, z), block.getDefaultState());
+            world.setBlockState(new BlockPos(x, y, z + standZ), block.getDefaultState());
         }
-        server.getPlayerManager().getPlayerList().getFirst().teleport(world, .5, 136, .5, 0, 0);
+        server.getPlayerManager().getPlayerList().getFirst().teleport(world, .5, 136, standZ + .5, 0, 0);
         farms.add(new Tower("natural", mirror ? -41 : 26));
         farms.add(new Tower("creeper", mirror ? 26 : -41));
         farms.add(new Village("panic", mirror ? -40 : 40));
@@ -122,7 +125,7 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
                 var p = players.getFirst();
                 require(players.size() == 1 && p.isAlive() && p.getWorld() == world
                         && p.interactionManager.getGameMode() == GameMode.SURVIVAL
-                        && p.squaredDistanceTo(.5, 136, .5) < .01, "Waiting player moved");
+                        && p.squaredDistanceTo(.5, 136, standZ + .5) < .01, "Waiting player moved");
                 var rules = world.getGameRules();
                 require(world.getDifficulty() == Difficulty.NORMAL && !world.isRaining()
                         && rules.getBoolean(GameRules.DO_DAYLIGHT_CYCLE)
@@ -151,6 +154,7 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         row.put("elapsed_ms", ms);
         row.put("days", days);
         row.put("mirror", mirror);
+        row.put("stand_z", standZ);
         row.put("period", period);
         row.put("unattended", unattended);
         row.put("collect", collect);

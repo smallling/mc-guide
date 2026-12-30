@@ -61,7 +61,7 @@ nav{display:grid;grid-template-columns:repeat(2,1fr)}nav button{padding:.56em .3
 <section>
 <div class="heading"><h2>进箱实测</h2><label>显示口径<select id="rate">
 <option value="per_real_hour">实际每小时</option><option value="per_game_hour">每 72,000 刻</option><option value="count">计量期总数</option></select></label></div>
-<p class="sub">普通塔统计全部物品，限高塔只计火药，刷铁机只计铁锭。表内秒数按 20 TPS 换算。换位指两组设施互换东西位置，朝向不变。</p>
+<p class="sub">普通塔统计全部物品，限高塔只计火药，刷铁机只计铁锭。表内秒数按 20 TPS 换算。换位指两组设施互换东西位置，朝向不变。远位指等候点北移 26 格。</p>
 <div class="scroll" tabindex="0" role="region" aria-label="各轮折算产量"><table id="overview">
 <thead><tr><th>试验</th><th>冲水与收箱</th><th>昼夜</th><th>平均 TPS</th><th>普通塔 · 件</th><th>限高塔 · 火药</th><th>恐慌型 · 铁锭</th><th>交流型 · 铁锭</th></tr></thead>
 <tbody></tbody></table></div>
@@ -80,9 +80,9 @@ nav{display:grid;grid-template-columns:repeat(2,1fr)}nav button{padding:.56em .3
 <p id="dayInfo" class="sub"></p><div id="items"></div>
 <details><summary>展开每分钟记录</summary>
 <div class="scroll" tabindex="0" role="region" aria-label="每分钟库存快照"><table id="minutes"><thead>
-<tr><th>分钟</th><th>新增</th><th>箱中</th><th>占用格</th><th>漏斗积压</th><th>上层新见</th><th>下部抵达</th><th>存活</th><th>已睡村民</th></tr>
+<tr><th>分钟</th><th>新增</th><th>箱中</th><th>占用格</th><th>漏斗积压</th><th>上层新见</th><th>下部抵达</th><th>存活</th><th>最长存活观察秒数</th><th>已睡村民</th></tr>
 </thead><tbody></tbody></table></div>
-<p class="sub">每分钟对应 1,200 刻。“新增”和“箱中”取当前图表的物品口径。占用格和漏斗积压包括所有物品。箱内快照在当次收货前记录。已睡村民按当晚累计人数计。</p>
+<p class="sub">每分钟对应 1,200 刻。“新增”和“箱中”取当前图表的物品口径。占用格和漏斗积压包括所有物品。箱内快照在当次收货前记录。存活时长从首次在上层观测到该实体起算，20 刻按 1 秒换算。已睡村民按当晚累计人数计。</p>
 </details>
 </div></div>
 </section>
@@ -118,7 +118,7 @@ const fmt=n=>n.toLocaleString("zh-CN",{maximumFractionDigits:2});
 const sum=(array,key)=>array.reduce((acc,item)=>acc+item[key],0);
 const peak=(array,key)=>Math.max(...array.map(item=>item[key]));
 const option=(value,label)=>new Option(label,String(value));
-const label=t=>(t.period/20)+" 秒 · "+(t.unattended?"不收箱":"定期收箱")+(t.mirror?" · 换位":"");
+const label=t=>(t.period/20)+" 秒 · "+(t.unattended?"不收箱":"定期收箱")+(t.mirror?" · 换位":"")+(t.stand_z?" · 远位":"");
 const num=(n,unit)=>fmt(n)+" "+unit;
 let run=0,farm="natural",day=0;
 function overview(){
@@ -168,6 +168,7 @@ function selectFarm(id){
     "漏斗最多积压 "+fmt(data.max_queued)+" 件"];
   if(data.cycles!==undefined)notes.push("完成 "+fmt(data.cycles)+" 轮冲水","放水、收水或光照异常共 "+(data.wet_faults+data.dry_faults+data.lit)+" 次");
   else notes.push("全员入睡 "+data.full_nights+" 晚",id==="panic"?"切换视线 "+data.switches+" 次，遮挡异常 "+data.shutter_faults+" 处":"无僵尸");
+  notes.push("有 "+data.samples_with_entity_age_2400+" / "+data.minutes.length+" 个分钟采样点仍有两分钟前见过的活体");
   if(data.first_all_slots_used_min!==null)notes.push("第 "+data.first_all_slots_used_min+" 分钟首次观测到全部格子被占用");
   notes.push("每 5 分钟分段，有 "+data.empty_5min+" 段未收到目标物品");
   if(data.last_output_min!==null)notes.push("最后一次新增在第 "+data.last_output_min+" 分钟");
@@ -219,7 +220,7 @@ function selectDay(i){
   const tbody=$("minutes").tBodies[0];tbody.replaceChildren();
   minutes.forEach((m,index)=>{
     const row=tbody.insertRow();
-    for(const v of [day*20+index+1,m.primary,m.stored,m.slots,m.queued,m.seen,m.arrived,m.alive,m.slept??"—"])
+    for(const v of [day*20+index+1,m.primary,m.stored,m.slots,m.queued,m.seen,m.arrived,m.alive,m.oldest/20,m.slept??"—"])
       row.insertCell().textContent=v;
   });
 }

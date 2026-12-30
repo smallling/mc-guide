@@ -12,6 +12,8 @@ def main():
     parser.add_argument("--period", type=int, choices=(600, 1200, 2400), default=600,
                         help="ticks between flush starts, with 160 ticks between button presses")
     parser.add_argument("--mirror", action="store_true", help="swap east and west sites")
+    parser.add_argument("--stand-z", type=int, choices=(0, -26), default=0,
+                        help="move only the waiting cell north by 26 blocks for a distance check")
     parser.add_argument("--unattended", action="store_true",
                         help="do not empty output chests during measurement, keep the same controls")
     args = parser.parse_args()
@@ -19,7 +21,7 @@ def main():
         parser.error("--days must be 1..60")
     folder = fresh("production") / "guide-smoke"
     print(folder, flush=True)
-    props = {"smoke": "true", "production": "true", "days": args.days, "period": args.period,
+    props = {"standZ": args.stand_z, "smoke": "true", "production": "true", "days": args.days, "period": args.period,
              "mirror": str(args.mirror).lower(), "unattended": str(args.unattended).lower()}
     clients = {}
     try:

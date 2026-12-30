@@ -80,11 +80,16 @@ def validate(rows):
     require(1 <= days <= 60 and period in (600, 1200, 2400), "Invalid days or period")
     require(type(first["mirror"]) is bool and type(first["unattended"]) is bool, "Invalid trial flags")
     config = {k: first[k] for k in KEYS}
+    # Early ledgers have only one supported waiting cell, centred on z=0.
+    stand_z = first.get("stand_z", 0)
+    require(type(stand_z) is int and stand_z in (0, -26), "Invalid waiting position")
     require(len(rows) == 1 + (days + 1) * DAY // MINUTE, "Missing minutes or incomplete trial")
     previous = None
     for i, row in enumerate(rows):
         tick = i * MINUTE
         require(all(type(row[k]) is type(v) and row[k] == v for k, v in config.items()), "Configuration changed")
+        require(("stand_z" in first) == ("stand_z" in row) and type(row.get("stand_z", 0)) is int
+                and row.get("stand_z", 0) == stand_z, "Waiting position changed")
         require(number(row["tick"], "tick") == tick and number(row["age"], "age") == first["age"] + tick,
                 f"Clock discontinuity at {tick}")
         ms = number(row["elapsed_ms"], "elapsed_ms")
@@ -94,7 +99,9 @@ def validate(rows):
         for name in FARMS:
             check_farm(name, row[name], previous[name] if previous else None, tick, collect, period)
         previous = row
+    config["stand_z"] = stand_z
     return config
+
 
 def delivery(name, rows):
     """Attribute a delivery to the time it entered the chest. Never count material in transit."""
@@ -158,6 +165,7 @@ def summarize(rows):
             "seen": dict(Counter(finish["seen"]) - Counter(start["seen"])),
             "arrived": finish["arrived"] - start["arrived"],
             "alive_at_start": start["alive"], "alive_at_end": finish["alive"],
+            "samples_with_entity_age_2400": sum(r["oldest_ticks"] >= 2400 for r in post),
             "longest_seen_ticks_including_warmup": finish["max_age_ticks"],
         }
         extra = ("full_nights", "switches", "shutter_faults") if name in VILLAGES else (

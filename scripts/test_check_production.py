@@ -90,6 +90,22 @@ class ProductionTest(unittest.TestCase):
             with target.with_suffix(".csv").open(encoding="utf-8") as csv_input:
                 self.assertEqual(next(csv.DictReader(csv_input))["output"], "6")
 
+    def test_compare_fixed_offset_and_long_presence(self):
+        rows = trial()
+        self.assertEqual(summarize(rows)["stand_z"], 0)
+        for row in rows:
+            row["stand_z"] = -26
+        for row in rows[20:]:
+            row["natural"].update(seen={"spider": 1}, max_age_ticks=4500)
+        for row in rows[20:23]:
+            row["natural"].update(alive=1, oldest_ticks=2400)
+        trial_report = summarize(rows)
+        self.assertEqual(trial_report["stand_z"], -26)
+        self.assertEqual(trial_report["farms"]["natural"]["samples_with_entity_age_2400"], 2)
+        rows[-1]["stand_z"] = 0
+        with self.assertRaises(ValueError):
+            summarize(rows)
+
     def test_empty_day_is_data(self):
         result = summarize(trial(period=2400))
         self.assertEqual(result["farms"]["natural"]["daily"], [0, 0, 0])

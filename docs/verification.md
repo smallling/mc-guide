@@ -42,7 +42,7 @@ Minecraft Java 1.21.1、JDK 21、Fabric Loader 0.16.14、Fabric API 0.116.5+1.21
 
 本版通过 141 项 JUnit 测试，核心 109 项、工程 26 项、问答 6 项。Gradle 结果在 `build/reports/tests/test/index.html` 和 `build/reports/tests/addonTest/index.html`。
 
-图册复测可在源码目录单独完成。先运行 `./gradlew exportPlans`，再用 `python3 scripts/check-supports.py` 复核全部点击支点，这一步只用 Python 标准库。`python3 -B -m unittest discover -s scripts` 可运行 41 项核验脚本测试，覆盖随机种子、交易、重连、投眼、填框、片尾返回后的 60 刻静默、支点、遮挡和产量计数。检查浏览器显示还需在装有 Python 3 和 Playwright 的环境执行 `python3 scripts/check-atlas.py`。使用 Playwright 自带的 Chromium 需先执行 `python3 -m playwright install chromium`。已有浏览器的开发机可通过 `--chromium 可执行文件路径` 指定。脚本测试离线页面，不需要游戏、账号或模型服务。
+图册复测可在源码目录单独完成。先运行 `./gradlew exportPlans`，再用 `python3 scripts/check-supports.py` 复核全部点击支点，这一步只用 Python 标准库。`python3 -B -m unittest discover -s scripts` 可运行 42 项核验脚本测试，覆盖随机种子、交易、重连、投眼、填框、片尾返回后的 60 刻静默、支点、遮挡和产量计数。检查浏览器显示还需在装有 Python 3 和 Playwright 的环境执行 `python3 scripts/check-atlas.py`。使用 Playwright 自带的 Chromium 需先执行 `python3 -m playwright install chromium`。已有浏览器的开发机可通过 `--chromium 可执行文件路径` 指定。脚本测试离线页面，不需要游戏、账号或模型服务。
 
 客户端日志中的 `MCGUIDE` 标记对应检查点。游戏本身可能在启动时尝试获取服务公钥，测试者使用离线临时用户名，公钥不可用不影响本地单人场景。生存和工程逻辑均无模型服务依赖。
 
