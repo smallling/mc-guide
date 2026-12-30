@@ -1,6 +1,7 @@
 """Check the complete minute ledger from ProductionTrial and report actual chest delivery rates."""
 import argparse
 from collections import Counter
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -207,7 +208,16 @@ def summarize(rows):
 
 
 def read_trial(path):
-    raw = path.read_bytes()
+    # Fingerprint the original JSONL, so an archived copy and the live ledger compare identically.
+    if path.suffix == ".gz":
+        try:
+            with gzip.open(path, "rb") as stream:
+                raw = stream.read(16_000_001)
+            require(len(raw) <= 16_000_000, "Compressed ledger exceeds 16 MB")
+        except EOFError as error:
+            raise ValueError(f"Truncated gzip ledger: {path.name}") from error
+    else:
+        raw = path.read_bytes()
     rows = [json.loads(line) for line in raw.splitlines()]
     result = summarize(rows)
     result["sha256"] = hashlib.sha256(raw).hexdigest()
@@ -220,7 +230,7 @@ def load(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("files", type=Path, nargs="+", help="production.jsonl files")
+    parser.add_argument("files", type=Path, nargs="+", help="production.jsonl files, optionally gzip-compressed")
     args = parser.parse_args()
     try:
         results = [load(path) for path in args.files]

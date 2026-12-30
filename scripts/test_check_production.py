@@ -1,4 +1,5 @@
 import csv
+import gzip
 import json
 from pathlib import Path
 import tempfile
@@ -89,6 +90,19 @@ class ProductionTest(unittest.TestCase):
             self.assertIn(trials[0]["sha256"], html)
             with target.with_suffix(".csv").open(encoding="utf-8") as csv_input:
                 self.assertEqual(next(csv.DictReader(csv_input))["output"], "6")
+
+    def test_archived_ledger_preserves_fingerprint_and_rejects_duplicate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "A.jsonl"
+            packed = Path(folder) / "A.jsonl.gz"
+            source.write_text("".join(json.dumps(r) + "\n" for r in trial()), encoding="utf-8")
+            packed.write_bytes(gzip.compress(source.read_bytes(), mtime=0))
+            self.assertEqual(series([source]), series([packed]))
+            with self.assertRaisesRegex(ValueError, "Duplicate"):
+                series([source, packed])
+            packed.write_bytes(packed.read_bytes()[:-4])
+            with self.assertRaisesRegex(ValueError, "Truncated"):
+                series([packed])
 
     def test_compare_fixed_offset_and_long_presence(self):
         rows = trial()
