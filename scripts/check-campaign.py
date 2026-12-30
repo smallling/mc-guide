@@ -185,6 +185,20 @@ def check_resumes(lines, random_seed):
     return resumes
 
 
+def pearl_evidence(rows, stats, progress):
+    """Require pearls before the eyes. Direct trades don't increment picked_up."""
+    pickups = stats.get("minecraft:picked_up", {}).get("minecraft:ender_pearl", 0)
+    trades = stats.get("minecraft:custom", {}).get("minecraft:traded_with_villager", 0)
+    trade_done = progress.get("minecraft:adventure/trade", {}).get("done", False)
+    for row in rows:
+        if int(row["eyes"]) > 0:
+            break
+        if int(row["pearls"]) > 0 and (pickups > 0 or
+                (trades > 0 and trade_done and "TRADED" in row["advancements"])):
+            return True
+    return False
+
+
 def verify(path, require_follow=False, frames=None, random_seed=False, commitment=None):
     lines = path.read_text(encoding="utf-8").splitlines()
     check_settings(lines, path.stem, random_seed, commitment)
@@ -246,12 +260,14 @@ def verify(path, require_follow=False, frames=None, random_seed=False, commitmen
         check(progress.get("minecraft:" + advancement, {}).get("done"), f"missing {advancement}")
     check(stats.get("minecraft:mined", {}).get("minecraft:obsidian", 0) >= 10,
           "not enough mined obsidian for the specified route")
+    check(pearl_evidence(rows, stats, progress), "no pearls and pickup/trade evidence before crafting eyes")
+    print("picked_up ender_pearl", stats.get("minecraft:picked_up", {}).get("minecraft:ender_pearl", 0))
     for category, names in {
         "crafted": ["wooden_pickaxe", "stone_pickaxe", "iron_pickaxe", "diamond_pickaxe",
                     "shield", "blaze_powder", "ender_eye"],
         "mined": ["obsidian"],
         "killed": ["blaze", "ender_dragon"],
-        "picked_up": ["raw_iron", "blaze_rod", "ender_pearl"],
+        "picked_up": ["raw_iron", "blaze_rod"],
         "used": ["ender_eye", "bow"],
     }.items():
         for name in names:

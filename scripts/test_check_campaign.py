@@ -16,6 +16,26 @@ def event(tick, hint="-", eyes=14, dimension="overworld", deaths=0, advancements
                 deaths=str(deaths), advancements=advancements)
 
 
+class PearlTest(unittest.TestCase):
+    def setUp(self):
+        self.check = campaign["pearl_evidence"]
+        self.pearls = dict(event(1, eyes=0, advancements="[TRADED]"), pearls="16")
+        self.eyes = dict(event(2, eyes=16, advancements="[TRADED]"), pearls="0")
+        self.trades = {"minecraft:custom": {"minecraft:traded_with_villager": 24}}
+        self.progress = {"minecraft:adventure/trade": {"done": True}}
+
+    def test_direct_trade_needs_no_drop(self):
+        rows = [self.pearls, self.eyes]
+        self.assertTrue(self.check(rows, self.trades, self.progress))
+        self.assertTrue(self.check(rows, {"minecraft:picked_up": {"minecraft:ender_pearl": 1}}, {}))
+
+    def test_cannot_use_trade_alone_or_pearls_after_crafting(self):
+        for rows in [[self.eyes], [self.eyes, self.pearls], [dict(self.pearls, advancements="[]"), self.eyes]]:
+            self.assertFalse(self.check(rows, self.trades, self.progress))
+        self.assertFalse(self.check([self.pearls], {}, self.progress))
+        self.assertFalse(self.check([self.pearls], self.trades, {}))
+
+
 class ResumeTest(unittest.TestCase):
     def setUp(self):
         self.check = campaign["check_resumes"]
