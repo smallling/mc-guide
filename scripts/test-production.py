@@ -20,22 +20,33 @@ def main():
                         help="no button presses or lever changes, also leave all measured deliveries in the chests")
     parser.add_argument("--unattended", action="store_true",
                         help="do not empty output chests during measurement, keep the same controls")
+    parser.add_argument("--interventions", action="store_true",
+                        help="after an unattended run add two days, collecting tower output then also moving north")
     args = parser.parse_args()
     if not 1 <= args.days <= 60:
         parser.error("--days must be 1..60")
     if args.idle and args.period != 600:
         parser.error("--idle does not flush the towers, omit --period")
+    if args.interventions and (not args.unattended or args.idle or args.mirror or args.period != 600
+                               or args.towers != "both" or args.stand_z):
+        parser.error("--interventions requires --unattended with both towers in their standard locations")
     folder = fresh("production") / "guide-smoke"
     print(folder, flush=True)
     settings = dict(stand_z=args.stand_z, days=args.days, period=args.period, towers=args.towers,
                     mirror=args.mirror, idle=args.idle, unattended=args.unattended or args.idle)
     props = {k: str(v).lower() for k, v in settings.items() if k != "stand_z"}
     props.update(standZ=args.stand_z, smoke="true", production="true")
+    if args.interventions:
+        props.update(interventions="true")
     clients = {}
     try:
         proc = launch(folder, "GuideTester", ["core", "projects", "smoke"], props, (480, 320))
         clients[folder] = (proc, f"MCGUIDE PRODUCTION PASS days={args.days}")
-        check(clients, 1800 + 1800 * (args.days + 1))
+        check(clients, 1800 + 1800 * (args.days + 1 + 2 * args.interventions))
+        if args.interventions:
+            from check_restart import continuous
+            result = continuous(folder)
+            (folder / "interventions.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
         report = load(folder / "production.jsonl")
         if any(report[key] != value for key, value in settings.items()):
             raise SystemExit("Ledger settings did not match the requested run. Rebuild prepareGuideRuntime.")

@@ -120,3 +120,36 @@ python3 scripts/production_report.py --out build/production-report \
 - 每 5 刻按实体标识去重。统计在上层见过的怪物或铁傀儡，以及同一实体随后是否到达落井下部或处理槽。跨计量边界可能先在预热期出现、后在计量期抵达。实体采样会漏掉极短事件，用于排错。CSV 的 `long_presence` 是该天 20 个整分钟采样点中，仍有活体距初次在上层看到已达 2,400 刻的次数。同一个实体可能反复出现，不能将这个数字当成卡住的生物数量。村民睡眠按每夜实际躺下的不同村民数统计。
 - D、E 及 G 至 N 组另记每分钟采样时仍活着、距初见已达 2,400 刻的生物种类。`old_spider_peak` 是当天这些记录中蜘蛛的最大同时观察数。A、B、C、F 组未分种类记录该项，留空。样本可能在观察范围外活动后再返回，不能由存活时间单独认定贴墙。
 - 按 20 TPS 运行一小时对应 72,000 刻。另以单调时钟计算真实每小时产量。受怪物上限、其他玩家、洞穴、距离、服务器设置和维护节奏影响，具体数值只描述这一组试验条件。即使条件相同，每个世界也会有波动。
+
+## 如何区分清箱、换站位和重开存档
+
+只要怪物能在玩家进服前活动，重开时的生物数就可能变化。先在一份已退出的 A 组副本上试跑，关服时平台及落井区域的 48 只蜘蛛，到可以操作角色时只在上层观测到 13 只。因而将下列两种观察分开。两者都不并入 A 至 N 的产量。
+
+### 同一局连续干预
+
+```sh
+python3 scripts/test-production.py --days 30 --unattended --interventions
+python3 scripts/check_restart.py --continuous build/production-…/guide-smoke
+```
+
+先按 C 组运行，最后一刻同时开始第一份追加记录（`collect.jsonl`），两塔都立即清箱，以后每 6,000 刻再清一次。在原位置观察一昼夜，随后在同一刻衔接第二份追加记录（`move.jsonl`），保持清箱节奏，只把等候角色移到北侧 26 格处，再观察一昼夜。第一段开始前就备好北侧安全间，两个屋顶都盖玻璃防刷怪。始终保留塔、漏斗、居民和原有生物，不重开世界，不跳时间。两台刷铁机维持原操作，不清箱。检查脚本核对交接时的世界刻、昼夜时间和所有箱子及漏斗的物品种类与数量。先清后移存在顺序影响。
+
+### 对同一份关服记录做四次复测
+
+```sh
+source_dir=build/production-…/guide-smoke
+python3 scripts/test-restart.py "$source_dir"
+python3 scripts/test-restart.py "$source_dir" --collect
+python3 scripts/test-restart.py "$source_dir" --stand-z -26
+python3 scripts/test-restart.py "$source_dir" --stand-z -26 --collect
+python3 scripts/check_restart.py "$source_dir/production.jsonl" \
+  build/restart-第一份/guide-smoke build/restart-第二份/guide-smoke \
+  build/restart-第三份/guide-smoke build/restart-第四份/guide-smoke
+```
+
+用已经退出的普通 C 组试验目录。每次新建独立副本，核对复制前后文件摘要，角色可操作前就开始观察实体。到首次操作时登记起始库存与生物，再按参数移动角色和清箱。按 600 刻间隔冲水，晴天延长，昼夜时间保留。每份观察 24,000 刻。四次读取存档后会各自继续模拟，不能假定首次操作时仍有相同的生物和库存。`common` 只计四次加载阶段都在上层见过的同一个体，`landed` 只计其中在首次操作前又抵达下层的个体，不推断未见生物的去向。
+
+### 追加记录的计数
+
+- `new` 按每份记录初始时刻以后的上层首次观察计数，`initial_left` 是初始个体在末次采样时仍在观测区里存活的数目。
+- `chest_in` 不含初始箱存，可能包含原先堵在漏斗里的物品。`system_in` 为新增进箱加期末漏斗库存再减期初漏斗库存，按物品逐项核对。`system_powder` 只取其中的火药。这个口径能排除漏斗向箱子内转移的旧货，仍可能包含原来在地面的物品。

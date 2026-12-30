@@ -48,7 +48,8 @@ import java.util.function.Consumer;
 /**
  * Long-run test behind -PguideSmoke -PguideAddons -PguideProduction. The first day is warm-up.
  * Geometry, bucket loads and residents are fixtures. The server produces all mobs and loot.
- * After setup only the existing controls and the output chests are touched. No time skips.
+ * The optional follow-up adds a second waiting cell and moves the observer there after
+ * one day of clearing tower chests. The decks and hoppers are never reset. No time skips.
  */
 public final class ProductionTrial implements Consumer<MinecraftClient> {
     private static final int DAY = 24_000;
@@ -62,21 +63,37 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
     private final boolean idle = Boolean.getBoolean("mcguide.idle");
     private final boolean unattended = idle || Boolean.getBoolean("mcguide.unattended");
     private final int period = Integer.getInteger("mcguide.period", 600);
-    private final Path log = FabricLoader.getInstance().getGameDir().resolve("production.jsonl");
+    private enum Phase {
+        BASELINE("production"), REOPEN("restart"), COLLECT("collect"), MOVE("move");
+        final String file;
+        Phase(String stem) { file = stem + ".jsonl"; }
+    }
+
+    private final boolean interventions = Boolean.getBoolean("mcguide.interventions");
+    private Phase phase = System.getProperty("mcguide.productionCopy") == null ? Phase.BASELINE : Phase.REOPEN;
+    private final Map<UUID, ReloadTrace> reloads = new LinkedHashMap<>();
     private final List<Farm> farms = new ArrayList<>();
     private volatile MinecraftServer target;
     private volatile boolean done;
     private boolean reported;
     private Throwable failure;
     private ServerWorld world;
-    private long start, age;
+    private long start, age, dayTime;
     private int tick = -1;
+
+    private boolean baseline() { return phase == Phase.BASELINE; }
+    private int position() { return phase == Phase.MOVE ? -26 : standZ; }
+    private boolean retained() { return (baseline() || phase == Phase.REOPEN) && unattended; }
 
     public ProductionTrial() {
         require(days >= 1 && days <= 60 && (period == 600 || period == 1200 || period == 2400), "Trial duration");
         require(standZ == 0 || standZ == -26, "Unknown waiting position");
         require(Set.of("both", "natural", "creeper").contains(towers), "Unknown tower selection");
         require(!idle || period == 600, "Idle trials have a fixed dry inspection interval");
+        if (interventions || !baseline()) {
+            require(!mirror && !idle && period == 600 && towers.equals("both"), "Follow-up settings");
+            require(interventions ? baseline() && standZ == 0 && unattended : days == 1, "Follow-up sequence");
+        }
         ServerTickEvents.END_SERVER_TICK.register(this::run);
     }
 
@@ -85,7 +102,8 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         if (!done || reported) return;
         reported = true;
         if (failure != null) throw new AssertionError("Trial aborted", failure);
-        System.out.println("MCGUIDE PRODUCTION PASS days=" + days);
+        if (interventions) System.out.println("MCGUIDE INTERVENTIONS PASS");
+        System.out.println(phase == Phase.REOPEN ? "MCGUIDE RESTART PASS" : "MCGUIDE PRODUCTION PASS days=" + days);
         mc.scheduleStop();
     }
 
@@ -93,43 +111,88 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         if (!valid) throw new AssertionError(reason);
     }
 
-    private void setup(MinecraftServer server) {
-        world = server.getOverworld();
-        server.setDifficulty(Difficulty.NORMAL, true);
+    private void waitingCell(int offset) {
         for (int y = 135; y <= 138; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
             if (x == 0 && z == 0 && (y == 136 || y == 137)) continue;
             var block = y == 138 ? Blocks.STONE : Blocks.GLASS;
-            world.setBlockState(new BlockPos(x, y, z + standZ), block.getDefaultState());
+            world.setBlockState(new BlockPos(x, y, z + offset), block.getDefaultState());
         }
-        server.getPlayerManager().getPlayerList().getFirst().teleport(world, .5, 136, standZ + .5, 0, 0);
+    }
+
+    private void setup(MinecraftServer server) {
+        world = server.getOverworld();
+        var player = server.getPlayerManager().getPlayerList().getFirst();
         if (!towers.equals("creeper")) farms.add(new Tower("natural", mirror ? -41 : 26));
         if (!towers.equals("natural")) farms.add(new Tower("creeper", mirror ? 26 : -41));
         farms.add(new Village("panic", mirror ? -40 : 40));
         farms.add(new Village("social", mirror ? 40 : -40));
-        var plans = new PlanFixture();
-        for (var farm : farms) {
-            plans.build(world, farm.id, farm.base);
-            farm.prepare();
+        if (!baseline()) {
+            require(world.getSeed() == 918236L && player.squaredDistanceTo(.5, 136, .5) < .01, "Unexpected source");
+            // Preserve the original decks, contents, creatures and time. Census before moving or collecting.
+            for (var farm : farms) {
+                if (farm instanceof Village village) village.findResidents();
+                farm.sample();
+            }
+            // Match both waiting cells before comparing positions. Prevent spawns on the unoccupied roof.
+            if (phase != Phase.MOVE) {
+                waitingCell(-26);
+                for (int z : new int[]{0, -26}) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+                    world.setBlockState(new BlockPos(dx, 139, z + dz), Blocks.GLASS.getDefaultState());
+            }
+            dayTime = world.getTimeOfDay();
+        } else {
+            server.setDifficulty(Difficulty.NORMAL, true);
+            waitingCell(standZ);
         }
-        world.setWeather((days + 2) * DAY, 0, false, false);
-        world.setTimeOfDay(0);
+        if (baseline() || position() != 0) player.teleport(world, .5, 136, position() + .5, 0, 0);
+        if (baseline()) {
+            var plans = new PlanFixture();
+            for (var farm : farms) {
+                plans.build(world, farm.id, farm.base);
+                farm.prepare();
+            }
+            world.setTimeOfDay(0);
+        }
+        if (baseline() || phase == Phase.REOPEN)
+            world.setWeather((days + (interventions ? 4 : 2)) * DAY, 0, false, false);
         age = world.getTime();
         start = System.nanoTime();
     }
 
+    // Creatures already move while the client is joining. Track the two decks before
+    // the first player action, so a reload cannot be mistaken for a recovery by moving.
+    private record ReloadTrace(String tower, String species, long seen, long landed) { }
+
+    private void observeReload(ServerWorld level) {
+        for (int left : new int[]{26, -41}) {
+            var box = new Box(left, 105, -4, left + 16, 138, 5);
+            for (var mob : level.getEntitiesByClass(HostileEntity.class, box, Entity::isAlive)) {
+                UUID id = mob.getUuid();
+                var trace = reloads.get(id);
+                if (trace == null && mob.getY() >= 135.9)
+                    reloads.put(id, new ReloadTrace(left > 0 ? "natural" : "creeper",
+                            Registries.ENTITY_TYPE.getId(mob.getType()).getPath(), level.getTime(), 0));
+                if (trace != null && trace.landed == 0 && mob.getY() < 110)
+                    reloads.put(id, new ReloadTrace(trace.tower, trace.species, trace.seen, level.getTime()));
+            }
+        }
+    }
+
     private void run(MinecraftServer server) {
-        if (target != server || done) return;
+        if (done) return;
         try {
+            if (phase == Phase.REOPEN && tick < 0) observeReload(server.getOverworld());
+            if (target != server) return;
             if (++tick == 0) setup(server);
             var speed = server.getTickManager();
             require(!speed.isSprinting() && !speed.isFrozen() && speed.getTickRate() == 20, "Tick pacing");
-            require(world.getTime() == age + tick && world.getTimeOfDay() == tick, "Clock discontinuity");
+            require(world.getTime() == age + tick && world.getTimeOfDay() == dayTime + tick, "Clock discontinuity");
             if (tick % 20 == 0) {
                 var players = server.getPlayerManager().getPlayerList();
                 var p = players.getFirst();
                 require(players.size() == 1 && p.isAlive() && p.getWorld() == world
                         && p.interactionManager.getGameMode() == GameMode.SURVIVAL
-                        && p.squaredDistanceTo(.5, 136, standZ + .5) < .01, "Waiting player moved");
+                        && p.squaredDistanceTo(.5, 136, position() + .5) < .01, "Waiting player moved");
                 var rules = world.getGameRules();
                 require(world.getDifficulty() == Difficulty.NORMAL && !world.isRaining()
                         && rules.getBoolean(GameRules.DO_DAYLIGHT_CYCLE)
@@ -141,7 +204,16 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
                 if (tick % 5 == 0) farm.sample();
             }
             if (tick % MINUTE == 0) record();
-            done = tick == (days + 1) * DAY;
+            if (tick == (baseline() ? (days + 1) * DAY : DAY)) {
+                if (interventions && phase != Phase.MOVE) {
+                    // Finish and open the next ledger on this same server tick, without unloading or advancing time.
+                    phase = baseline() ? Phase.COLLECT : Phase.MOVE;
+                    tick = 0;
+                    farms.clear();
+                    setup(server);
+                    record();
+                } else done = true;
+            }
         } catch (IOException | RuntimeException | AssertionError problem) {
             failure = problem;
             done = true;
@@ -151,23 +223,27 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
     private void record() throws IOException {
         long ms = (System.nanoTime() - start) / 1_000_000;
         // Clear the warm-up balance once even in the no-pickup trial.
-        boolean collect = tick > 0 && tick % 6000 == 0 && (!unattended || tick <= DAY);
+        boolean collect = !baseline() ? !retained() && tick % 6000 == 0
+                : tick > 0 && tick % 6000 == 0 && (!unattended || tick <= DAY);
         var row = new LinkedHashMap<String, Object>();
         row.put("tick", tick);
         row.put("age", world.getTime());
+        if (phase == Phase.REOPEN && tick == 0) row.put("during_join", reloads);
+        if (!baseline()) row.put("day_time", world.getTimeOfDay());
         row.put("elapsed_ms", ms);
-        row.put("days", days);
+        row.put("days", baseline() ? days : 1);
         row.put("mirror", mirror);
-        row.put("stand_z", standZ);
+        row.put("stand_z", position());
         row.put("towers", towers);
         row.put("idle", idle);
         row.put("period", period);
-        row.put("unattended", unattended);
+        row.put("unattended", retained());
         row.put("collect", collect);
-        for (var farm : farms) row.put(farm.id, farm.snapshot(collect));
+        for (var farm : farms) row.put(farm.id, farm.snapshot(collect && (baseline() || farm instanceof Tower)));
         var mode = tick == 0 ? StandardOpenOption.CREATE_NEW : StandardOpenOption.APPEND;
+        Path log = FabricLoader.getInstance().getGameDir().resolve(phase.file);
         Files.writeString(log, JSON.toJson(row) + "\n", mode);
-        if (tick % 6000 == 0) System.out.printf("MCGUIDE PRODUCTION tick=%d elapsed_ms=%d%n", tick, ms);
+        if (tick % 6000 == 0) System.out.printf("MCGUIDE PRODUCTION tick=%d elapsed_ms=%d phase=%s%n", tick, ms, phase);
     }
 
     private static void count(Map<String, Integer> items, ItemStack stack) {
@@ -181,7 +257,7 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         final Map<UUID, Integer> firstSeen = new HashMap<>();
         final Set<UUID> arrived = new HashSet<>();
         final Map<String, Integer> species = new TreeMap<>(), oldAlive = new TreeMap<>();
-        int live, oldest, maxAge;
+        int live, oldest, maxAge, initialLive;
 
         Farm(String id, BlockPos base, int left, int right, int z) {
             this.id = id;
@@ -199,7 +275,7 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         abstract void diagnostics(Map<String, Object> out);
 
         void observe(List<? extends Entity> entities, double height, double exit) {
-            live = oldest = 0;
+            live = oldest = initialLive = 0;
             oldAlive.clear();
             for (var entity : entities) {
                 var uuid = entity.getUuid();
@@ -211,6 +287,7 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
                 if (y < exit) arrived.add(uuid);
                 if (!entity.isAlive()) continue;
                 live++;
+                if (seen == 0) initialLive++;
                 oldest = Math.max(oldest, tick - seen);
                 if (tick - seen >= 2400)
                     oldAlive.merge(Registries.ENTITY_TYPE.getId(entity.getType()).getPath(), 1, Integer::sum);
@@ -250,6 +327,10 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
             fields.put("seen", species);
             fields.put("arrived", arrived.size());
             fields.put("alive", live);
+            if (!baseline()) {
+                fields.put("initial_alive", initialLive);
+                if (tick == 0) fields.put("initial_ids", firstSeen.keySet().stream().sorted().toList());
+            }
             fields.put("oldest_ticks", oldest);
             fields.put("old_alive", oldAlive);
             fields.put("max_age_ticks", maxAge);
@@ -343,6 +424,17 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
             lever = base.add(-6, 1, -2);
         }
 
+        void findResidents() {
+            var area = new Box(base).expand(10);
+            residents.addAll(world.getEntitiesByClass(VillagerEntity.class, area, Entity::isAlive));
+            require(residents.size() == size, "Missing villagers");
+            if (size == 3) {
+                var threats = world.getEntitiesByClass(ZombieEntity.class, area, Entity::hasCustomName);
+                require(threats.size() == 1, "Missing threat");
+                zombie = threats.getFirst();
+            }
+        }
+
         @Override void prepare() {
             if (size == 3) {
                 zombie = new ZombieEntity(world);
@@ -364,14 +456,14 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
             if (time == 1) rested.clear();
             if (size != 3) return;
             // Wait until after the first full night to allow the residents to claim beds.
-            if (!idle && tick > DAY && (time == 500 || time == 11_500)) {
+            if (!idle && (!baseline() || tick > DAY) && (time == 500 || time == 11_500)) {
                 var state = world.getBlockState(lever);
                 require(state.get(Properties.POWERED) == (time == 11_500), "Lever phase");
                 ((LeverBlock) state.getBlock()).togglePower(state, world, lever, null);
                 switches++;
             }
             if (time == 520 || time == 11_520) {
-                boolean raised = idle || tick < DAY || time == 11_520;
+                boolean raised = idle || (baseline() && tick < DAY) || time == 11_520;
                 for (int x = -2; x <= 2; x++) {
                     var shutter = world.getBlockState(base.add(x, 4, -4));
                     if (!shutter.isOf(Blocks.IRON_TRAPDOOR) || shutter.get(Properties.OPEN) != raised) shutterFaults++;

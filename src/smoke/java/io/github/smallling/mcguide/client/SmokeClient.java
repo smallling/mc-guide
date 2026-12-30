@@ -37,7 +37,8 @@ import java.util.UUID;
 
 /** Developer-only integration test. Uses a fresh, isolated superflat save and a local player. */
 public final class SmokeClient implements ClientModInitializer {
-    private final String world = "mcguide-qa-" + UUID.randomUUID();
+    private final String copy = System.getProperty("mcguide.productionCopy");
+    private final String world = copy == null ? "mcguide-qa-" + UUID.randomUUID() : copy;
     private boolean launched;
     private int ticks;
     private int frame;
@@ -59,6 +60,10 @@ public final class SmokeClient implements ClientModInitializer {
         if (!Boolean.getBoolean("mcguide.smoke") ||
                 !FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize().endsWith("guide-smoke"))
             throw new IllegalStateException("Only run via the dedicated Gradle task");
+        if (copy != null && (!production || !copy.matches("mcguide-qa-[a-f0-9-]{36}")
+                || !FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize().getParent()
+                        .getFileName().toString().startsWith("restart-")))
+            throw new IllegalStateException("Only reopen a disposable copy of a production trial");
         if (Boolean.getBoolean("mcguide.campaign") || Boolean.getBoolean("mcguide.randomcampaign")) {
             new CampaignAudit().register();
             return;
@@ -115,7 +120,11 @@ public final class SmokeClient implements ClientModInitializer {
             mc.options.getMaxFps().setValue(production ? 10 : 30);
             mc.options.getGuiScale().setValue(2);
             mc.onResolutionChanged();
-            if (rejoin == null || !rejoin.reopen(mc)) createWorld(mc, world);
+            if (copy != null) {
+                mc.createIntegratedServerLoader().start(copy, () -> {
+                    throw new AssertionError("Could not reopen the trial copy");
+                });
+            } else if (rejoin == null || !rejoin.reopen(mc)) createWorld(mc, world);
             return;
         }
         if (rejoin != null) {

@@ -38,7 +38,7 @@ def counts(table, source):
     return Counter(table)
 
 
-def check_farm(name, current, previous, tick, collect, period, idle):
+def check_farm(name, current, previous, tick, collect, period, idle, *, restart=False):
     tag = f"{name} @ {tick}"
     chest, removed, hopper, seen = (counts(current[k], tag + "/" + k)
                                     for k in ("chest", "removed", "hopper", "seen"))
@@ -58,9 +58,9 @@ def check_farm(name, current, previous, tick, collect, period, idle):
         old = counts(current["old_alive"], tag + "/old_alive")
         require(old <= seen and old.total() <= current["alive"]
                 and bool(old) == (current["oldest_ticks"] >= 2400), f"{tag}: late observations")
-    if not previous:
+    if not previous and not restart:
         require(not (chest or hopper or seen), f"{tag}: nonempty initial state")
-    else:
+    if previous:
         require(Counter(previous["chest"]) - Counter(previous["removed"]) <= chest,
                 f"{tag}: unexplained inventory loss")
         require(Counter(previous["seen"]) <= seen and arrived >= previous["arrived"]
@@ -75,7 +75,8 @@ def check_farm(name, current, previous, tick, collect, period, idle):
                 f"{tag}: invalid night")
         full = (previous["full_nights"] if previous else 0) + (tick % DAY == 0 and slept == VILLAGES[name])
         require(number(current["full_nights"], "full_nights") == full, f"{tag}: bad night count")
-        switches = sum(max(0, (tick - t) // DAY) for t in (500, 11500)) if name == "panic" and not idle else 0
+        active_tick = tick + DAY if restart else tick
+        switches = sum(max(0, (active_tick - t) // DAY) for t in (500, 11500)) if name == "panic" and not idle else 0
         require(number(current["switches"], "switches") == switches, f"{tag}: incorrect lever timing")
         metrics = ("shutter_faults",)
     else:
