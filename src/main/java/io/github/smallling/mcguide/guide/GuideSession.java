@@ -3,6 +3,7 @@ package io.github.smallling.mcguide.guide;
 import java.util.Optional;
 import static io.github.smallling.mcguide.guide.Step.Choice;
 import static io.github.smallling.mcguide.guide.Profile.Mark;
+import static io.github.smallling.mcguide.guide.Safety.DropRisk;
 
 /** One session per connection. All mutation happens on the client thread. */
 public final class GuideSession {
@@ -18,7 +19,7 @@ public final class GuideSession {
     private Observation last;
     private Observation beforeDeath;
     private boolean dead, recovering, reclaim, refitting;
-    private boolean fireBeforeDeath, recoveryFire;
+    private DropRisk riskBeforeDeath = DropRisk.UNKNOWN, recoveryRisk = DropRisk.UNKNOWN;
     // Session only. A second loss on the way back should not erase the first location.
     private String deathPlace = "", earlierPlace = "";
     private Step alert, normal;
@@ -52,7 +53,7 @@ public final class GuideSession {
         if (!dead) {
             beforeDeath = last;
             // The final live tick can warn about fire, but cannot identify the cause of death.
-            fireBeforeDeath = safety.wasBurning();
+            riskBeforeDeath = safety.dropRisk();
         }
         dead = true;
         alert = normal = null;
@@ -64,7 +65,8 @@ public final class GuideSession {
     }
 
     private void finishRecovery() {
-        recovering = reclaim = refitting = recoveryFire = false;
+        recovering = reclaim = refitting = false;
+        recoveryRisk = DropRisk.UNKNOWN;
         deathPlace = earlierPlace = "";
     }
 
@@ -109,7 +111,7 @@ public final class GuideSession {
                 if (!deathPlace.isBlank() && !deathPlace.equals(location)) earlierPlace = deathPlace;
                 if (earlierPlace.equals(location)) earlierPlace = "";
                 deathPlace = location;
-                recoveryFire = fireBeforeDeath;
+                recoveryRisk = riskBeforeDeath;
                 recovering = true;
                 reclaim = refitting = false;
             }
@@ -234,24 +236,18 @@ public final class GuideSession {
         if (dead || last == null) return null;
         if (alert != null) return profile.alerts() ? alert : null;
         if (profile.goal() == Goal.FREE) return null;
-        if (recovering) {
-            String place = deathPlace.isBlank() ? "死亡位置未确认" : "死亡地点 " + deathPlace;
-            if (!earlierPlace.isBlank()) place += "。较早一次在" + earlierPlace;
-            String risk = recoveryFire ? "此前着火" : "";
-            if (reclaim) return Step.of("recover.travel", "取回物品",
-                    recoveryFire ? "先检查上方和脚下的火源" : "确认路线后再出发", risk,
-                    place, recoveryFire
-                            ? "备好食物和不燃方块。先隔断流来的熔岩，物品可能已烧毁。"
-                            : "带上食物和装备，过桥先清怪、补护栏。掉落物可能已经消失，确认安全再靠近。",
-                    "取回后选择接续目标。").with(Choice.RESUME, Choice.REFIT).as(Step.Tone.RECOVERY);
-            return Step.of("recover.choose", "重生恢复", "取回物品，还是就地补给？", risk,
-                    "重生后随身物资变少了。", place + (recoveryFire
-                            ? "。这次倒下前仍在燃烧，物品可能已烧毁。危险时先补给。"
-                            : "。不能确定物品是否仍在，请先评估路线。"),
-                    "过去达成的里程碑仍然保留。").with(Choice.RECLAIM, Choice.REFIT, Choice.RESUME)
-                    .as(Step.Tone.RECOVERY);
-        }
-        return normal;
+        return recovering ? recoveryStep() : normal;
+    }
+
+    private Step recoveryStep() {
+        String place = deathPlace.isBlank() ? "死亡位置未确认" : "死亡地点 " + deathPlace;
+        if (!earlierPlace.isBlank()) place += "。较早一次在" + earlierPlace;
+        if (!reclaim) return Step.of("recover.choose", "重生恢复", "取回物品，还是就地补给？", recoveryRisk.label,
+                "重生后随身物资变少了。", place + "。" + recoveryRisk.warning, "过去达成的里程碑仍然保留。")
+                .with(Choice.RECLAIM, Choice.REFIT, Choice.RESUME).as(Step.Tone.RECOVERY);
+        return Step.of("recover.travel", "取回物品", recoveryRisk.action, recoveryRisk.label,
+                place, recoveryRisk.how, "取回后选择接续目标。")
+                .with(Choice.RESUME, Choice.REFIT).as(Step.Tone.RECOVERY);
     }
 
     public Step visible() {

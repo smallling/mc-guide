@@ -70,8 +70,29 @@ public final class Safety {
         return warning;
     }
 
-    boolean wasBurning() {
-        return last != null && last.burning();
+    enum DropRisk {
+        UNKNOWN("", "不能确定物品是否仍在，请先评估路线。", "确认路线后再出发",
+                "带上食物和装备，过桥先清怪、补护栏。掉落物可能已经消失，确认安全再靠近。"),
+        FIRE("此前着火", "这次倒下前仍在燃烧，物品可能已烧毁。危险时先补给。", "先检查上方和脚下的火源",
+                "带上食物和盾牌，用不燃方块搭掩体。躲开攻击、扑灭地火再靠近，物品可能已烧毁。"),
+        LAVA("此前接触熔岩", "倒下前接触过熔岩，物品可能已烧毁。别直接跳下去。", "停在岸边，先找安全的退路",
+                "用不燃方块补路和护栏，遇到流动的熔岩先隔断。物品可能已烧毁，别冒险下潜。");
+
+        final String label, warning, action, how;
+
+        DropRisk(String label, String warning, String action, String how) {
+            this.label = label;
+            this.warning = warning;
+            this.action = action;
+            this.how = how;
+        }
+    }
+
+    // Only the last live sample counts. A warning can outlast contact with its source.
+    DropRisk dropRisk() {
+        if (last == null) return DropRisk.UNKNOWN;
+        if (last.inLava()) return DropRisk.LAVA;
+        return last.burning() ? DropRisk.FIRE : DropRisk.UNKNOWN;
     }
 
     boolean lowHealth() {

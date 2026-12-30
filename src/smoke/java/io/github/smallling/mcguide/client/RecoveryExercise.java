@@ -56,6 +56,7 @@ final class RecoveryExercise {
             case 1716, 1858 -> mc.player.getInventory().count(Items.STONE_PICKAXE) != 1;
             case 1815 -> mc.player.getInventory().count(Items.WARPED_STEM) != 1;
             case 1835 -> mc.player.getInventory().count(Items.WOODEN_PICKAXE) != 1;
+            case 1905 -> !mc.player.isInLava();
             default -> false;
         };
         if (pending) {
@@ -129,8 +130,9 @@ final class RecoveryExercise {
                 capture(mc, "r04-loss");
                 click(mc, "取回物品");
                 detail(mc, "recover.travel");
-                if (!((GuideScreen) mc.currentScreen).currentStep().how().contains("物品可能已烧毁"))
-                    throw new AssertionError("Uncertain drops not explained");
+                var how = ((GuideScreen) mc.currentScreen).currentStep().how();
+                if (!how.contains("物品可能已烧毁") || !how.contains("掩体") || how.contains("熔岩"))
+                    throw new AssertionError("Unexpected advice for fire on solid ground: " + how);
             }
             case 442 -> {
                 capture(mc, "r04-fire-risk");
@@ -329,6 +331,35 @@ final class RecoveryExercise {
             case 1905 -> {
                 hint("iron.mine");
                 System.out.println("MCGUIDE RECOVERY NETHER REFIT PASS");
+                move(mc, 124);
+                var server = mc.getServer();
+                server.execute(() -> {
+                    server.getPlayerManager().getPlayerList().getFirst().setHealth(20);
+                    server.getOverworld().setBlockState(new BlockPos(124, 80, 0), Blocks.LAVA.getDefaultState());
+                });
+            }
+            case 1912 -> {
+                hint("danger.lava");
+                kill(mc, false);
+            }
+            case 1952 -> {
+                hint("recover.choose");
+                if (!GuideClient.currentHint().count().equals("此前接触熔岩"))
+                    throw new AssertionError("No lava contact on recovery");
+                pressG();
+            }
+            case 1961 -> {
+                detail(mc, "recover.choose");
+                capture(mc, "r16-lava-loss");
+                click(mc, "取回物品");
+            }
+            case 1970 -> {
+                detail(mc, "recover.travel");
+                var step = ((GuideScreen) mc.currentScreen).currentStep();
+                if (!step.how().contains("别冒险下潜") || !step.action().contains("退路"))
+                    throw new AssertionError("Missing advice for lava: " + step);
+                capture(mc, "r17-lava-risk");
+                System.out.println("MCGUIDE RECOVERY LAVA RISK PASS");
                 System.out.println("MCGUIDE RECOVERY PASS");
                 mc.scheduleStop();
             }

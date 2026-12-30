@@ -276,7 +276,8 @@ class SessionTest {
         session.choose(Choice.RECLAIM);
         assertEquals("recover.travel", session.visible().id());
         assertTrue(session.visible().action().contains("上方"));
-        assertTrue(session.visible().how().contains("隔断"));
+        assertTrue(session.visible().how().contains("掩体"));
+        assertFalse(session.visible().how().contains("熔岩"));
         session.choose(Choice.RESUME);
         s.add(MINE_IRON, FOOD).update();
         session.tick(fire);
@@ -287,6 +288,42 @@ class SessionTest {
         assertEquals("", session.visible().count());
         session.choose(Choice.RECLAIM);
         assertEquals("确认路线后再出发", session.visible().action());
+    }
+
+    @Test void lavaContactPersistsForTheLossEvenAfterDimensionChangeAndHiddenCoordinates() {
+        s.add(MINE_IRON, FOOD).update();
+        session.tick(new Safety.Vitals(2, 20, 300, 300, false, true, false, true));
+        session.die();
+        session.die();
+        session.changeDimension();
+        session.update(s.clear().state(), Optional.of("下界 12 64 0"));
+        assertEquals("此前接触熔岩", session.visible().count());
+        assertTrue(session.visible().how().contains("可能已烧毁"));
+        session.choose(Choice.RECLAIM);
+        session.forgetDeathLocations();
+        var advice = session.visible();
+        assertEquals("死亡位置未确认", advice.why());
+        assertTrue(advice.action().contains("退路"));
+        assertTrue(advice.how().contains("隔断"));
+        // An unrelated second loss must not inherit the first one's hazard.
+        loseAt("主世界 8 65 2");
+        assertEquals("", session.visible().count());
+    }
+
+    @Test void touchingLavaWithoutBurningAndBurningOnDryGroundAreDistinct() {
+        var contact = new Safety.Vitals(3, 20, 300, 300, false, false, false, true);
+        s.add(FOOD).update();
+        session.tick(contact);
+        session.die();
+        assertEquals("此前接触熔岩", s.clear().update().count());
+        session.choose(Choice.RESUME);
+        s.add(FOOD).update();
+        session.tick(contact);
+        session.tick(new Safety.Vitals(2, 20, 300, 300, false, true));
+        session.die();
+        assertEquals("此前着火", s.clear().update().count());
+        session.choose(Choice.RECLAIM);
+        assertTrue(session.visible().how().contains("盾牌"));
     }
 
     private void loseAt(String location) {
