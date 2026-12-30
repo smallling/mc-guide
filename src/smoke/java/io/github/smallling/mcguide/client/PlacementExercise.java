@@ -211,8 +211,19 @@ final class PlacementExercise {
                 });
                 inventory(mc, new ItemStack(Items.OBSIDIAN, 11));
             }
+            case 24 -> {
+                // The fixture exchanged the entire search stack for obsidian.
+                // This is neither a fresh launch nor proof that the eyes are lost.
+                expect("eyes.recheck", "随身 0/1");
+                pressG();
+            }
+            case 32 -> {
+                click(mc, "重新备料");
+                dismiss(mc);
+            }
             case 40 -> {
                 expect("portal.build");
+                System.out.println("MCGUIDE PLACEMENTS EYE RECHECK PASS");
                 use(mc, pad);
             }
             case 72 -> {

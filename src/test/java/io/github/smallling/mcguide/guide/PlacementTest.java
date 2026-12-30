@@ -51,6 +51,17 @@ final class PlacementTest {
         assertEquals("珍珠 1/2", s.session.detail().count());
     }
 
+    @Test void resupplyFromTheLastSearchEyeCanLeadBackToPortalConstruction() {
+        s.add(ENDER_EYE);
+        assertEquals("eyes.trace", s.id());
+        s.clear().add(OBSIDIAN, 11);
+        assertEquals("eyes.recheck", s.id());
+        s.session.choose(Choice.RESUPPLY);
+        assertEquals("portal.build", s.id());
+        s.clear().add(OBSIDIAN, 10);
+        assertEquals("portal.building", changes(1, 0));
+    }
+
     @Test void unconfirmedLossOfTheOnlyEyeIsNeitherALaunchNorAReasonToRestart() {
         s.add(ENDER_EYE);
         assertEquals("eyes.trace", s.id());
