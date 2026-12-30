@@ -240,7 +240,7 @@ public final class GuideClient {
         String dim = global.dimension().equals(World.OVERWORLD) ? "主世界" :
                 global.dimension().equals(World.NETHER) ? "下界" :
                 global.dimension().equals(World.END) ? "末地" : global.dimension().getValue().toString();
-        return "上次死亡在" + dim + " " + pos.toShortString();
+        return dim + " " + pos.toShortString();
     }
 
     private void render(DrawContext ctx, MinecraftClient mc, boolean furnace) {

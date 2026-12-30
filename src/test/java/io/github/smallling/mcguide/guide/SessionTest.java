@@ -253,6 +253,78 @@ class SessionTest {
         assertEquals("确认路线后再出发", session.visible().action());
     }
 
+    private void loseAt(String location) {
+        s.add(FOOD, SHIELD).update();
+        session.die();
+        session.die();
+        session.changeDimension();
+        session.update(s.clear().state(), Optional.ofNullable(location));
+        assertEquals("recover.choose", session.visible().id());
+    }
+
+    @Test void aSecondLossKeepsBothLocationsWhileRecoveringAndRefitting() {
+        String forest = "下界 -196, 33, 14";
+        String bridge = "下界 -160, 30, 69";
+        session.select(Goal.BUILD);
+        loseAt(forest);
+        session.choose(Choice.RECLAIM);
+        loseAt(bridge);
+        String how = session.detail().how();
+        assertTrue(how.contains(bridge) && how.indexOf(forest) > how.indexOf(bridge));
+        session.choose(Choice.REFIT);
+        assertEquals("wood.log", s.id());
+        assertTrue(session.detail().choices().containsAll(java.util.List.of(Choice.RECLAIM, Choice.RESUME)));
+        session.choose(Choice.RECLAIM);
+        assertEquals("recover.travel", session.visible().id());
+        assertTrue(session.detail().why().contains(forest));
+        assertTrue(session.detail().why().contains(bridge));
+        loseAt("主世界 42, 67, 9");
+        assertFalse(session.detail().how().contains(forest));
+        assertTrue(session.detail().how().contains(bridge));
+        session.choose(Choice.RESUME);
+        assertEquals("build.plan", s.id());
+        loseAt("末地 34, 61, 29");
+        assertFalse(session.detail().how().contains("主世界"));
+        assertFalse(session.detail().how().contains(bridge));
+    }
+
+    @Test void aDeathWithoutFurtherLossCannotEraseOrReplaceAnActiveRoute() {
+        loseAt("下界 10, 62, 4");
+        session.choose(Choice.RECLAIM);
+        var travel = session.detail();
+        session.die(); // empty handed
+        session.update(s.state(), Optional.of("主世界 41, 69, 2"));
+        assertEquals(travel, session.detail());
+        s.add(SHIELD).update();
+        session.tick(new Safety.Vitals(2, 18, 300, 300, false, true));
+        session.die(); // keepInventory
+        session.update(s.state(), Optional.of("主世界 40, 67, 2"));
+        assertEquals(travel, session.detail());
+        session.choose(Choice.REFIT);
+        s.add(MINE_DIAMOND).update();
+        assertFalse(session.interrupted());
+        loseAt("主世界 39, 67, 2");
+        assertFalse(session.detail().how().contains("下界"));
+    }
+
+    @Test void unknownAndRepeatedLocationsStayDistinctFromOlderRecords() {
+        String village = "主世界 1, 70, 2";
+        loseAt(village);
+        loseAt(village);
+        assertFalse(session.detail().how().contains("较早"));
+        loseAt(null);
+        assertTrue(session.detail().how().contains("位置未确认"));
+        assertTrue(session.detail().how().contains("较早一次在" + village));
+        GuideSession rejoined = new GuideSession(s.profile);
+        rejoined.update(s.state(), Optional.of(village));
+        assertFalse(rejoined.interrupted());
+        session.select(Goal.MINING);
+        loseAt(null);
+        assertFalse(session.detail().how().contains(village));
+        session.choose(Choice.REFIT);
+        assertFalse(session.detail().choices().contains(Choice.RECLAIM));
+    }
+
     @Test void bothDeathRulesAndHistory() {
         s.add(MINE_IRON, MINE_DIAMOND, FOOD, SHIELD);
         s.session.select(Goal.MINING);

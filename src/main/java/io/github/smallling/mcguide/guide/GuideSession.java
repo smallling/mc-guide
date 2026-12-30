@@ -18,8 +18,9 @@ public final class GuideSession {
     private Observation last;
     private Observation beforeDeath;
     private boolean dead, recovering, reclaim, refitting;
-    private boolean fireBeforeDeath;
-    private String deathPlace = "";
+    private boolean fireBeforeDeath, recoveryFire;
+    // Session only. A second loss on the way back should not erase the first location.
+    private String deathPlace = "", earlierPlace = "";
     private Step alert, normal;
     private long tick, since, snoozeUntil;
     private String snoozed = "";
@@ -56,11 +57,15 @@ public final class GuideSession {
         dead = true;
         alert = normal = null;
         safety.reset();
-        recovering = reclaim = refitting = false;
         route.leaveArea();
         route.leaveBuildSite();
         route.followingEye = route.checkEyes = route.checkObsidian = false;
         route.nightCooldown = 0;
+    }
+
+    private void finishRecovery() {
+        recovering = reclaim = refitting = recoveryFire = false;
+        deathPlace = earlierPlace = "";
     }
 
     public void leaveArea() { route.leaveArea(); }
@@ -89,9 +94,18 @@ public final class GuideSession {
         }
         if (dead) {
             dead = false;
-            recovering = profile.goal() != Goal.FREE && beforeDeath != null && (now.occupiedSlots() < beforeDeath.occupiedSlots()
-                    || beforeDeath.has(Kind.MINE_DIAMOND) && !now.has(Kind.MINE_DIAMOND));
-            deathPlace = lastDeath.orElse("");
+            // Empty-handed and keep-inventory deaths leave an unfinished recovery intact.
+            if (profile.goal() == Goal.FREE) finishRecovery();
+            else if (beforeDeath != null && (now.occupiedSlots() < beforeDeath.occupiedSlots()
+                    || beforeDeath.has(Kind.MINE_DIAMOND) && !now.has(Kind.MINE_DIAMOND))) {
+                String location = lastDeath.orElse("");
+                if (!deathPlace.isBlank() && !deathPlace.equals(location)) earlierPlace = deathPlace;
+                if (earlierPlace.equals(location)) earlierPlace = "";
+                deathPlace = location;
+                recoveryFire = fireBeforeDeath;
+                recovering = true;
+                reclaim = refitting = false;
+            }
             beforeDeath = null;
         }
         if (now.time() < 11000 && last != null && last.time() >= 11000) route.settled = false;
@@ -180,7 +194,7 @@ public final class GuideSession {
 
     private void recalculate(boolean force) {
         if (last == null) return;
-        if (refitting && last.has(Kind.MINE_DIAMOND)) refitting = false;
+        if (refitting && last.has(Kind.MINE_DIAMOND)) finishRecovery();
         Step next = refitting ? Guide.suggestFor(last, profile, route, Goal.MINING)
                 : Guide.suggest(last, profile, route);
         if (next != null && (next.id().equals("craft.ender_eye") || next.id().equals("craft.blaze_powder")
@@ -193,6 +207,7 @@ public final class GuideSession {
         }
         if (refitting && next != null) {
             var choices = new java.util.ArrayList<>(next.choices());
+            if (!deathPlace.isBlank() || !earlierPlace.isBlank()) choices.add(Choice.RECLAIM);
             choices.add(Choice.RESUME);
             next = next.with(choices.toArray(Choice[]::new)).as(Step.Tone.RECOVERY);
         }
@@ -213,17 +228,18 @@ public final class GuideSession {
         if (alert != null) return profile.alerts() ? alert : null;
         if (profile.goal() == Goal.FREE) return null;
         if (recovering) {
-            String place = deathPlace.isBlank() ? "死亡位置未确认" : deathPlace;
-            String risk = fireBeforeDeath ? "此前着火" : "";
+            String place = deathPlace.isBlank() ? "死亡位置未确认" : "死亡地点 " + deathPlace;
+            if (!earlierPlace.isBlank()) place += "。较早一次在" + earlierPlace;
+            String risk = recoveryFire ? "此前着火" : "";
             if (reclaim) return Step.of("recover.travel", "取回物品",
-                    fireBeforeDeath ? "先检查上方和脚下的火源" : "确认路线后再出发", risk,
-                    place, fireBeforeDeath
+                    recoveryFire ? "先检查上方和脚下的火源" : "确认路线后再出发", risk,
+                    place, recoveryFire
                             ? "备好食物和不燃方块。先隔断流来的熔岩，物品可能已烧毁。"
-                            : "先准备食物和必要装备。掉落物可能已经消失，确认安全再靠近。",
+                            : "带上食物和装备，过桥先清怪、补护栏。掉落物可能已经消失，确认安全再靠近。",
                     "取回后选择接续目标。").with(Choice.RESUME, Choice.REFIT).as(Step.Tone.RECOVERY);
             return Step.of("recover.choose", "重生恢复", "取回物品，还是就地补给？", risk,
-                    "重生后随身物资变少了。", place + (fireBeforeDeath
-                            ? "。倒下前仍在燃烧，物品可能已烧毁。路线危险时可先就地补给。"
+                    "重生后随身物资变少了。", place + (recoveryFire
+                            ? "。这次倒下前仍在燃烧，物品可能已烧毁。危险时先补给。"
                             : "。不能确定物品是否仍在，请先评估路线。"),
                     "过去达成的里程碑仍然保留。").with(Choice.RECLAIM, Choice.REFIT, Choice.RESUME)
                     .as(Step.Tone.RECOVERY);
@@ -247,7 +263,7 @@ public final class GuideSession {
     public void select(Goal goal) {
         profile.select(goal);
         route.changeGoal();
-        recovering = reclaim = refitting = false;
+        finishRecovery();
         resetPrompt();
     }
 
@@ -308,9 +324,14 @@ public final class GuideSession {
                 route.furnace = route.checkFurnace = route.otherSmelt = false;
                 route.makeFurnace = true;
             }
-            case RECLAIM -> reclaim = true;
+            case RECLAIM -> {
+                if (recovering || refitting) {
+                    recovering = reclaim = true;
+                    refitting = false;
+                }
+            }
             case REFIT -> { recovering = reclaim = false; refitting = true; }
-            case RESUME -> recovering = reclaim = refitting = false;
+            case RESUME -> finishRecovery();
             case PORTAL -> { route.portal = true; route.building = false; }
             case FRAME -> { route.frame = true; route.building = false; }
             case CAST -> { route.cast = true; route.building = route.mine = false; }

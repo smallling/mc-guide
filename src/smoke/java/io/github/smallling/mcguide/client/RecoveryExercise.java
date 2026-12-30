@@ -42,6 +42,8 @@ final class RecoveryExercise {
             case 13 -> !mc.player.getInventory().getStack(0).isOf(Items.STONE_PICKAXE);
             case 33, 360 -> !mc.player.isOnFire();
             case 53, 442 -> !mc.player.getInventory().getStack(0).isOf(Items.IRON_PICKAXE);
+            case 1460 -> mc.player.getBlockX() != 64;
+            case 1540 -> mc.player.getBlockX() != 80 || mc.player.getInventory().count(Items.STONE_PICKAXE) != 1;
             default -> false;
         };
         if (pending) {
@@ -167,6 +169,52 @@ final class RecoveryExercise {
             case 1460 -> {
                 hint("night.shelter");
                 System.out.println("MCGUIDE DUSK PASS opening=2 exposedAgain=true");
+                move(mc, 64);
+            }
+            // Reproduce losing a second kit while trying to recover the first one.
+            case 1480 -> kill(mc, false);
+            case 1520 -> {
+                hint("recover.choose");
+                pressG();
+            }
+            case 1530 -> {
+                click(mc, "取回物品");
+                detail(mc, "recover.travel");
+                if (!((GuideScreen) mc.currentScreen).currentStep().why().contains("64, 80, 0"))
+                    throw new AssertionError("Missing first recovery location");
+                dismiss(mc);
+            }
+            case 1540 -> {
+                inventory(mc, new ItemStack(Items.STONE_PICKAXE));
+                move(mc, 80);
+            }
+            case 1565 -> kill(mc, false);
+            case 1610 -> {
+                hint("recover.choose");
+                if (!mc.player.getLastDeathPos().orElseThrow().pos().equals(new BlockPos(80, 80, 0)))
+                    throw new AssertionError("Second location not synchronized");
+                pressG();
+            }
+            case 1620 -> {
+                detail(mc, "recover.choose");
+                capture(mc, "r06-repeat");
+                click(mc, "就地补给");
+            }
+            case 1630 -> {
+                capture(mc, "r07-refit");
+                click(mc, "取回物品");
+            }
+            case 1640 -> {
+                detail(mc, "recover.travel");
+                String sites = ((GuideScreen) mc.currentScreen).currentStep().why();
+                if (!sites.contains("80, 80, 0") || sites.indexOf("64, 80, 0") <= sites.indexOf("80, 80, 0")
+                        || sites.contains("48, 80, 0"))
+                    throw new AssertionError("Incorrect recovery history " + sites);
+                capture(mc, "r08-return");
+                click(mc, "接续目标");
+                if (((GuideScreen) mc.currentScreen).currentStep().id().startsWith("recover."))
+                    throw new AssertionError("Recovery still active");
+                System.out.println("MCGUIDE RECOVERY SECOND LOSS PASS");
                 System.out.println("MCGUIDE RECOVERY PASS");
                 mc.scheduleStop();
             }
@@ -192,15 +240,19 @@ final class RecoveryExercise {
     }
 
     private static void move(MinecraftClient mc) {
+        move(mc, 48);
+    }
+
+    private static void move(MinecraftClient mc, int xPos) {
         var server = mc.getServer();
         server.execute(() -> {
             var world = server.getOverworld();
             var player = server.getPlayerManager().getPlayerList().getFirst();
             // Keep dropped items far enough from the spawn point to avoid an accidental pickup.
-            var base = new BlockPos(48, 80, 0);
+            var base = new BlockPos(xPos, 80, 0);
             for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++)
                 world.setBlockState(base.add(x, -1, z), Blocks.STONE.getDefaultState());
-            player.teleport(world, 48.5, 80, .5, 0, 0);
+            player.teleport(world, xPos + .5, 80, .5, 0, 0);
         });
     }
 

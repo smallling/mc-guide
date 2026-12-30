@@ -181,7 +181,7 @@ final class Adventure {
         if (!r.fortress && !r.freshFortress) return step("nether.fortress",
                 p.knows(Mark.FORTRESS) ? "确认是否已到下界要塞" : "寻找深色下界砖桥廊",
                 "烈焰粉 " + available + "/" + target,
-                "烈焰人通常在下界要塞内出现。", "每段路留标记。绕过熔岩海，在可见范围内寻找下界砖结构，别把堡垒遗迹当成要塞。",
+                "烈焰人通常在下界要塞内出现。", "每段路留标记，绕过熔岩海。过桥先清怪、补护栏。找深色下界砖桥廊，别把堡垒遗迹当成要塞。",
                 "找到要塞后先建立有遮挡的退路。").with(Choice.FORTRESS, Choice.RETURN);
         Formula recipe = s.recipes().get(BLAZE_POWDER);
         if (recipe == null || !recipe.needs(1).equals(java.util.Map.of(BLAZE_ROD, 1))) return craft.unknown(BLAZE_POWDER);
