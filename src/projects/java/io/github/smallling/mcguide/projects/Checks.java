@@ -6,17 +6,40 @@ import java.util.Locale;
 final class Checks {
     private Checks() {}
 
-    static String distance(boolean spawner, double near, Double far, Double exit) {
+    static String distance(boolean spawner, double near, Double far, Double exit, boolean shared) {
         if (spawner) return near >= 16 ? "靠近普通刷怪笼，站到 16 格内" : "在默认激活距离内，观察笼子";
+        String issue = towerRangeIssue(near, far, exit);
+        if (!issue.isEmpty()) return issue;
+        return shared ? "你的站位合适，确认队友也离平台超过 24 格" : "你与标记点的距离合适，再查光照";
+    }
+
+    private static String towerRangeIssue(double near, Double far, Double exit) {
         if (near <= 24 || far != null && far <= 24) return "远离平台，最近点要超过 24 格";
         if (near > 128 || far != null && far > 128) return "靠近平台，最远点别超过 128 格";
         if (exit != null && exit > 128) return "收尾区太远，调整站位";
+        if (far != null && far < near) return "远端比最近点近，请按当前站位重标";
         if (far == null || exit == null) return "再核对最远点和收尾区";
-        return "标记点距离合适，再查光照和生成";
+        return "";
+    }
+
+    // Only a comparison the player can try. We cannot diagnose a spider from distance alone.
+    static String towerTrial(Project project, boolean xp, Double near, Double far, Double exit) {
+        if (!project.id().equals("natural") || xp || near == null || !towerRangeIssue(near, far, exit).isEmpty())
+            return "";
+        return near <= 32 ? "若蜘蛛贴墙，试退到距平台 32 格外，等时比较进箱量"
+                : "远处的怪可能消失，保持冲水间隔，等时比较进箱量";
     }
 
     static String format(Double number) {
-        return number == null ? "未标记" : String.format(Locale.ROOT, "%.1f 格", number);
+        if (number == null) return "未标记";
+        // One decimal place alone would show 24.0 on both sides of the spawn exclusion radius.
+        long rounded = Math.round(number * 10);
+        if (rounded == 160 || rounded == 240 || rounded == 320 || rounded == 1280) {
+            long edge = rounded / 10;
+            if (number < edge) return "略小于 " + edge + " 格";
+            if (number > edge) return "略大于 " + edge + " 格";
+        }
+        return String.format(Locale.ROOT, "%.1f 格", number);
     }
 
     static int signalFor64(int total, int slots) {

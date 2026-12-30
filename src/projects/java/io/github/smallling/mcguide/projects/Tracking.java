@@ -74,7 +74,9 @@ final class Tracking implements GuideOverlay {
         near = distance(mc, site.origin, project.spawner() ? .5 : 1);
         far = distance(mc, site.far, 1);
         exit = distance(mc, site.exit, 1);
-        distance = near == null ? "" : Checks.distance(project.spawner(), near, far, exit);
+        // The player list indicates a shared world, never the other players' positions or game modes.
+        boolean shared = mc.getNetworkHandler() != null && mc.getNetworkHandler().getPlayerList().size() > 1;
+        distance = near == null ? "" : Checks.distance(project.spawner(), near, far, exit, shared);
         if (!project.spawner()) {
             String light = SiteReader.localLight(mc, site.origin);
             if (!light.isEmpty()) reading = light;

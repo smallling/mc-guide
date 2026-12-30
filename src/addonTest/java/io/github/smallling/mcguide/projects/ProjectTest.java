@@ -98,12 +98,52 @@ class ProjectTest {
     }
 
     @Test void spawnersAndNaturalSpawnsGiveOppositeAdviceAtTwentyBlocks() {
-        assertTrue(Checks.distance(true, 20, null, null).startsWith("靠近"));
-        assertTrue(Checks.distance(false, 20, null, null).startsWith("远离"));
-        assertTrue(Checks.distance(false, 24, null, null).startsWith("远离"));
-        assertTrue(Checks.distance(false, 25, 129d, null).startsWith("靠近"));
-        assertTrue(Checks.distance(false, 25, 60d, 130d).contains("收尾区太远"));
+        assertTrue(Checks.distance(true, 20, null, null, false).startsWith("靠近"));
+        assertTrue(Checks.distance(false, 20, null, null, false).startsWith("远离"));
+        assertTrue(Checks.distance(false, 24, null, null, false).startsWith("远离"));
+        assertTrue(Checks.distance(false, 25, 129d, null, false).startsWith("靠近"));
+        assertTrue(Checks.distance(false, 25, 60d, 130d, false).contains("收尾区太远"));
         assertEquals(13, new Pos(0, 0, 0).distance(3.5, 5, 12.5, 1), 0.001);
+    }
+
+    @Test void rangeDisplayKeepsEachSideOfARoundedBoundaryDistinct() {
+        assertEquals("未标记", Checks.format(null));
+        assertEquals("26.3 格", Checks.format(26.32));
+        for (int edge : new int[]{16, 24, 32, 128}) {
+            assertEquals("略小于 " + edge + " 格", Checks.format(edge - .01));
+            assertEquals(edge + ".0 格", Checks.format((double) edge));
+            assertEquals("略大于 " + edge + " 格", Checks.format(edge + .01));
+        }
+        assertTrue(Checks.distance(true, 15.99, null, null, false).contains("激活距离内"));
+        assertTrue(Checks.distance(true, 16, null, null, false).startsWith("靠近"));
+        assertTrue(Checks.distance(false, 24.01, 128d, 128d, false).contains("合适"));
+        assertTrue(Checks.distance(false, 24.01, 128.01, 128d, false).startsWith("靠近"));
+    }
+
+    @Test void sharedWorldPromptsForATeammateCheckWithoutClaimingToKnowTheirPosition() {
+        assertTrue(Checks.distance(false, 26, 42d, 50d, true).contains("确认队友"));
+        assertFalse(Checks.distance(false, 26, 42d, 50d, false).contains("队友"));
+        assertFalse(Checks.distance(false, 26, null, 50d, true).contains("队友"));
+        assertFalse(Checks.distance(false, 26, 42d, 132d, true).contains("队友"));
+        assertFalse(Checks.distance(true, 12, null, null, true).contains("队友"));
+    }
+
+    @Test void naturalDropsOfferAComparisonOnlyAfterAllThreeMarkersAreInRange() {
+        Project natural = project("natural");
+        assertTrue(Checks.towerTrial(natural, false, 26d, 42d, 60d).contains("若蜘蛛"));
+        assertTrue(Checks.towerTrial(natural, false, 32d, 42d, 60d).contains("32 格外"));
+        assertTrue(Checks.towerTrial(natural, false, 32.01, 42d, 60d).contains("可能消失"));
+        assertTrue(Checks.distance(false, 44, 42d, 60d, false).contains("重标"));
+        assertEquals("", Checks.towerTrial(natural, false, 44d, 42d, 60d));
+        assertEquals("", Checks.towerTrial(natural, false, null, 42d, 60d));
+        assertEquals("", Checks.towerTrial(natural, false, 26d, null, 60d));
+        assertEquals("", Checks.towerTrial(natural, false, 26d, 42d, null));
+        assertEquals("", Checks.towerTrial(natural, false, 24d, 42d, 60d));
+        assertEquals("", Checks.towerTrial(natural, false, 26d, 129d, 60d));
+        assertEquals("", Checks.towerTrial(natural, false, 26d, 42d, 129d));
+        assertEquals("", Checks.towerTrial(natural, true, 26d, 42d, 60d));
+        for (String id : List.of("spawner", "creeper", "panic", "social"))
+            assertEquals("", Checks.towerTrial(project(id), false, 26d, 42d, 60d));
     }
 
     @Test void hostileOptionsWarnInPeacefulAndLeaveTheSocialFarmAvailable() {

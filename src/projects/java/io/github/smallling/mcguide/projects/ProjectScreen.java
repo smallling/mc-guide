@@ -419,6 +419,12 @@ final class ProjectScreen extends Screen {
             }
             String guide = track == null || track.distance.isEmpty() ? project.spawner() ?
                     "对准普通刷怪笼并标记，默认激活范围约 16 格。" : "分别瞄准要核对的位置，标记脚下方块。" : track.distance;
+            if (track != null && !track.restriction.isEmpty()) {
+                guide = "先核对上面的环境限制，再试产。";
+            } else if (track != null) {
+                String trial = Checks.towerTrial(project, site.xp, track.near, track.far, track.exit);
+                if (!trial.isEmpty()) guide += "。" + trial;
+            }
             lines(ctx, guide, 12, 122, w - 24, 2, GREEN);
         } else if (project.iron()) {
             text(ctx, "村民区  " + (site.origin == null ? "请对准床旁方块标记" : site.origin.display()), 12, 74, w - 24, WHITE);
