@@ -18,6 +18,7 @@ public final class GuideSession {
     private Observation last;
     private Observation beforeDeath;
     private boolean dead, recovering, reclaim, refitting;
+    private boolean fireBeforeDeath;
     private String deathPlace = "";
     private Step alert, normal;
     private long tick, since, snoozeUntil;
@@ -47,14 +48,18 @@ public final class GuideSession {
     }
 
     public void die() {
-        if (!dead) beforeDeath = last;
+        if (!dead) {
+            beforeDeath = last;
+            // The final live tick can warn about fire, but cannot identify the cause of death.
+            fireBeforeDeath = safety.wasBurning();
+        }
         dead = true;
         alert = normal = null;
         safety.reset();
         recovering = reclaim = refitting = false;
         route.leaveArea();
         route.leaveBuildSite();
-        route.followingEye = false;
+        route.followingEye = route.checkObsidian = false;
         route.nightCooldown = 0;
     }
 
@@ -104,14 +109,22 @@ public final class GuideSession {
             route.furnace = true;
             route.makeFurnace = false;
         }
-        if (now.furnace() != null)
-            route.checkFurnace = now.furnace().raw() > 0 || now.furnace().iron() > 0;
+        if (now.furnace() != null) {
+            var furnace = now.furnace();
+            route.checkFurnace = furnace.raw() > 0 || furnace.iron() > 0;
+            // A closed UI cannot tell us if a meal has finished cooking or been removed.
+            route.otherSmelt = !route.checkFurnace && (!furnace.inputEmpty() || !furnace.outputEmpty());
+        }
         if (last != null && now.count(Kind.IRON_INGOT) > last.count(Kind.IRON_INGOT)
                 && now.furnace() == null) route.checkFurnace = false;
         if (last != null && now.overworld() && normal != null && normal.id().equals("portal.build")
                 && placed.obsidian() > 0 && last.count(Kind.OBSIDIAN) >= 10
                 && last.count(Kind.OBSIDIAN) - now.count(Kind.OBSIDIAN) == placed.obsidian())
             route.building = true;
+        // Do not assume which container, teammate or drop received the blocks.
+        if (now.count(Kind.OBSIDIAN) >= 10 || route.building) route.checkObsidian = false;
+        else if (last != null && last.count(Kind.OBSIDIAN) >= 10 && now.overworld()
+                && normal != null && normal.id().equals("portal.build")) route.checkObsidian = true;
         if (now.focus() == Observation.Focus.PORTAL && now.overworld()) {
             route.portal = true;
             route.building = false;
@@ -165,6 +178,12 @@ public final class GuideSession {
                 : Guide.suggest(last, profile, route);
         if (next != null && (next.id().equals("craft.ender_eye") || next.id().equals("craft.blaze_powder")
                 || next.id().equals("eyes.trace") || next.id().equals("eyes.fill"))) route.restock = false;
+        // Normal advice, not a permanent alert. Do not override a recovery decision,
+        // a selected goal, a verified exit or the player's choice to explore freely.
+        if (!refitting && !recovering && profile.goal() == Goal.AUTO && !profile.knows(Mark.DRAGON)
+                && !last.peaceful() && safety.lowHealth()) {
+            next = Guide.lowHealth(last, next, safety.criticalHealth());
+        }
         if (refitting && next != null) {
             var choices = new java.util.ArrayList<>(next.choices());
             choices.add(Choice.RESUME);
@@ -188,11 +207,17 @@ public final class GuideSession {
         if (profile.goal() == Goal.FREE) return null;
         if (recovering) {
             String place = deathPlace.isBlank() ? "死亡位置未确认" : deathPlace;
-            if (reclaim) return Step.of("recover.travel", "取回物品", "确认路线后再出发", "",
-                    place, "先准备食物和必要装备。掉落物可能已经消失，确认安全再靠近。",
+            String risk = fireBeforeDeath ? "此前着火" : "";
+            if (reclaim) return Step.of("recover.travel", "取回物品",
+                    fireBeforeDeath ? "先检查上方和脚下的火源" : "确认路线后再出发", risk,
+                    place, fireBeforeDeath
+                            ? "备好食物和不燃方块。先隔断流来的熔岩，物品可能已烧毁。"
+                            : "先准备食物和必要装备。掉落物可能已经消失，确认安全再靠近。",
                     "取回后选择接续目标。").with(Choice.RESUME, Choice.REFIT).as(Step.Tone.RECOVERY);
-            return Step.of("recover.choose", "重生恢复", "取回物品，还是就地补给？", "",
-                    "重生后随身物资变少了。", place + "。不能确定物品是否仍在，请先评估路线。",
+            return Step.of("recover.choose", "重生恢复", "取回物品，还是就地补给？", risk,
+                    "重生后随身物资变少了。", place + (fireBeforeDeath
+                            ? "。倒下前仍在燃烧，物品可能已烧毁。路线危险时可先就地补给。"
+                            : "。不能确定物品是否仍在，请先评估路线。"),
                     "过去达成的里程碑仍然保留。").with(Choice.RECLAIM, Choice.REFIT, Choice.RESUME)
                     .as(Step.Tone.RECOVERY);
         }
@@ -273,7 +298,7 @@ public final class GuideSession {
             case FURNACE -> route.furnace = true;
             case NEW_TABLE -> { route.table = false; route.makeTable = true; }
             case NEW_FURNACE -> {
-                route.furnace = route.checkFurnace = false;
+                route.furnace = route.checkFurnace = route.otherSmelt = false;
                 route.makeFurnace = true;
             }
             case RECLAIM -> reclaim = true;
@@ -282,19 +307,19 @@ public final class GuideSession {
             case PORTAL -> { route.portal = true; route.building = false; }
             case FRAME -> { route.frame = true; route.building = false; }
             case CAST -> { route.cast = true; route.building = route.mine = false; }
-            case MINE -> { route.mine = true; route.building = route.cast = false; }
+            case MINE -> { route.mine = true; route.checkObsidian = route.building = route.cast = false; }
             case FORTRESS -> { profile.mark(Mark.FORTRESS); route.fortress = true; }
             case STRONGHOLD -> { profile.mark(Mark.STRONGHOLD); route.stronghold = true; }
             case SLOTS -> { return; } // UI opens a numeric choice
             case LIT -> slots(0);
             case DRAGON -> profile.mark(Mark.DRAGON);
             case READY -> route.ready = true;
-            case RETURN -> { route.returnNow = true; route.collectingPearls = false; }
+            case RETURN -> route.returnNow = true;
             case RESTOCK -> route.restock = true;
             case RESUPPLY -> route.followingEye = false;
             case PEARLS -> {
                 route.ready = true;
-                route.collectingPearls = true;
+                route.pearlTrip = true;
                 if (route.searchEyes == 1) route.searchEyes = Math.min(16, route.powderTarget);
             }
             case MORE, LESS -> {
@@ -308,7 +333,7 @@ public final class GuideSession {
                 route.slots = -1;
                 route.phase = 1;
             }
-            case SWAP -> route.building = route.cast = route.mine = route.portal = route.frame = false;
+            case SWAP -> route.checkObsidian = route.building = route.cast = route.mine = route.portal = route.frame = false;
             case FINISH -> {
                 switch (profile.goal()) {
                     case FARM -> profile.mark(Mark.FARMED);

@@ -99,6 +99,50 @@ final class PlacementTest {
         assertEquals("portal.light", s.id());
     }
 
+    @Test void buildingStartsOnTheFirstVerifiedPlacementEvenWithExtraObsidian() {
+        s.add(OBSIDIAN, 11);
+        assertEquals("portal.build", s.id());
+        s.clear().add(OBSIDIAN, 10);
+        assertEquals("portal.building", changes(1, 0));
+        assertEquals("随身黑曜石 10 块", s.update().count());
+        s.add(OBSIDIAN, 5);
+        assertEquals("portal.building", s.id());
+        s.session.route().leaveBuildSite();
+        assertEquals("portal.build", s.id());
+    }
+
+    @Test void aBorrowedStackDoesNotStartANewMiningRouteWhenReturned() {
+        s.add(OBSIDIAN, 11);
+        assertEquals("portal.build", s.id());
+        s.clear();
+        assertEquals("portal.recheck", s.id());
+        s.session.choose(Choice.CAST);
+        assertEquals("portal.cast", s.add(WATER_BUCKET).id());
+        s.session.changeDimension();
+        assertNotEquals("portal.recheck", s.id());
+    }
+
+    @Test void losingAFullSupplyOfObsidianIsNotEvidenceOfPlacementOrStorage() {
+        s.session.select(Goal.NETHER);
+        s.add(MINE_OBSIDIAN).add(OBSIDIAN, 11);
+        assertEquals("portal.build", s.id());
+        s.clear().add(MINE_OBSIDIAN);
+        assertEquals("portal.recheck", s.id());
+        assertEquals("随身 0/10", s.update().count());
+        s.add(OBSIDIAN, 6);
+        assertEquals("随身 6/10", s.update().count());
+        s.session.choose(Choice.MINE);
+        assertEquals("portal.mine", s.id());
+        s.add(OBSIDIAN, 5);
+        assertEquals("portal.build", s.id());
+        s.clear().add(MINE_OBSIDIAN);
+        assertEquals("portal.recheck", s.id());
+        s.add(OBSIDIAN, 11);
+        assertEquals("portal.build", s.id());
+        s.clear().add(MINE_OBSIDIAN).add(OBSIDIAN, 10);
+        assertEquals("portal.building", changes(1, 0));
+    }
+
     @Test void dropsDoNotStartConstructionAndLeavingTheSiteEndsIt() {
         s.session.select(Goal.NETHER);
         s.add(MINE_OBSIDIAN).add(OBSIDIAN, 10);

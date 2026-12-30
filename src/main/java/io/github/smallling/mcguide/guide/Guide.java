@@ -74,7 +74,8 @@ public final class Guide {
         if (!s.overworld()) return null;
         if (s.has(ENDER_EYE) || s.has(BLAZE_POWDER) || s.has(BLAZE_ROD)
                 || p.knows(Mark.STRONGHOLD) || p.knows(Mark.PORTAL_LIT) || p.knows(Mark.END)
-                || p.knows(Mark.NETHER) || route.stronghold || route.portal || route.frame || route.building || route.followingEye
+                || p.knows(Mark.NETHER) || route.stronghold || route.portal || route.frame || route.building
+                || route.checkObsidian || route.followingEye
                 || s.focus() == Focus.PORTAL || s.count(OBSIDIAN) >= 10) return Goal.DRAGON;
         if (s.has(MINE_DIAMOND) || p.knows(Mark.IRON_TOOLS)) {
             if (!s.has(Kind.SHIELD) && !p.knows(Mark.SHIELD) && !p.knows(Mark.NETHER)
@@ -116,6 +117,28 @@ public final class Guide {
                 bed ? "确认附近没有怪物，给床边留出安全空间。只有允许睡眠时再使用。"
                     : "利用地形搭临时庇护所，封好入口并照亮内部。没有煤炭可用普通熔炉烧木炭。",
                 "确认今晚已安顿就能回到原路线。").with(Choice.SAFE_NIGHT, Choice.BASE);
+    }
+
+    static Step lowHealth(Observation s, Step step, boolean critical) {
+        return switch (step == null ? "" : step.id()) {
+            case "nether.blaze", "nether.pearls", "eyes.pearls", "dragon.crystal", "dragon.fight" -> {
+                Step advice = s.food() < 18 ? replenish(s)
+                        : Step.of("combat.recover", "恢复生命", "留在掩体内，先恢复生命", "生命值偏低",
+                                "接下来的行动有战斗风险。", "先脱离火源和攻击范围。原版默认饥饿值达到 18 可以自然恢复。"
+                                        + "如果生命值没有回升，请检查补给和服务器规则。",
+                                "恢复后再行动。原来的目标和备料数量仍然保留。");
+                yield advice.with(step.choices().toArray(Step.Choice[]::new));
+            }
+            default -> critical && s.food() < 18 ? replenish(s) : step;
+        };
+    }
+
+    static Step replenish(Observation s) {
+        boolean ready = s.has(FOOD);
+        return Step.of("food.recover", "恢复生命", ready ? "到掩体里进食" : "先找掩体和食物",
+                "饥饿 " + s.food() + "/20", "生命值偏低，饥饿值不足 18。",
+                ready ? "离开战斗后，选中食物并按住使用键。" : "先利用身边的补给。可烤熟肉类或用三份小麦做面包。",
+                "原版默认饥饿值达到 18 才能自然回血。确认生命恢复后再出发。");
     }
 
     private static Step food(Observation s, Profile p, Route route, boolean urgent) {

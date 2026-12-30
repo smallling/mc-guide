@@ -245,7 +245,8 @@ final class GuideScreen extends Screen {
     private int lines(DrawContext ctx, String text, int dx, int dy, int limit, int max, int color) {
         // Break Chinese text at glyph boundaries. Vanilla's space wrapping can orphan "做法".
         for (int i = 0; i < max && !text.isEmpty(); i++) {
-            String line = textRenderer.trimToWidth(text, limit);
+            int end = wrapEnd(text, textRenderer.trimToWidth(text, limit).length());
+            String line = text.substring(0, end);
             if (line.isEmpty()) break;
             if (i == max - 1 && line.length() < text.length()) {
                 line = fit(textRenderer, text, limit);

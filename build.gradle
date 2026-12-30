@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'io.github.smallling'
-version = '0.4.0-beta.4'
+version = '0.4.0-beta.5'
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -124,7 +124,7 @@ if (includeAddons) {
 // Opt-in integrated client test. Its initializer is never included in remapJar.
 if (project.hasProperty('guideSmoke')) {
     def modes = ['Soak', 'Recovery', 'Redstone', 'Iron', 'Mobs', 'Rejoin', 'Uninstall', 'Browse',
-                 'Idle', 'Campaign', 'Placements', 'Builds', 'Blueprints', 'Harvest', 'Assembly', 'Facing', 'Order']
+                 'Idle', 'Campaign', 'RandomCampaign', 'Placements', 'Builds', 'Blueprints', 'Harvest', 'Assembly', 'Facing', 'Order']
             .findAll { project.hasProperty("guide${it}") }
     if (modes.size() > 1) throw new GradleException('Run one smoke scenario at a time.')
     def withAddons = project.hasProperty('guideAddons')
@@ -133,7 +133,7 @@ if (project.hasProperty('guideSmoke')) {
         throw new GradleException('Use -PguideAddons for this scenario.')
     if (scenario == 'uninstall' && withAddons)
         throw new GradleException('Run the uninstall scenario without -PguideAddons.')
-    if (scenario == 'campaign' && withAddons)
+    if ((scenario in ['campaign', 'randomcampaign']) && withAddons)
         throw new GradleException('Run the survival campaign with the core mod alone.')
     sourceSets {
         smoke {

@@ -28,6 +28,7 @@ import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.BiomeKeys;
 
 import static io.github.smallling.mcguide.guide.Kind.*;
 
@@ -68,11 +69,14 @@ final class ClientObservation {
         var dimension = w.getRegistryKey().equals(World.OVERWORLD) ? Dimension.OVERWORLD
                 : w.getRegistryKey().equals(World.NETHER) ? Dimension.NETHER
                 : w.getRegistryKey().equals(World.END) ? Dimension.END : Dimension.OTHER;
+        // Only the player's current, loaded position. Never search for a biome or assume a spawn.
+        boolean warpedForest = dimension == Dimension.NETHER && w.isChunkLoaded(p.getBlockPos())
+                && w.getBiome(p.getBlockPos()).matchesKey(BiomeKeys.WARPED_FOREST);
         return new Observation(bag.build(), dimension, focus, p.getHungerManager().getFoodLevel(),
                 p.experienceLevel, Math.floorMod(time, 24000), w.isSkyVisible(p.getBlockPos()),
                 w.getDifficulty() == Difficulty.PEACEFUL, natural,
                 lookingAt != null && p.getMainHandStack().isSuitableFor(lookingAt), occupied == 0, occupied,
-                furnace(p), recipes.recipes(w), recipes.canSmelt(blast));
+                furnace(p), recipes.recipes(w), recipes.canSmelt(blast), warpedForest);
     }
 
     private static void count(Bag.Builder bag, ItemStack stack, boolean worn) {

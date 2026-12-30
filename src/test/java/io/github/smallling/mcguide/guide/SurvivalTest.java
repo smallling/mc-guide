@@ -47,6 +47,68 @@ class SurvivalTest {
         assertTrue(new Requirements(s.state(), false).plan(IRON_PICKAXE, 1).stream().noneMatch(j -> j.kind() == LOG));
     }
 
+    @Test void canSeeTheRemainingMiningBudgetBeforeChoosingAFurnace() {
+        s.add(MINE_IRON, RAW_IRON);
+        assertEquals("iron.find", s.id());
+        assertEquals("粗铁还差 2 块", s.update().count());
+        s.add(RAW_IRON, FURNACE);
+        assertEquals("iron.place", s.id());
+        assertEquals("粗铁还差 1 块", s.update().count());
+        s.add(IRON_INGOT);
+        assertEquals("铁锭 1/3", s.update().count());
+        s.add(RAW_IRON, 5);
+        assertEquals("铁锭 1/3", s.update().count());
+        s.smelt = false;
+        assertFalse(s.update().count().contains("粗铁"));
+    }
+
+    @Test void theFurnaceRecipeTakesPrecedenceOverMoreMining() {
+        s.add(MINE_IRON, RAW_IRON, FUEL);
+        s.focus = Focus.FURNACE;
+        assertEquals("iron.load", s.id());
+        assertEquals("把 1 块粗铁放进熔炉", s.update().action());
+        s.furnace = new Furnace(false, 2, false, true, true, 0, 35);
+        assertEquals("35%", s.update().count());
+        s.furnace = null;
+        assertEquals("iron.recheck", s.id());
+    }
+
+    @Test void finishingFoodDoesNotAssumeTheFurnaceIsFreeOnceClosed() {
+        s.add(MINE_IRON, RAW_IRON, FUEL);
+        s.focus = Focus.FURNACE;
+        s.furnace = new Furnace(false, 0, true, true, true, 0, 20);
+        assertEquals("iron.occupied", s.id());
+        s.furnace = null;
+        assertEquals("iron.recheck", s.id());
+        assertTrue(s.update().action().contains("是否空闲"));
+        s.furnace = new Furnace(true, 0, true, false, false, 0, 0);
+        assertEquals("iron.occupied", s.id());
+        s.furnace = null;
+        assertEquals("iron.recheck", s.id());
+        s.furnace = new Furnace(true, 0, true, true, true, 0, 0);
+        assertEquals("iron.load", s.id());
+        s.furnace = null;
+        assertEquals("iron.load", s.id());
+    }
+
+    @Test void closedNonIronFurnaceDoesNotTrapThePlayer() {
+        s.add(MINE_IRON, FUEL);
+        s.furnace = new Furnace(false, 0, true, true, true, 0, 20);
+        assertEquals("iron.occupied", s.id());
+        s.furnace = null;
+        assertEquals("iron.mine", s.id());
+        s.add(RAW_IRON);
+        assertEquals("iron.recheck", s.id());
+        s.session.leaveArea();
+        assertEquals("iron.find", s.id());
+        s.furnace = new Furnace(false, 0, true, true, true, 0, 20);
+        assertEquals("iron.occupied", s.id());
+        s.furnace = null;
+        assertEquals("iron.recheck", s.id());
+        s.session.choose(Choice.NEW_FURNACE);
+        assertNotEquals("iron.recheck", s.id());
+    }
+
     @Test void smeltOnlyMissingIronAndFollowOpenFurnace() {
         s.add(IRON_INGOT, 2).add(MINE_IRON, RAW_IRON, FUEL);
         s.focus = Focus.FURNACE;

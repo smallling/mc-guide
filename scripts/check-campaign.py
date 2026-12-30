@@ -1,6 +1,7 @@
 """Cross-check an isolated campaign trace with the saved vanilla statistics and advancements."""
 import argparse
 import csv
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -26,6 +27,29 @@ def contains_in_order(actual, expected):
     seq = iter(actual)
     for item in expected:
         check(item in seq, f"missing or out of order {item}")
+
+
+# Repeating a visit or an early step is fine. Each checkpoint must be reached
+# in the intended dimension after the previous verified checkpoint.
+STAGES = (
+    ("overworld", ("wood.log", "craft.wooden_pickaxe", "stone.gather", "craft.stone_pickaxe",
+                   "iron.mine", "iron.wait", "iron.take", "craft.iron_pickaxe", "craft.shield",
+                   "craft.diamond_pickaxe", "portal.mine", "portal.build", "portal.light", "portal.enter")),
+    ("the_nether", ("nether.land", "nether.blaze", "nether.return")),
+    ("overworld", ("craft.blaze_powder", "craft.ender_eye", "eyes.trace", "eyes.fill", "end.prepare")),
+    ("the_end", ("dragon.land", "dragon.crystal", "dragon.fight", "done.DRAGON")),
+)
+
+
+def checkpoints(rows):
+    verified = []
+    events = iter(rows)
+    for dimension, stage in STAGES:
+        for hint in stage:
+            row = next((r for r in events if r["hint"] == hint and r["dimension"] == dimension), None)
+            check(row is not None, f"missing or out of order {hint} in {dimension}")
+            verified.append(row)
+    return verified
 
 
 def observed_eye_launch(rows, require_follow):
@@ -119,13 +143,58 @@ def quiet_return(rows, pass_tick):
     return False
 
 
-def verify(path, require_follow=False, frames=None):
+def check_settings(lines, name, random_seed, commitment=None):
+    settings = "survival easy structures=true cheats=false bonusChest=false"
+    reveals = [line for line in lines if line.startswith("# reveal")]
+    if random_seed:
+        check(len(reveals) == 1 and len(lines) >= 3 and lines[-2] == reveals[0]
+              and lines[-1].startswith("# MCGUIDE CAMPAIGN PASS "), "expected a single seed reveal at completion")
+        match = re.fullmatch(r"# reveal seed=(-?[0-9]{1,19})", reveals[0])
+        check(match and -(1 << 63) <= int(match[1]) < (1 << 63)
+              and str(int(match[1])) == match[1], "invalid random seed")
+        digest = hashlib.sha256(f"{name}\n{match[1]}".encode("utf-8")).hexdigest()
+        if commitment is not None:
+            check(digest == commitment, "campaign does not match the SHA-256 recorded at launch")
+        seed = "random-sha256=" + digest
+    else:
+        check(commitment is None, "--commitment requires --random-seed")
+        check(not reveals, "unexpected seed reveal")
+        seed = "seed=3125476"
+    check(lines and lines[0] == f"# {name} {seed} {settings}", "world name, seed or initial settings mismatch")
+
+
+def check_resumes(lines, random_seed):
+    """Keep recovery gaps explicit. Timed checks cannot span a lost connection."""
+    resumes = []
+    for i, line in enumerate(lines):
+        if not line.startswith("# resume"):
+            continue
+        match = re.fullmatch(r"# resume reason=cloud-restart afterInput=(\d+) lastChangeTick=(\d+) "
+                             r"deaths=(\d+) lastChangeAge=(\d+) loadedAge=(\d+) commitment=verified", line)
+        check(random_seed and match and 0 < i < len(lines) - 1, "invalid campaign resume")
+        check("# empty inventory" in lines[:i] and "# credits" not in lines[:i], "resume outside gameplay")
+        request, tick, deaths, age, loaded = map(int, match.groups())
+        check(request > (resumes[-1] if resumes else 0) and age <= loaded, "out-of-order resume")
+        before, after = [record.split("\t") for record in (lines[i - 1], lines[i + 1])]
+        check(before[:4] == [str(tick), str(age), "overworld", str(deaths)]
+              and after[:4] == [str(tick + 1), str(loaded), "overworld", str(deaths)],
+              "resume does not match adjacent observations")
+        check(not any("\teyes.trace\t" in event or "\teyes.fill\t" in event
+                      or "\tthe_end\t" in event for event in lines[:i]), "resume after eye search began")
+        resumes.append(request)
+    return resumes
+
+
+def verify(path, require_follow=False, frames=None, random_seed=False, commitment=None):
     lines = path.read_text(encoding="utf-8").splitlines()
-    check(lines and lines[0] == f"# {path.stem} seed=3125476 survival easy structures=true cheats=false bonusChest=false",
-          "world name or initial settings mismatch")
+    check_settings(lines, path.stem, random_seed, commitment)
+    if commitment is not None:
+        print("verified launch SHA-256", commitment)
     check(lines.count("# empty inventory") == 1 and lines.count("# credits") == 1,
           "start or credits missing or repeated")
     check(lines[-1].startswith("# MCGUIDE CAMPAIGN PASS "), "no verified return")
+    for request in check_resumes(lines, random_seed):
+        print("verified same-save recovery record after input", request, "(recorded ticks exclude the gap)")
     rows = list(csv.DictReader((s for s in lines if not s.startswith("#")), delimiter="\t"))
     check(len(rows) > 1 and rows[-1]["hint"] == "-", "expected a quiet HUD after returning")
     check(rows[0]["dimension"] == rows[-1]["dimension"] == "overworld", "wrong starting or ending dimension")
@@ -137,14 +206,8 @@ def verify(path, require_follow=False, frames=None):
     check(int(lines[-1].split("tick=")[-1]) >= int(rows[-1]["tick"]), "record ended before final event")
     contains_in_order((r["dimension"] for r in rows),
                       ["overworld", "the_nether", "overworld", "the_end", "overworld"])
-    contains_in_order((r["hint"] for r in rows), [
-        "wood.log", "craft.wooden_pickaxe", "stone.gather", "craft.stone_pickaxe", "iron.mine",
-        "iron.wait", "iron.take", "craft.iron_pickaxe", "craft.shield", "craft.diamond_pickaxe",
-        "portal.mine", "portal.build", "portal.light", "portal.enter", "nether.land",
-        "nether.blaze", "nether.return", "craft.blaze_powder", "craft.ender_eye", "eyes.trace",
-        "eyes.fill", "end.prepare",
-        "dragon.land", "dragon.crystal", "dragon.fight", "done.DRAGON",
-    ])
+    ordered = checkpoints(rows)
+    print("verified", len(ordered), "ordered checkpoints in their dimensions")
     before_credits = lines[:lines.index("# credits")]
     check(any("\tthe_end\t" in row and "\tdone.DRAGON\t" in row for row in before_credits),
           "no verified exit instruction before credits")
@@ -205,5 +268,8 @@ if __name__ == "__main__":
                         help="Require the post-throw eyes.follow prompt introduced during beta.4")
     parser.add_argument("--frames", type=int, choices=range(1, 13),
                         help="Check a single stronghold registration and each remaining slot count")
+    parser.add_argument("--random-seed", action="store_true",
+                        help="Require a random campaign header and verify its post-return seed reveal")
+    parser.add_argument("--commitment", help="Compare against the random-sha256 saved independently at launch")
     args = parser.parse_args()
-    verify(args.trace, args.require_follow, args.frames)
+    verify(args.trace, args.require_follow, args.frames, args.random_seed, args.commitment)

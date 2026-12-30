@@ -1,4 +1,5 @@
 """Regression tests for the eye throw, frame and return checks, using the fields written by CampaignAudit."""
+import hashlib
 import runpy
 import unittest
 from pathlib import Path
@@ -13,6 +14,105 @@ quiet_return = campaign["quiet_return"]
 def event(tick, hint="-", eyes=14, dimension="overworld", deaths=0, advancements=""):
     return dict(tick=str(tick), hint=hint, eyes=str(eyes), dimension=dimension,
                 deaths=str(deaths), advancements=advancements)
+
+
+class ResumeTest(unittest.TestCase):
+    def setUp(self):
+        self.check = campaign["check_resumes"]
+        self.marker = ("# resume reason=cloud-restart afterInput=75 lastChangeTick=500 "
+                       "deaths=2 lastChangeAge=504 loadedAge=552 commitment=verified")
+        self.trace = ["# empty inventory", "500\t504\toverworld\t2", self.marker, "501\t552\toverworld\t2"]
+
+    def test_unchanged_uninterrupted_runs(self):
+        self.assertEqual(self.check([], False), [])
+        self.assertEqual(self.check(["# empty inventory", "# credits"], True), [])
+
+    def test_recovery_uses_the_last_recorded_tick_and_non_decreasing_world_time(self):
+        self.assertEqual(self.check(self.trace, True), [75])
+        with self.assertRaises(SystemExit):
+            self.check(self.trace, False)
+        for field in ("afterInput=75", "lastChangeTick=500", "deaths=2", "lastChangeAge=504",
+                      "loadedAge=552", "commitment=verified"):
+            trace = list(self.trace)
+            trace[2] = trace[2].replace(field, field.split("=")[0] + "=0")
+            with self.subTest(field=field), self.assertRaises(SystemExit):
+                self.check(trace, True)
+
+    def test_no_gaps_during_eye_or_credit_checks(self):
+        for prior in ("# credits", "123\tx\teyes.trace\ty", "124\tx\teyes.fill\ty"):
+            with self.subTest(prior=prior), self.assertRaises(SystemExit):
+                self.check([prior] + self.trace, True)
+        with self.assertRaises(SystemExit):
+            self.check(self.trace[:-1], True)
+
+
+class CheckpointTest(unittest.TestCase):
+    def setUp(self):
+        self.rows = [event(0, hint, dimension=dimension)
+                     for dimension, hints in campaign["STAGES"] for hint in hints]
+
+    def test_revisits_keep_the_next_valid_step(self):
+        self.rows.insert(0, event(0, "craft.shield"))
+        self.rows.insert(4, event(0, "recover.choose"))
+        ordered = campaign["checkpoints"](self.rows)
+        self.assertEqual(len(ordered), 26)
+        self.assertEqual(ordered[-1]["hint"], "done.DRAGON")
+
+    def test_out_of_order_or_wrong_dimension_is_not_a_checkpoint(self):
+        self.rows[1], self.rows[2] = self.rows[2], self.rows[1]
+        with self.assertRaisesRegex(SystemExit, "stone.gather"):
+            campaign["checkpoints"](self.rows)
+        self.rows[1], self.rows[2] = self.rows[2], self.rows[1]
+        self.rows[-1]["dimension"] = "overworld"
+        with self.assertRaisesRegex(SystemExit, "done.DRAGON in the_end"):
+            campaign["checkpoints"](self.rows)
+
+
+class CampaignSeedTest(unittest.TestCase):
+    name = "mcguide-survival-trial"
+    rules = "survival easy structures=true cheats=false bonusChest=false"
+
+    def trace(self, seed):
+        digest = hashlib.sha256(f"{self.name}\n{seed}".encode()).hexdigest()
+        return [f"# {self.name} random-sha256={digest} {self.rules}", "# credits",
+                f"# reveal seed={seed}", "# MCGUIDE CAMPAIGN PASS deaths=0 tick=100"]
+
+    def test_signed_seed_boundaries(self):
+        for seed in (-(1 << 63), -1, 0, (1 << 63) - 1):
+            campaign["check_settings"](self.trace(seed), self.name, True)
+
+    def test_commitment_binds_a_specific_run_even_if_the_whole_trace_is_swapped(self):
+        saved = hashlib.sha256(f"{self.name}\n-5".encode()).hexdigest()
+        campaign["check_settings"](self.trace(-5), self.name, True, saved)
+        with self.assertRaisesRegex(SystemExit, "recorded at launch"):
+            campaign["check_settings"](self.trace(7), self.name, True, saved)
+        with self.assertRaisesRegex(SystemExit, "requires --random-seed"):
+            campaign["check_settings"]([f"# {self.name} seed=3125476 {self.rules}"], self.name, False, saved)
+
+    def test_reject_invalid_or_substituted_seed(self):
+        for seed in (1 << 63, -(1 << 63) - 1, "01", "-0", "x", "+2"):
+            with self.assertRaises(SystemExit):
+                campaign["check_settings"](self.trace(seed), self.name, True)
+        changed = self.trace(12)
+        changed[-2] = "# reveal seed=13"
+        with self.assertRaises(SystemExit):
+            campaign["check_settings"](changed, self.name, True)
+
+    def test_require_reveal_at_the_end_and_matching_save(self):
+        rows = self.trace(-20)
+        for other in (rows[:-1], rows[:-2] + rows[-1:], rows[:1] + rows[-2:-1] + rows[1:],
+                      [rows[0], rows[2], rows[1], rows[3]], [rows[0].replace("easy", "hard")] + rows[1:],
+                      [rows[0].replace(self.name, "other")] + rows[1:]):
+            with self.assertRaises(SystemExit):
+                campaign["check_settings"](other, "other" if "other" in other[0] else self.name, True)
+
+    def test_modes_cannot_substitute_for_each_other(self):
+        fixed = [f"# {self.name} seed=3125476 {self.rules}"]
+        campaign["check_settings"](fixed, self.name, False)
+        with self.assertRaises(SystemExit):
+            campaign["check_settings"](fixed, self.name, True)
+        with self.assertRaises(SystemExit):
+            campaign["check_settings"](self.trace(3125476), self.name, False)
 
 
 class ReturnTest(unittest.TestCase):

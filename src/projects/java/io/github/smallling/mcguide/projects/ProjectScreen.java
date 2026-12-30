@@ -367,7 +367,8 @@ final class ProjectScreen extends Screen {
 
     private int lines(DrawContext ctx, String value, int dx, int dy, int len, int max, int color) {
         for (int i = 0; i < max && !value.isEmpty(); i++) {
-            String part = i == max - 1 ? value : textRenderer.trimToWidth(value, len);
+            String part = i == max - 1 ? value
+                    : value.substring(0, wrapEnd(value, textRenderer.trimToWidth(value, len).length()));
             text(ctx, part, dx, dy, len, color);
             value = value.substring(part.length()).stripLeading();
             dy += 11;

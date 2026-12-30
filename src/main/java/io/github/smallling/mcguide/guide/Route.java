@@ -2,10 +2,10 @@ package io.github.smallling.mcguide.guide;
 
 /** Short-lived, explicitly confirmed facts. Never serialized as knowledge about a whole world. */
 public final class Route {
-    boolean table, furnace, checkFurnace, makeTable, makeFurnace, settled;
+    boolean table, furnace, checkFurnace, otherSmelt, makeTable, makeFurnace, settled;
     boolean portal, frame, cast, mine, ready, fortress, stronghold, returnNow, dragonAttempt;
-    boolean freshFortress, building, verifyPortal, collectingPearls, restock;
-    boolean followingEye, crystalsHandled;
+    boolean freshFortress, building, verifyPortal, pearlTrip, restock;
+    boolean followingEye, crystalsHandled, checkObsidian;
     int slots = -1;
     int searchEyes = 1;
     int powderTarget = 12;
@@ -14,14 +14,14 @@ public final class Route {
     String alternate = "";
 
     void changeGoal() {
-        ready = returnNow = collectingPearls = restock = followingEye = crystalsHandled = false;
+        checkObsidian = ready = returnNow = pearlTrip = restock = followingEye = crystalsHandled = false;
         phase = nightCooldown = 0;
         alternate = "";
         makeFurnace = makeTable = false;
     }
 
     void leaveArea() {
-        table = furnace = checkFurnace = false;
+        table = furnace = checkFurnace = otherSmelt = false;
     }
 
     public void leaveBuildSite() {
@@ -30,8 +30,8 @@ public final class Route {
 
     void changeDimension() {
         leaveArea();
-        dragonAttempt = freshFortress = building = verifyPortal = collectingPearls = restock = false;
-        followingEye = false;
+        dragonAttempt = freshFortress = building = verifyPortal = pearlTrip = restock = false;
+        followingEye = checkObsidian = false;
         ready = settled = frame = cast = mine = portal = fortress = stronghold = returnNow = false;
         slots = -1;
         phase = nightCooldown = 0;

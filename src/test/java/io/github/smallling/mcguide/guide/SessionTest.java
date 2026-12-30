@@ -43,6 +43,160 @@ class SessionTest {
         assertEquals("done.MINING", session.visible().id());
     }
 
+    @Test void criticalHitInterruptsEvenAfterALullAndThenClears() {
+        s.add(MINE_IRON, RAW_IRON);
+        assertEquals("iron.find", s.id());
+        session.tick(new Safety.Vitals(9, 20, 300, 300, false, false));
+        var low = new Safety.Vitals(5.7f, 20, 300, 300, false, false);
+        for (int t = 0; t < 90; t++) session.tick(low);
+        assertFalse(session.dangerous());
+        var critical = new Safety.Vitals(2.2f, 20, 300, 300, false, false);
+        session.tick(critical);
+        assertEquals("danger.hurt", session.visible().id());
+        for (int t = 0; t < 125; t++) session.tick(critical);
+        assertFalse(session.dangerous());
+        assertEquals("iron.find", s.id());
+    }
+
+    @Test void aSingleHeavyHitIntoLowHealthAlsoInterrupts() {
+        Safety safety = new Safety();
+        assertNull(safety.tick(new Safety.Vitals(20, 20, 300, 300, false, false), 1));
+        assertEquals("danger.hurt", safety.tick(new Safety.Vitals(5, 20, 300, 300, false, false), 2).id());
+        safety.reset();
+        assertNull(safety.tick(new Safety.Vitals(19, 20, 300, 300, false, false), 1));
+        assertEquals("danger.hurt", safety.tick(new Safety.Vitals(4.6f, 20, 300, 300, false, false), 2).id());
+        safety.reset();
+        assertNull(safety.tick(new Safety.Vitals(19, 20, 300, 300, false, false), 1));
+        assertNull(safety.tick(new Safety.Vitals(8, 20, 300, 300, false, false), 2));
+    }
+
+    @Test void fortressLandingSurvivesHeavyFallWithoutPushingThePlayerStraightIntoCombat() {
+        s.update();
+        s.dimension = Observation.Dimension.NETHER;
+        assertEquals("nether.land", s.id());
+        session.choose(Choice.READY);
+        assertEquals("nether.fortress", s.id());
+        s.tick(1);
+        // Observed together when landing on a Nether fortress roof in the random campaign.
+        session.tick(new Safety.Vitals(4, 20, 300, 300, false, false));
+        s.profile.mark(Profile.Mark.FORTRESS);
+        assertEquals("danger.hurt", s.id());
+        for (int i = 0; i < 125; i++) session.tick(new Safety.Vitals(5.3f, 20, 300, 300, false, false));
+        assertEquals("combat.recover", s.id());
+        assertFalse(session.dangerous());
+        assertTrue(session.detail().choices().contains(Choice.RETURN));
+        for (int i = 0; i < 4; i++) session.choose(Choice.MORE);
+        s.food = 17;
+        s.add(FOOD);
+        assertEquals("food.recover", s.id());
+        assertTrue(session.detail().choices().contains(Choice.RETURN));
+        s.food = 20;
+        session.tick(new Safety.Vitals(6.5f, 20, 300, 300, false, false));
+        assertEquals("nether.blaze", s.id());
+        assertTrue(session.detail().count().contains("0/16"));
+        s.add(BLAZE_ROD, 8);
+        assertEquals("nether.return", s.id());
+    }
+
+    @Test void heavyHitDuringPearlSearchKeepsTheChosenTargetAndAccountsForTrades() {
+        s.add(BLAZE_POWDER, 16).add(FOOD);
+        assertEquals("eyes.pearls", s.id());
+        for (int i = 1; i < 16; i++) session.choose(Choice.MORE);
+        s.tick(1);
+        var hurt = new Safety.Vitals(4.6f, 20, 300, 300, false, false);
+        session.tick(hurt);
+        assertEquals("danger.hurt", s.id());
+        for (int t = 0; t < 125; t++) session.tick(hurt);
+        assertEquals("combat.recover", s.id());
+        assertTrue(session.detail().choices().contains(Choice.LESS));
+        s.food = 17;
+        assertEquals("food.recover", s.id());
+        s.add(ENDER_PEARL, 3);
+        s.food = 20;
+        s.tick(1);
+        assertEquals("eyes.pearls", s.id());
+        assertEquals("珍珠 3/16", session.detail().count());
+        s.add(ENDER_PEARL, 13);
+        assertEquals("craft.ender_eye", s.id());
+    }
+
+    @Test void lowHealthInTheEndKeepsLandingAndExitAdvice() {
+        s.dimension = Observation.Dimension.END;
+        assertEquals("dragon.land", s.id());
+        session.tick(new Safety.Vitals(5, 20, 300, 300, false, false));
+        assertEquals("dragon.land", s.id());
+        session.choose(Choice.READY);
+        assertEquals("combat.recover", s.id());
+        session.snooze();
+        assertNull(s.update());
+        assertEquals("combat.recover", session.detail().id());
+        s.tick(1);
+        assertEquals("dragon.crystal", s.id());
+        session.choose(Choice.NEXT);
+        assertEquals("dragon.fight", s.id());
+        session.tick(new Safety.Vitals(5, 20, 300, 300, false, false));
+        for (int i = 0; i < 125; i++) session.tick(new Safety.Vitals(5, 20, 300, 300, false, false));
+        assertEquals("combat.recover", s.id());
+        s.profile.mark(Profile.Mark.DRAGON);
+        assertEquals("done.DRAGON", s.id());
+    }
+
+    @Test void criticalDamageRequiresANewHitAndScalesWithMaxHealth() {
+        Safety safety = new Safety();
+        var three = new Safety.Vitals(3, 20, 300, 300, false, false);
+        assertNull(safety.tick(three, 1));
+        assertNull(safety.tick(three, 2));
+        assertNull(safety.tick(new Safety.Vitals(8, 20, 300, 300, false, false), 3));
+        assertEquals("danger.hurt", safety.tick(three, 4).id());
+        safety.reset();
+        assertNull(safety.tick(new Safety.Vitals(4, 10, 300, 300, false, false), 5));
+        assertNull(safety.tick(new Safety.Vitals(2, 10, 300, 300, false, false), 6));
+        assertEquals("danger.hurt", safety.tick(new Safety.Vitals(1.5f, 10, 300, 300, false, false), 70).id());
+    }
+
+    @Test void lowHealthWithInsufficientFoodIsSnoozableAfterFindingCover() {
+        s.add(MINE_IRON, RAW_IRON);
+        s.food = 17;
+        assertEquals("iron.find", s.id());
+        session.tick(new Safety.Vitals(7, 20, 300, 300, false, false));
+        var halfHeart = new Safety.Vitals(1, 20, 300, 300, false, false);
+        session.tick(halfHeart);
+        assertEquals("danger.hurt", s.id());
+        for (int t = 0; t < 125; t++) session.tick(halfHeart);
+        assertFalse(session.dangerous());
+        assertEquals("food.recover", s.id());
+        assertEquals("饥饿 17/20", session.visible().count());
+        assertEquals("先找掩体和食物", session.visible().action());
+        s.add(FOOD);
+        assertEquals("到掩体里进食", s.update().action());
+        session.snooze();
+        assertNull(session.visible());
+        assertEquals("food.recover", session.detail().id());
+        s.food = 18;
+        assertEquals("iron.find", s.id());
+        s.food = 16;
+        session.tick(new Safety.Vitals(4, 20, 300, 300, false, false));
+        assertEquals("iron.find", s.id());
+    }
+
+    @Test void foodRecoveryDoesNotDisplaceSelectedGoalsOrReopenTheCompletedRoute() {
+        s.food = 16;
+        s.add(MINE_IRON, RAW_IRON);
+        var low = new Safety.Vitals(2, 20, 300, 300, false, false);
+        session.tick(low);
+        assertEquals("food.recover", s.id());
+        session.select(Goal.MINING);
+        assertEquals("iron.find", s.id());
+        session.select(Goal.FREE);
+        assertNull(s.update());
+        session.select(Goal.AUTO);
+        s.peaceful = true;
+        assertEquals("iron.find", s.id());
+        s.peaceful = false;
+        s.profile.mark(Profile.Mark.DRAGON);
+        assertNull(s.update());
+    }
+
     @Test void belowThresholdAloneIsNotConsecutiveDamage() {
         s.update();
         session.tick(new Safety.Vitals(6, 20, 300, 300, false, false));
@@ -68,6 +222,35 @@ class SessionTest {
         s.tick(125);
         s.profile.silent(false);
         assertNull(session.visible());
+    }
+
+    @Test void lastLiveFireWarnsOnRecoveryWithoutGuessingCauseOrSurvivingDrops() {
+        s.add(MINE_IRON, FOOD).update();
+        var fire = new Safety.Vitals(3, 20, 300, 300, false, true);
+        session.tick(fire);
+        session.die();
+        session.die(); // The death screen lasts multiple ticks.
+        session.changeDimension();
+        s.clear();
+        session.update(s.state(), Optional.of("下界 12 64 0"));
+        assertEquals("recover.choose", session.visible().id());
+        assertEquals("此前着火", session.visible().count());
+        assertTrue(session.visible().how().contains("下界 12 64 0"));
+        assertTrue(session.visible().how().contains("可能"));
+        session.choose(Choice.RECLAIM);
+        assertEquals("recover.travel", session.visible().id());
+        assertTrue(session.visible().action().contains("上方"));
+        assertTrue(session.visible().how().contains("隔断"));
+        session.choose(Choice.RESUME);
+        s.add(MINE_IRON, FOOD).update();
+        session.tick(fire);
+        // A lingering warning is insufficient if the player had already put out the fire.
+        session.tick(new Safety.Vitals(3, 20, 300, 300, false, false));
+        session.die();
+        assertEquals("recover.choose", s.clear().id());
+        assertEquals("", session.visible().count());
+        session.choose(Choice.RECLAIM);
+        assertEquals("确认路线后再出发", session.visible().action());
     }
 
     @Test void bothDeathRulesAndHistory() {

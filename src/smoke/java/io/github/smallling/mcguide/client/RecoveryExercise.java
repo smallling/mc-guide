@@ -40,8 +40,8 @@ final class RecoveryExercise {
             case 575, 730 -> mc.world.isSkyVisible(mc.player.getBlockPos());
             case 610, 765 -> !mc.world.isSkyVisible(mc.player.getBlockPos());
             case 13 -> !mc.player.getInventory().getStack(0).isOf(Items.STONE_PICKAXE);
-            case 33 -> !mc.player.isOnFire();
-            case 53, 434 -> !mc.player.getInventory().getStack(0).isOf(Items.IRON_PICKAXE);
+            case 33, 360 -> !mc.player.isOnFire();
+            case 53, 442 -> !mc.player.getInventory().getStack(0).isOf(Items.IRON_PICKAXE);
             default -> false;
         };
         if (pending) {
@@ -95,10 +95,19 @@ final class RecoveryExercise {
                 capture(mc, "r03-keep");
                 move(mc);
             }
-            case 384 -> kill(mc, false);
+            case 360 -> {
+                var server = mc.getServer();
+                server.execute(() -> server.getPlayerManager().getPlayerList().getFirst().setOnFireForTicks(200));
+            }
+            case 384 -> {
+                if (!mc.player.isOnFire()) throw new AssertionError("Expected a live fire observation");
+                kill(mc, false);
+            }
             case 425 -> {
                 if (!mc.player.getInventory().isEmpty()) throw new AssertionError("Expected ordinary inventory loss");
                 hint("recover.choose");
+                if (!GuideClient.currentHint().count().equals("此前着火"))
+                    throw new AssertionError("Missing risk on recovery choice");
                 pressG();
             }
             case 434 -> {
@@ -106,6 +115,12 @@ final class RecoveryExercise {
                 capture(mc, "r04-loss");
                 click(mc, "取回物品");
                 detail(mc, "recover.travel");
+                if (!((GuideScreen) mc.currentScreen).currentStep().how().contains("物品可能已烧毁"))
+                    throw new AssertionError("Uncertain drops not explained");
+            }
+            case 442 -> {
+                capture(mc, "r04-fire-risk");
+                System.out.println("MCGUIDE RECOVERY FIRE RISK PASS");
                 click(mc, "就地补给");
                 if (!((GuideScreen)mc.currentScreen).currentStep().choices()
                         .contains(io.github.smallling.mcguide.guide.Step.Choice.RESUME))
@@ -113,7 +128,7 @@ final class RecoveryExercise {
                 dismiss(mc);
                 inventory(mc, new ItemStack(Items.IRON_PICKAXE));
             }
-            case 454 -> {
+            case 459 -> {
                 hint("build.plan");
                 capture(mc, "r05-resume");
                 // Repeat the sky changes seen when mining down an open shaft at dusk.

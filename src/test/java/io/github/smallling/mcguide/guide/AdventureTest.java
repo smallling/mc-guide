@@ -71,6 +71,72 @@ class AdventureTest {
         assertEquals(5, s.update().batches());
     }
 
+    @Test void walkingIntoTheForestRevivesAnIdlePearlHintWithoutCancellingSnooze() {
+        s.dimension = Dimension.NETHER;
+        s.add(BLAZE_POWDER, 12).add(ENDER_PEARL, 3);
+        s.update();
+        s.session.choose(Choice.READY);
+        s.session.choose(Choice.PEARLS);
+        assertEquals("珍珠 3/12", s.update().count());
+        assertTrue(s.update().action().contains("留意诡异森林"));
+        s.tick(1950);
+        assertNull(s.update());
+        s.warpedForest = true;
+        Step forest = s.update();
+        assertEquals("nether.pearls", forest.id());
+        assertEquals("诡异森林 3/12", forest.count());
+        assertTrue(forest.action().contains("搭顶棚"));
+        assertTrue(forest.action().contains("9 颗"));
+        assertTrue(forest.choices().contains(Choice.RETURN));
+        s.session.snooze();
+        s.warpedForest = false;
+        assertNull(s.update());
+        assertEquals("珍珠 3/12", s.session.detail().count());
+        s.warpedForest = true;
+        assertNull(s.update());
+        s.add(ENDER_PEARL, 9);
+        assertEquals("nether.return", s.id());
+    }
+
+    @Test void forestAloneNeverStartsAnOptionalHunt() {
+        s.dimension = Dimension.NETHER;
+        s.warpedForest = true;
+        s.add(BLAZE_ROD, 6);
+        assertEquals("nether.land", s.id());
+        s.session.choose(Choice.READY);
+        assertEquals("nether.return", s.id());
+        s.session.choose(Choice.PEARLS);
+        s.peaceful = true;
+        assertEquals("nether.return", s.id());
+    }
+
+    @Test void returningWithStoredPowderReportsThePearlsActuallyAcquired() {
+        s.profile.mark(Profile.Mark.NETHER);
+        s.dimension = Dimension.NETHER;
+        s.add(BLAZE_ROD, 6);
+        s.update();
+        s.session.choose(Choice.READY);
+        s.session.choose(Choice.PEARLS);
+        s.clear().add(ENDER_PEARL, 3);
+        assertEquals("nether.pearls", s.id());
+        s.session.choose(Choice.RETURN);
+        Step returning = s.update();
+        assertEquals("nether.return", returning.id());
+        assertEquals("珍珠 3/12", returning.count());
+        assertTrue(returning.why().contains("提前返程"));
+        assertFalse(returning.choices().contains(Choice.PEARLS));
+        s.add(ENDER_PEARL, 9);
+        assertTrue(s.update().why().contains("已达到"));
+        s.session.changeDimension();
+        s.dimension = Dimension.OVERWORLD;
+        assertEquals("eyes.powder", s.id());
+        s.dimension = Dimension.NETHER;
+        s.session.changeDimension();
+        assertEquals("nether.land", s.id());
+        s.session.choose(Choice.RETURN);
+        assertEquals("可用烈焰粉 0", s.update().count());
+    }
+
     @Test void returningEarlyAlwaysStopsTheDetour() {
         s.dimension = Dimension.NETHER;
         s.add(BLAZE_POWDER, 14);
@@ -179,6 +245,24 @@ class AdventureTest {
         s.focus = Focus.END_PORTAL;
         assertEquals("end.prepare", s.id());
         assertThrows(IllegalArgumentException.class, () -> s.session.slots(13));
+    }
+
+    @Test void pearlSourcesAccountForDifficultyAndUncertainTrades() {
+        s.session.select(Goal.STRONGHOLD);
+        s.add(BLAZE_POWDER, 2);
+        Step hunt = s.update();
+        assertEquals("eyes.pearls", hunt.id());
+        assertTrue(hunt.how().contains("专家级牧师"));
+        assertTrue(hunt.how().contains("未必"));
+        assertTrue(hunt.how().contains("两格高"));
+        s.peaceful = true;
+        Step peaceful = s.update();
+        assertEquals(hunt.id(), peaceful.id());
+        assertFalse(peaceful.how().contains("打末影人"));
+        assertTrue(peaceful.how().contains("成年普通猪灵"));
+        assertTrue(peaceful.how().contains("和平难度"));
+        s.add(ENDER_PEARL);
+        assertEquals("craft.ender_eye", s.id());
     }
 
     @Test void powderAndPearlsCanBeFoundInAnyOrder() {

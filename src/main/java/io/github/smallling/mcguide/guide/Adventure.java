@@ -90,7 +90,7 @@ final class Adventure {
                         .with(Choice.PORTAL, Choice.SWAP);
             return craft.make(FLINT_AND_STEEL).with(Choice.PORTAL, Choice.SWAP);
         }
-        if (s.count(OBSIDIAN) >= 10)
+        if (s.count(OBSIDIAN) >= 10 && !r.building)
             return step("portal.build", "用 10 块黑曜石搭一个门框", "黑曜石 10/10",
                     "最小门框四角可以留空。", "外框宽 4 高 5，内部净空宽 2 高 3。上下各 2 块，左右各 3 块。不能使用哭泣的黑曜石。",
                     "完成后确认门框，再点火。").with(Choice.FRAME, Choice.PORTAL);
@@ -108,6 +108,10 @@ final class Adventure {
                     "这种方法不需要先采下黑曜石。", "用非易燃方块做挡板，留好退路。逐格放熔岩源让水流接触，别把水源堵住。先做底边，再做两侧和顶边。",
                     "移走水流和挡板，再检查门框。").with(Choice.FRAME, Choice.PORTAL, Choice.SWAP);
         }
+        if (r.checkObsidian)
+            return step("portal.recheck", "先核对之前收集的黑曜石", "随身 " + s.count(OBSIDIAN) + "/10",
+                    "之前凑齐过 10 块，当前随身数量不足。", "如果存起来了，先检查储物箱。也可以检查是否已搭好门框。",
+                    "确实缺材料时，再选择开采或浇筑。").with(Choice.MINE, Choice.CAST, Choice.FRAME, Choice.PORTAL);
         if (r.mine || s.has(MINE_OBSIDIAN) && !p.knows(Mark.NETHER)) {
             if (!s.has(MINE_OBSIDIAN)) return craft.make(DIAMOND_PICKAXE).with(Choice.CAST, Choice.PORTAL);
             return step("portal.mine", "再采 " + (10 - s.count(OBSIDIAN)) + " 块黑曜石",
@@ -146,15 +150,23 @@ final class Adventure {
             return offer && r.searchEyes > 1 ? land.with(Choice.READY, Choice.FORTRESS, Choice.PEARLS, Choice.RETURN)
                     : land.with(Choice.READY, Choice.FORTRESS, Choice.RETURN);
         }
-        if (available >= target || r.returnNow || r.collectingPearls) {
-            if (offer && r.collectingPearls)
-                return step("nether.pearls", "在安全掩体下再收集 " + (goalPearls - pearls) + " 颗末影珍珠",
-                        "珍珠 " + pearls + "/" + goalPearls, "按你选的备料量扣除了已有的眼。随时可以先回去。",
-                        "诡异森林中可找末影人。选远离熔岩的平地，搭至少 3×3 的实心顶棚，下面净高两格。站在中央，一次只引一只，注意身后。",
-                        "回主世界后再合成、投出末影之眼。").with(Choice.RETURN);
-            if (r.collectingPearls)
-                return step("nether.return", "沿标记回到传送门", "随身珍珠 " + pearls,
-                        pearls >= goalPearls ? "已达到选定的珍珠备料量。" : "和平难度下无法继续猎取末影人。",
+        if (available >= target || r.returnNow || r.pearlTrip) {
+            if (offer && r.pearlTrip) {
+                int left = goalPearls - pearls;
+                return step("nether.pearls",
+                        s.warpedForest() ? "找平地搭顶棚，再收 " + left + " 颗珍珠"
+                                : "留意诡异森林，还差 " + left + " 颗珍珠",
+                        (s.warpedForest() ? "诡异森林 " : "珍珠 ") + pearls + "/" + goalPearls,
+                        s.warpedForest() ? "脚下是诡异森林。先观察附近有没有末影人，随时可以返程。"
+                                : "诡异森林里较容易遇到末影人。别处遇到也能收集，随时可以返程。",
+                        "选远离熔岩的平地，搭至少 3×3 的实心顶棚，下面净高两格。站在中央，一次只引一只，注意身后。",
+                        "数量已扣除已有的眼。回主世界后再合成、投出末影之眼。").with(Choice.RETURN);
+            }
+            if (r.pearlTrip)
+                return step("nether.return", "沿标记回到传送门", "珍珠 " + pearls + "/" + goalPearls,
+                        pearls >= goalPearls ? "已达到选定的珍珠备料量。"
+                                : r.returnNow ? "你选择提前返程，回去后可继续准备珍珠。"
+                                : "和平难度下无法继续猎取末影人。",
                         "进门前先甩开追兵，敌对生物也能穿过门。回去核对随身和存放的烈焰粉。", "在主世界核对末影之眼的缺口。");
             Step back = step("nether.return", "沿标记回到传送门", "可用烈焰粉 " + available,
                     available >= target ? "现有材料可覆盖你设定的准备量。" : "你选择先返回主世界。",
@@ -241,7 +253,9 @@ final class Adventure {
         if (pearls > 0 && (availablePowder() >= batches || p.knows(Mark.NETHER) || s.has(BLAZE_ROD)))
             return adjust(step("eyes.pearls", "再收集 " + pearls + " 颗末影珍珠",
                     "珍珠 " + s.count(ENDER_PEARL) + "/" + batches, "目前的备料目标还差末影珍珠。",
-                    "可查看牧师的实际交易，或用金锭与成年普通猪灵以物易物。非和平难度也可在有遮挡处对付末影人。",
+                    "查看专家级牧师的交易，未必有珍珠。也可用金锭与成年普通猪灵以物易物。"
+                            + (s.peaceful() ? "和平难度下别等末影人生成。"
+                            : "打末影人前，在平地搭 5×5 顶棚，下方留两格高。站中间，提防其他怪物。"),
                     "珍珠和烈焰粉可以合成末影之眼。"));
         if (powder > 0) {
             if (!p.knows(Mark.NETHER) || r.restock) return portal();

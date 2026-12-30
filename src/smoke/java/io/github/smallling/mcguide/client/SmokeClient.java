@@ -58,7 +58,7 @@ public final class SmokeClient implements ClientModInitializer {
         if (!Boolean.getBoolean("mcguide.smoke") ||
                 !FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize().endsWith("guide-smoke"))
             throw new IllegalStateException("Only run via the dedicated Gradle task");
-        if (Boolean.getBoolean("mcguide.campaign")) {
+        if (Boolean.getBoolean("mcguide.campaign") || Boolean.getBoolean("mcguide.randomcampaign")) {
             new CampaignAudit().register();
             return;
         }
@@ -389,7 +389,7 @@ public final class SmokeClient implements ClientModInitializer {
         });
     }
 
-    private static void openFurnace(MinecraftClient mc) {
+    static void openFurnace(MinecraftClient mc) {
         var server = mc.getServer();
         server.execute(() -> {
             var player = server.getPlayerManager().getPlayerList().getFirst();
@@ -400,7 +400,7 @@ public final class SmokeClient implements ClientModInitializer {
         });
     }
 
-    private static void feedFurnace(MinecraftClient mc, int slot, ItemStack stack) {
+    static void feedFurnace(MinecraftClient mc, int slot, ItemStack stack) {
         var server = mc.getServer();
         server.execute(() -> {
             var player = server.getPlayerManager().getPlayerList().getFirst();

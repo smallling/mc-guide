@@ -296,7 +296,7 @@ final class BuildScreen extends Screen {
                 int stop = text.lastIndexOf('。', length - 1) + 1;
                 if (stop > length / 2 && textRenderer.getWidth(text.substring(stop)) <= len) length = stop;
                 else if (text.length() - length < 3 && length > 4) length -= 3;
-                while (length > 1 && "。，、）！？".indexOf(text.charAt(length)) >= 0) length--;
+                length = wrapEnd(text, length);
             }
             String line = dy + 21 > bottom ? fit(textRenderer, text, len) : text.substring(0, length);
             ctx.drawText(textRenderer, line, x + dx, y + dy, color, false);

@@ -27,6 +27,22 @@ public final class GuideUi {
         return font.trimToWidth(value, Math.max(0, width - font.getWidth("…"))) + "…";
     }
 
+    /** Keep closing punctuation with its phrase. The font has already limited the line width. */
+    public static int wrapEnd(String text, int end) {
+        if (end == 0 || end >= text.length()) return end;
+        if (Character.isLowSurrogate(text.charAt(end))) end--;
+        int limit = end;
+        while (end > 0) {
+            int next = end;
+            while (next < text.length() && Character.isWhitespace(text.charAt(next))) next++;
+            if ((next == text.length() || "。，、！？：；）」』”】》".indexOf(text.charAt(next)) < 0)
+                    && "（「『“【《".indexOf(text.charAt(end - 1)) < 0) break;
+            end = text.offsetByCodePoints(end, -1);
+        }
+        // A very narrow line still needs to consume at least one complete glyph.
+        return end > 0 ? end : limit;
+    }
+
     public static void compass(DrawContext ctx, int x, int y, int color) {
         ctx.fill(x + 2, y, x + 7, y + 1, color);
         ctx.fill(x + 2, y + 8, x + 7, y + 9, color);

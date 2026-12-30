@@ -99,6 +99,10 @@ final class Crafting {
                     "正在处理输入格里的粗铁。", "等右边出现成品。关掉界面后需要重新打开才能确认进度。",
                     "取出铁锭后才计入合成材料。");
         }
+        if (route.otherSmelt && furnace == null && s.has(RAW_IRON))
+            return step("iron.recheck", "先检查炉子是否空闲", counter,
+                    "刚才的炉子里有其他物品，关窗后看不到变化。", "打开炉子，确认输入格和成品格可用。也可以换一座空炉。",
+                    "确认空闲后再放粗铁。").with(Choice.NEW_FURNACE);
         if (route.checkFurnace && furnace == null)
             return step("iron.recheck", "看看刚才的炉子", counter,
                     "炉内进度在关掉界面后不可见。", "重新打开检查输入、燃料和成品格，或换一座炉子。", "取出成品后继续。")
@@ -114,6 +118,8 @@ final class Crafting {
         }
         if (!s.canSmeltIron()) return unknown(IRON_INGOT);
         if (furnace == null && !route.furnace && s.focus() != Focus.FURNACE && s.focus() != Focus.BLAST_FURNACE) {
+            int shortfall = missing - s.count(RAW_IRON);
+            if (shortfall > 0) counter = "粗铁还差 " + shortfall + " 块";
             if (s.has(FURNACE) || s.has(BLAST_FURNACE))
                 return step("iron.place", "放下熔炉或高炉", counter, "你带着可以烧炼粗铁的炉子。",
                         "在安全处放下炉子并打开，烟熏炉不适合炼铁。", "用燃料烧炼粗铁。");

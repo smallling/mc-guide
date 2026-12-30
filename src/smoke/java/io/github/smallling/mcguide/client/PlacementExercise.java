@@ -22,7 +22,7 @@ import static io.github.smallling.mcguide.client.SmokeClient.*;
 
 /** Disposable test platform in a world with strongholds. Exercise real use packets and the G menu. */
 final class PlacementExercise {
-    private int ticks = -200;
+    private int ticks = -1220;
     private int waiting;
     private BlockPos pad, left, right;
 
@@ -31,20 +31,45 @@ final class PlacementExercise {
         // can tick well ahead of the integrated server during normal terrain generation.
         var bag = mc.player.getInventory();
         boolean ready = switch (ticks) {
+            case -1180 -> bag.count(Items.RAW_IRON) == 1 && mc.world.getDifficulty() == Difficulty.EASY;
+            case -1135 -> bag.count(Items.FURNACE) == 1;
+            case -1090 -> mc.player.getHealth() == 5;
+            case -1012 -> mc.player.getHealth() == 19;
+            case -942 -> Math.abs(mc.player.getHealth() - 4.6f) < 0.01f;
+            case -855 -> mc.player.getHealth() == 20;
+            case -730 -> mc.player.getHealth() == 2 && mc.player.getHungerManager().getFoodLevel() == 17;
+            case -548 -> bag.count(Items.BREAD) == 1;
+            case -507 -> mc.player.getHealth() == 20 && mc.player.getHungerManager().getFoodLevel() == 20;
+            case -462 -> mc.player.currentScreenHandler instanceof net.minecraft.screen.FurnaceScreenHandler furnace
+                    && furnace.getSlot(0).getStack().isOf(Items.MUTTON) && furnace.isBurning();
+            case -402 -> mc.player.currentScreenHandler == mc.player.playerScreenHandler;
+            case -323 -> bag.count(Items.OBSIDIAN) == 11;
+            case -281 -> bag.count(Items.OBSIDIAN) == 0;
             case -165, -62 -> bag.count(Items.ENDER_EYE) == 14;
             case -115 -> bag.count(Items.ENDER_EYE) == 13;
-            case 1 -> bag.count(Items.OBSIDIAN) == 10 && mc.world.getBlockState(right).isOf(Blocks.END_PORTAL_FRAME);
-            case 40 -> bag.count(Items.OBSIDIAN) == 9 && mc.world.getBlockState(pad.up()).isOf(Blocks.OBSIDIAN);
+            case 1 -> bag.count(Items.OBSIDIAN) == 11 && mc.world.getBlockState(right).isOf(Blocks.END_PORTAL_FRAME);
+            case 40 -> bag.count(Items.OBSIDIAN) == 10 && mc.world.getBlockState(pad.up()).isOf(Blocks.OBSIDIAN);
             case 77 -> bag.count(Items.ENDER_EYE) == 2;
             case 150 -> bag.count(Items.ENDER_EYE) == 1;
             case 183 -> bag.count(Items.ENDER_EYE) == 0;
             case 231 -> bag.count(Items.BLAZE_ROD) == 6 && mc.world.getDifficulty() == Difficulty.EASY;
-            case 318 -> bag.count(Items.ENDER_PEARL) == 11;
+            case 318 -> bag.count(Items.ENDER_PEARL) == 11
+                    && mc.world.getBiome(mc.player.getBlockPos()).matchesKey(net.minecraft.world.biome.BiomeKeys.WARPED_FOREST);
             case 369 -> bag.count(Items.ENDER_PEARL) == 12;
             case 461 -> bag.count(Items.DIAMOND_PICKAXE) == 1;
             case 501 -> bag.count(Items.BLAZE_POWDER) == 12;
             case 533 -> mc.player.playerScreenHandler.getSlot(0).getStack().isOf(Items.ENDER_EYE);
             case 562 -> bag.count(Items.ENDER_EYE) == 12;
+            case 881 -> bag.count(Items.BREAD) == 1;
+            case 986 -> mc.player.getHealth() == 4 && mc.player.getHungerManager().getFoodLevel() == 17;
+            case 1150 -> mc.player.getHungerManager().getFoodLevel() == 18;
+            case 1183 -> mc.player.getHealth() == 20;
+            case 1219 -> bag.count(Items.BLAZE_ROD) == 6;
+            case 1269 -> bag.count(Items.BLAZE_ROD) == 0 && bag.count(Items.ENDER_PEARL) == 3;
+            case 1345 -> mc.world.getRegistryKey().equals(World.OVERWORLD);
+            case 1408 -> bag.count(Items.BREAD) == 1 && bag.count(Items.ENDER_PEARL) == 3 && mc.player.getHealth() == 20;
+            case 1467 -> Math.abs(mc.player.getHealth() - 4.6f) < 0.01f && mc.player.getHungerManager().getFoodLevel() == 17;
+            case 1620 -> bag.count(Items.ENDER_PEARL) == 6 && mc.player.getHealth() == 20;
             default -> true;
         };
         if (!ready) {
@@ -58,6 +83,84 @@ final class PlacementExercise {
                 throw new AssertionError("Recalculated supplies mid-craft at " + ticks + " " + hint);
         }
         switch (++ticks) {
+            // Reproduce the observed inventory and health transitions on this separate
+            // platform. None of these fixtures run in either survival campaign.
+            case -1219 -> smoke.travel(mc, World.OVERWORLD);
+            case -1180 -> {
+                var server = mc.getServer();
+                server.execute(() -> server.setDifficulty(Difficulty.EASY, true));
+                inventory(mc, new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.RAW_IRON));
+            }
+            case -1141 -> {
+                expect("iron.find", "粗铁还差 2 块");
+                capture(mc, "placement-a-iron");
+            }
+            case -1135 -> inventory(mc, new ItemStack(Items.STONE_PICKAXE),
+                    new ItemStack(Items.RAW_IRON, 2), new ItemStack(Items.FURNACE));
+            case -1096 -> expect("iron.place", "粗铁还差 1 块");
+            // Reproduce two isolated drops from the blind run. Keep hunger below
+            // the regeneration threshold so the client can verify the exact values.
+            case -1090 -> vitals(mc, 5, 17);
+            case -1059 -> {
+                expect("danger.hurt");
+                capture(mc, "placement-hit-20-to-5");
+            }
+            case -1012 -> vitals(mc, 19, 17);
+            case -950 -> expect("iron.place");
+            case -942 -> vitals(mc, 4.6f, 17);
+            case -914 -> {
+                expect("danger.hurt");
+                capture(mc, "placement-hit-19-to-4");
+            }
+            case -855 -> vitals(mc, 20, 17);
+            case -750 -> {
+                expect("iron.place");
+                System.out.println("MCGUIDE PLACEMENTS HEAVY HITS PASS");
+            }
+            case -730 -> vitals(mc, 2, 17);
+            case -704 -> {
+                expect("danger.hurt");
+                capture(mc, "placement-b-hurt");
+            }
+            case -560 -> {
+                expect("food.recover", "饥饿 17/20");
+                capture(mc, "placement-c-cover");
+            }
+            case -548 -> inventory(mc, new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.RAW_IRON, 2),
+                    new ItemStack(Items.FURNACE), new ItemStack(Items.BREAD));
+            case -514 -> {
+                expect("food.recover");
+                if (!GuideClient.currentHint().action().contains("进食")) throw new AssertionError("Missing edible supply");
+            }
+            case -507 -> vitals(mc, 20, 20);
+            case -469 -> expect("iron.place", "粗铁还差 1 块");
+            case -462 -> {
+                openFurnace(mc);
+                feedFurnace(mc, 0, new ItemStack(Items.MUTTON, 5));
+                feedFurnace(mc, 1, new ItemStack(Items.COAL));
+            }
+            case -419 -> {
+                expect("iron.occupied");
+                capture(mc, "placement-food-open");
+            }
+            case -402 -> mc.currentScreen.close();
+            case -350 -> {
+                expect("iron.recheck");
+                if (!GuideClient.currentHint().action().contains("是否空闲"))
+                    throw new AssertionError("Furnace availability is unknown");
+                capture(mc, "placement-food-closed");
+                System.out.println("MCGUIDE PLACEMENTS OTHER INPUT PASS");
+            }
+            case -323 -> inventory(mc, new ItemStack(Items.OBSIDIAN, 11));
+            case -281 -> {
+                expect("portal.build");
+                inventory(mc);
+            }
+            case -236 -> {
+                expect("portal.recheck", "随身 0/10");
+                capture(mc, "placement-d-obsidian");
+                System.out.println("MCGUIDE PLACEMENTS SUPPLIES PASS");
+            }
             case -199 -> smoke.travel(mc, World.OVERWORLD);
             case -165 -> inventory(mc, new ItemStack(Items.ENDER_EYE, 14));
             case -135 -> {
@@ -106,16 +209,16 @@ final class PlacementExercise {
                     world.setBlockState(left, Blocks.END_PORTAL_FRAME.getDefaultState());
                     world.setBlockState(right, Blocks.END_PORTAL_FRAME.getDefaultState());
                 });
-                inventory(mc, new ItemStack(Items.OBSIDIAN, 10));
+                inventory(mc, new ItemStack(Items.OBSIDIAN, 11));
             }
             case 40 -> {
                 expect("portal.build");
                 use(mc, pad);
             }
             case 72 -> {
-                expect("portal.building");
+                expect("portal.building", "随身黑曜石 10 块");
                 if (!mc.world.getBlockState(pad.up()).isOf(Blocks.OBSIDIAN)
-                        || mc.player.getInventory().count(Items.OBSIDIAN) != 9)
+                        || mc.player.getInventory().count(Items.OBSIDIAN) != 10)
                     throw new AssertionError("Obsidian was not placed");
                 capture(mc, "placement-01-building");
             }
@@ -172,15 +275,24 @@ final class PlacementExercise {
             case 318 -> {
                 click(mc, "顺路收珍珠");
                 dismiss(mc);
+                // Change only the disposable fixture pad. The observation must come through
+                // the vanilla biome update packet, just like a newly loaded forest would.
+                var testServer = mc.getServer();
+                testServer.execute(() -> testServer.getCommandManager().executeWithPrefix(
+                        testServer.getCommandSource().withWorld(testServer.getWorld(World.NETHER)).withSilent(),
+                        "fillbiome 92 102 -8 108 118 8 minecraft:warped_forest"));
                 inventory(mc, new ItemStack(Items.ENDER_PEARL, 11));
             }
-            case 354 -> {
+            case 347 -> {
                 expect("nether.pearls");
-                if (!GuideClient.currentHint().count().contains("11/12"))
-                    throw new AssertionError("Pearl target changed while storing the powder");
+                if (!GuideClient.currentHint().count().equals("诡异森林 11/12")
+                        || !GuideClient.currentHint().action().contains("搭顶棚"))
+                    throw new AssertionError("Local forest or stored powder target not reflected in the pearl hint");
+                System.out.println("MCGUIDE PLACEMENTS FOREST PASS");
                 pressG();
             }
-            case 362 -> capture(mc, "placement-04-pearls");
+            // Leave more than one capped client tick batch for the menu to render.
+            case 366 -> capture(mc, "placement-04-pearls");
             case 369 -> {
                 dismiss(mc);
                 inventory(mc, new ItemStack(Items.ENDER_PEARL, 12));
@@ -251,6 +363,105 @@ final class PlacementExercise {
             }
             case 881 -> {
                 expect("dragon.land");
+                inventory(mc, new ItemStack(Items.BREAD));
+                smoke.travel(mc, World.NETHER);
+            }
+            case 946 -> {
+                expect("nether.land");
+                pressG();
+            }
+            case 954 -> {
+                click(mc, "找到下界要塞");
+                dismiss(mc);
+            }
+            case 986 -> {
+                expect("nether.blaze");
+                vitals(mc, 4, 17);
+            }
+            case 1015 -> {
+                expect("danger.hurt");
+                capture(mc, "placement-08-fortress-fall");
+            }
+            case 1150 -> {
+                expect("food.recover");
+                vitals(mc, 4, 18);
+            }
+            case 1174 -> {
+                expect("combat.recover");
+                capture(mc, "placement-09-fortress-rest");
+            }
+            case 1183 -> vitals(mc, 20, 20);
+            case 1219 -> {
+                expect("nether.blaze");
+                capture(mc, "placement-10-fortress-resume");
+                inventory(mc, new ItemStack(Items.BLAZE_ROD, 6));
+            }
+            case 1260 -> {
+                expect("nether.return");
+                System.out.println("MCGUIDE FORTRESS RECOVERY PASS");
+                pressG();
+            }
+            case 1269 -> {
+                click(mc, "顺路收珍珠");
+                dismiss(mc);
+                inventory(mc, new ItemStack(Items.ENDER_PEARL, 3));
+            }
+            case 1307 -> {
+                expect("nether.pearls");
+                pressG();
+            }
+            case 1314 -> {
+                click(mc, "准备返程");
+                dismiss(mc);
+            }
+            case 1336 -> {
+                expect("nether.return");
+                if (!GuideClient.currentHint().count().equals("珍珠 3/12"))
+                    throw new AssertionError("Early return lost the pearl count");
+                capture(mc, "placement-11-early-return");
+            }
+            case 1345 -> {
+                System.out.println("MCGUIDE PLACEMENTS EARLY RETURN PASS");
+                smoke.travel(mc, World.OVERWORLD);
+            }
+            case 1394 -> {
+                expect("stronghold.known");
+                pressG();
+            }
+            case 1408 -> {
+                click(mc, "重新定位");
+                dismiss(mc);
+                inventory(mc, new ItemStack(Items.ENDER_PEARL, 3), new ItemStack(Items.BREAD));
+                vitals(mc, 20, 20);
+            }
+            case 1440 -> {
+                expect("eyes.pearls", "珍珠 3/12");
+                if (!GuideClient.currentHint().how().contains("专家级牧师"))
+                    throw new AssertionError("Missing pearl trade guidance");
+                pressG();
+            }
+            case 1460 -> capture(mc, "placement-12-pearl-sources");
+            case 1467 -> {
+                dismiss(mc);
+                // Match the health change after the explosion. Keep hunger low so
+                // natural regeneration cannot change the observed low-health value.
+                vitals(mc, 4.6f, 17);
+            }
+            case 1497 -> {
+                expect("danger.hurt");
+                capture(mc, "placement-13-pearl-hit");
+            }
+            case 1610 -> {
+                expect("food.recover", "饥饿 17/20");
+                capture(mc, "placement-14-pearl-cover");
+            }
+            case 1620 -> {
+                inventory(mc, new ItemStack(Items.ENDER_PEARL, 6), new ItemStack(Items.BREAD));
+                vitals(mc, 20, 20);
+            }
+            case 1656 -> {
+                expect("eyes.pearls", "珍珠 6/12");
+                System.out.println("MCGUIDE PLACEMENTS PEARL RECOVERY PASS");
                 System.out.println("MCGUIDE PLACEMENTS PASS");
                 mc.scheduleStop();
             }
@@ -274,6 +485,21 @@ final class PlacementExercise {
         var hit = new BlockHitResult(Vec3d.ofCenter(pos).add(0, .5, 0), Direction.UP, pos, false);
         if (!mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit).isAccepted())
             throw new AssertionError("Rejected interaction at " + pos);
+    }
+
+    private static void vitals(MinecraftClient mc, float health, int food) {
+        var server = mc.getServer();
+        server.execute(() -> {
+            var player = server.getPlayerManager().getPlayerList().getFirst();
+            player.getHungerManager().setFoodLevel(food);
+            player.setHealth(health);
+        });
+    }
+
+    private static void expect(String id, String count) {
+        expect(id);
+        if (!count.equals(GuideClient.currentHint().count()))
+            throw new AssertionError("Expected " + count + ", got " + GuideClient.currentHint());
     }
 
     private static void expect(String id) {

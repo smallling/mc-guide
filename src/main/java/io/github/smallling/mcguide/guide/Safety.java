@@ -14,7 +14,7 @@ public final class Safety {
             "沿安全路线浮出水面或回到空气处，避免在水下停留。");
     private static final Step FIRE = warning("fire", "离开火源，到掩体后灭火", "正在燃烧",
             "先离开火焰或熔岩，躲开下一轮攻击。主世界可在安全的浅水里灭火。下界别依赖放水，退到有顶盖的掩体后及时进食。");
-    private static final Step HURT = warning("hurt", "先脱险，找掩体", "低血量且连续受伤",
+    private static final Step HURT = warning("hurt", "先脱险，找掩体", "生命值偏低且刚刚受伤",
             "拉开与危险的距离，先找安全退路，再处理合成和补给。");
 
     private Vitals last;
@@ -27,7 +27,13 @@ public final class Safety {
         if (!now.submerged() || now.air() > now.maxAir() * .5) airDanger = false;
         else if (last != null && now.air() <= now.maxAir() * .2 && now.air() < last.air()) airDanger = true;
         if (last != null && now.health() < last.health()) {
-            if (tick - lastHit <= 60 && now.health() <= now.maxHealth() * .3f) hurtDanger = true;
+            // Slow ranged attacks can be more than three seconds apart. A fresh hit at
+            // critical health should interrupt crafting even without another recent hit.
+            if (now.health() <= now.maxHealth() * .15f
+                    || now.health() <= now.maxHealth() * .3f
+                    && (tick - lastHit <= 60 || last.health() - now.health() >= now.maxHealth() * .3f)) {
+                hurtDanger = true;
+            }
             lastHit = tick;
         }
         if (now.health() > now.maxHealth() * .3f || tick - lastHit > 60) hurtDanger = false;
@@ -38,6 +44,18 @@ public final class Safety {
             clearTicks = 0;
         } else if (warning != null && ++clearTicks >= 60) warning = null;
         return warning;
+    }
+
+    boolean wasBurning() {
+        return last != null && last.burning();
+    }
+
+    boolean lowHealth() {
+        return last != null && last.health() > 0 && last.health() <= last.maxHealth() * .3f;
+    }
+
+    boolean criticalHealth() {
+        return last != null && last.health() > 0 && last.health() <= last.maxHealth() * .15f;
     }
 
     public void reset() {

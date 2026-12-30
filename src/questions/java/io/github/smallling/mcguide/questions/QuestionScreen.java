@@ -150,7 +150,8 @@ final class QuestionScreen extends Screen {
         for (String row : text.split("\n", -1)) {
             if (row.isEmpty()) lines.add("");
             while (!row.isEmpty()) {
-                String next = textRenderer.trimToWidth(row, w - 26);
+                int end = wrapEnd(row, textRenderer.trimToWidth(row, w - 26).length());
+                String next = row.substring(0, end);
                 if (next.isEmpty()) break;
                 lines.add(next);
                 row = row.substring(next.length());

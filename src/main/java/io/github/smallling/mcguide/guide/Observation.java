@@ -6,7 +6,8 @@ import java.util.Map;
 public record Observation(Bag bag, Dimension dimension, Focus focus, int food, int level, int time,
                           boolean outside, boolean peaceful, boolean naturalDay,
                           boolean holdingSuitableTool, boolean inventoryEmpty, int occupiedSlots,
-                          Furnace furnace, Map<Kind, Formula> recipes, boolean canSmeltIron) {
+                          Furnace furnace, Map<Kind, Formula> recipes, boolean canSmeltIron,
+                          boolean warpedForest) {
     public enum Dimension { OVERWORLD, NETHER, END, OTHER }
     public enum Focus {
         NONE, TABLE, FURNACE, BLAST_FURNACE, BED, IRON_ORE, DIAMOND_ORE, OBSIDIAN,
