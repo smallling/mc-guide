@@ -241,6 +241,25 @@ class SessionTest {
         assertEquals(normal, s.id());
     }
 
+    @Test void poisonInterruptsAHiddenTaskEvenAtHighHealthAndEndsWithTheEffect() {
+        s.add(MINE_IRON).update();
+        s.tick(2000);
+        assertNull(session.visible());
+        session.tick(new Safety.Vitals(14.5f, 20, 300, 300, false, false, false, false, Safety.Ailment.POISON));
+        assertEquals("danger.poison", session.visible().id());
+        assertTrue(session.visible().how().contains("蜂蜜瓶"));
+        s.tick(1);
+        assertTrue(session.visible() == null || !session.visible().id().startsWith("danger."));
+        session.tick(new Safety.Vitals(12, 20, 300, 300, false, false, false, false, Safety.Ailment.WITHER));
+        assertEquals("danger.wither", session.visible().id());
+        session.tick(new Safety.Vitals(12, 20, 300, 300, false, false, false, true, Safety.Ailment.WITHER));
+        assertEquals("danger.lava", session.visible().id());
+        session.tick(new Safety.Vitals(12, 20, 300, 300, false, false, false, false, Safety.Ailment.WITHER));
+        assertEquals("danger.wither", session.visible().id());
+        s.tick(1);
+        assertTrue(session.visible() == null || !session.visible().id().startsWith("danger."));
+    }
+
     @Test void lastLiveFireWarnsOnRecoveryWithoutGuessingCauseOrSurvivingDrops() {
         s.add(MINE_IRON, FOOD).update();
         var fire = new Safety.Vitals(3, 20, 300, 300, false, true);

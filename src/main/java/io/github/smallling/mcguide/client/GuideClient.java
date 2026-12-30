@@ -212,9 +212,11 @@ public final class GuideClient {
         if (mc.isPaused()) return;
         var resistance = player.getStatusEffect(StatusEffects.FIRE_RESISTANCE);
         boolean protectedFromFire = resistance != null && (resistance.isInfinite() || resistance.getDuration() > 100);
+        var ailment = player.hasStatusEffect(StatusEffects.WITHER) ? Safety.Ailment.WITHER
+                : player.hasStatusEffect(StatusEffects.POISON) ? Safety.Ailment.POISON : Safety.Ailment.NONE;
         session.tick(new Safety.Vitals(player.getHealth(), player.getMaxHealth(), player.getAir(),
                 player.getMaxAir(), player.isSubmergedInWater(), player.isOnFire() && !protectedFromFire,
-                nearBreath(), player.isInLava() && !protectedFromFire));
+                nearBreath(), player.isInLava() && !protectedFromFire, ailment));
         boolean stable = player.currentScreenHandler.getCursorStack().isEmpty();
         stableTicks = stable ? stableTicks + 1 : 0;
         if (stationAnchor != null && !stationAnchor.isWithinDistance(player.getBlockPos(), 5)) {

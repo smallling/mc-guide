@@ -49,6 +49,9 @@ final class RecoveryExercise {
             case 1640 -> !mc.player.isInLava() || !mc.player.hasStatusEffect(StatusEffects.FIRE_RESISTANCE);
             case 1655 -> mc.player.hasStatusEffect(StatusEffects.FIRE_RESISTANCE);
             case 1664 -> mc.player.isInLava() || !mc.player.isOnFire();
+            case 1675 -> mc.player.isOnFire() || !mc.player.hasStatusEffect(StatusEffects.POISON);
+            case 1694 -> !mc.player.hasStatusEffect(StatusEffects.WITHER);
+            case 1710 -> mc.player.hasStatusEffect(StatusEffects.WITHER) || mc.player.hasStatusEffect(StatusEffects.POISON);
             default -> false;
         };
         if (pending) {
@@ -248,6 +251,36 @@ final class RecoveryExercise {
                 hint("danger.fire");
                 capture(mc, "r10-shore");
                 System.out.println("MCGUIDE LAVA AND LAND PASS");
+                var server = mc.getServer();
+                server.execute(() -> {
+                    var player = server.getPlayerManager().getPlayerList().getFirst();
+                    player.extinguish();
+                    player.setHealth(18);
+                    player.addStatusEffect(new StatusEffectInstance(StatusEffects.POISON, 200));
+                });
+            }
+            case 1694 -> {
+                hint("danger.poison");
+                capture(mc, "r11-poison");
+                var server = mc.getServer();
+                server.execute(() -> server.getPlayerManager().getPlayerList().getFirst()
+                        .addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER, 200)));
+            }
+            case 1710 -> {
+                hint("danger.wither");
+                capture(mc, "r12-wither");
+                var server = mc.getServer();
+                server.execute(() -> {
+                    var player = server.getPlayerManager().getPlayerList().getFirst();
+                    player.removeStatusEffect(StatusEffects.WITHER);
+                    player.removeStatusEffect(StatusEffects.POISON);
+                });
+            }
+            case 1716 -> {
+                var step = GuideClient.currentHint();
+                if (step != null && step.id().startsWith("danger."))
+                    throw new AssertionError("Stale effect after clearing: " + step);
+                System.out.println("MCGUIDE POISON AND WITHER PASS");
                 System.out.println("MCGUIDE RECOVERY PASS");
                 mc.scheduleStop();
             }

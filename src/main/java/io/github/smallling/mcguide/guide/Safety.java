@@ -2,8 +2,14 @@ package io.github.smallling.mcguide.guide;
 
 /** Evaluated every client tick even when ordinary inventory evaluation is throttled. */
 public final class Safety {
+    public enum Ailment { NONE, POISON, WITHER }
+
     public record Vitals(float health, float maxHealth, int air, int maxAir, boolean submerged,
-                         boolean burning, boolean dragonBreath, boolean inLava) {
+                         boolean burning, boolean dragonBreath, boolean inLava, Ailment ailment) {
+        public Vitals(float health, float maxHealth, int air, int maxAir, boolean submerged, boolean burning,
+                      boolean dragonBreath, boolean inLava) {
+            this(health, maxHealth, air, maxAir, submerged, burning, dragonBreath, inLava, Ailment.NONE);
+        }
         public Vitals(float health, float maxHealth, int air, int maxAir, boolean submerged, boolean burning,
                       boolean dragonBreath) {
             this(health, maxHealth, air, maxAir, submerged, burning, dragonBreath, false);
@@ -23,6 +29,10 @@ public final class Safety {
             "先离开火焰或熔岩，躲开下一轮攻击。主世界可在安全的浅水里灭火。下界别依赖放水，退到有顶盖的掩体后及时进食。");
     private static final Step HURT = warning("hurt", "先脱险，找掩体", "生命值偏低且刚刚受伤",
             "拉开与危险的距离，先找安全退路，再处理合成和补给。");
+    private static final Step POISON = effect("poison", "中毒了，先到掩体后躲避攻击", "中毒期间还会掉血",
+            "躲到实心方块后，避开下一击。安全后可喝蜂蜜瓶解毒，或等效果结束再恢复。");
+    private static final Step WITHER = effect("wither", "凋零会致命，先脱离战斗", "凋零期间会持续掉血",
+            "先躲到掩体后，尽快回血。牛奶能解除凋零，也会清除抗火等有益效果。");
 
     private Vitals last;
     private long lastHit = -1000;
@@ -46,12 +56,15 @@ public final class Safety {
         if (now.health() > now.maxHealth() * .3f || tick - lastHit > 60) hurtDanger = false;
         last = now;
         Step next = airDanger ? AIR : now.inLava() ? LAVA : now.dragonBreath() ? BREATH
-                : now.burning() ? FIRE : hurtDanger ? HURT : null;
+                : now.burning() ? FIRE : now.ailment() == Ailment.WITHER ? WITHER
+                : now.ailment() == Ailment.POISON ? POISON : hurtDanger ? HURT : null;
         if (next != null) {
             warning = next;
             clearTicks = 0;
-        } else if (warning == LAVA || warning != null && ++clearTicks >= 60) {
+        } else if (warning == LAVA || warning == POISON || warning == WITHER
+                || warning != null && ++clearTicks >= 60) {
             // Once clear of the fluid, jumping may push a player off a narrow ledge.
+            // Likewise do not recommend consuming a remedy for an expired effect.
             warning = null;
         }
         return warning;
@@ -75,6 +88,11 @@ public final class Safety {
         lastHit = -1000;
         airDanger = hurtDanger = false;
         clearTicks = 0;
+    }
+
+    private static Step effect(String id, String action, String reason, String how) {
+        return Step.of("danger." + id, "先保安全", action, "", reason, how,
+                "效果解除后，确认周围安全再继续。").as(Step.Tone.ALERT);
     }
 
     private static Step warning(String id, String action, String reason, String how) {
