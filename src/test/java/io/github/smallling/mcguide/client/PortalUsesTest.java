@@ -12,12 +12,36 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class PortalUsesTest {
-    private final PortalUses uses = new PortalUses();
+    private final EyeLaunch launch = new EyeLaunch();
+    private final PortalUses uses = new PortalUses(launch);
     private final Map<BlockPos, Kind> world = new HashMap<>();
     private final BlockPos a = new BlockPos(2, 80, -3), b = a.east();
 
     private Optional<GuideSession.Placements> sample(int tick, int stones, int eyes) {
         return uses.sample(tick, stones, eyes, pos -> true, (pos, kind) -> world.get(pos) == kind);
+    }
+
+    @Test void delayedEyeSpawnDoesNotTemporarilyRecommendReplacingTheEye() {
+        launch.use(30);
+        assertTrue(sample(31, 0, 1).isEmpty());
+        assertTrue(uses.retrying());
+        assertTrue(sample(43, 0, 1).isEmpty());
+        launch.spawn(50);
+        assertTrue(uses.retrying());
+        assertTrue(sample(51, 0, 1).orElseThrow().launchedEye());
+        assertFalse(uses.retrying());
+        assertFalse(sample(52, 0, 0).orElseThrow().launchedEye());
+    }
+
+    @Test void unresolvedThrowExpiresAndAWholeStackLossCannotConfirmALaunch() {
+        launch.use(30);
+        assertTrue(sample(31, 0, 1).isEmpty());
+        assertFalse(sample(52, 0, 1).orElseThrow().launchedEye());
+        assertFalse(uses.retrying());
+        launch.use(70);
+        launch.spawn(71);
+        assertFalse(sample(72, 0, 16).orElseThrow().launchedEye());
+        assertFalse(uses.retrying());
     }
 
     @Test void inventoryFirstKeepsThePreviousSnapshotUntilTheBlockArrives() {

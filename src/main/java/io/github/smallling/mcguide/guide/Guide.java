@@ -75,7 +75,7 @@ public final class Guide {
         if (s.has(ENDER_EYE) || s.has(BLAZE_POWDER) || s.has(BLAZE_ROD)
                 || p.knows(Mark.STRONGHOLD) || p.knows(Mark.PORTAL_LIT) || p.knows(Mark.END)
                 || p.knows(Mark.NETHER) || route.stronghold || route.portal || route.frame || route.building
-                || route.checkObsidian || route.followingEye
+                || route.checkObsidian || route.checkEyes || route.followingEye
                 || s.focus() == Focus.PORTAL || s.count(OBSIDIAN) >= 10) return Goal.DRAGON;
         if (s.has(MINE_DIAMOND) || p.knows(Mark.IRON_TOOLS)) {
             if (!s.has(Kind.SHIELD) && !p.knows(Mark.SHIELD) && !p.knows(Mark.NETHER)

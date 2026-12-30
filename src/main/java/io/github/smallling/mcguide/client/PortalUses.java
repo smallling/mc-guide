@@ -27,7 +27,10 @@ final class PortalUses {
     private int retryUntil = -1;
     private final Map<BlockPos, Attempt> attempts = new HashMap<>();
 
-    private final EyeLaunch launch = new EyeLaunch();
+    private final EyeLaunch launch;
+
+    PortalUses() { this(new EyeLaunch()); }
+    PortalUses(EyeLaunch launch) { this.launch = launch; }
 
     void clear() {
         retryUntil = -1;
@@ -68,10 +71,13 @@ final class PortalUses {
             attempts.put(pos.toImmutable(), new Attempt(kind, tick + 30));
     }
 
-    boolean retrying() { return retryUntil >= 0; }
+    boolean retrying() { return retryUntil >= 0 || launch.pendingSpend(); }
 
     Optional<GuideSession.Placements> check(World world, int tick, Observation before, Observation now) {
-        if (attempts.isEmpty() && !launch.waiting(tick)) return Optional.of(GuideSession.Placements.NONE);
+        if (attempts.isEmpty() && !launch.waiting(tick)) {
+            clear();
+            return Optional.of(GuideSession.Placements.NONE);
+        }
         if (before == null || !now.overworld() || !before.overworld()) {
             clear();
             return Optional.of(GuideSession.Placements.NONE);
@@ -114,7 +120,7 @@ final class PortalUses {
         }
         if (stoneLoss > 0 && stoneLoss <= stoneClicks && stoneLoss != stones
                 || eyeLoss > 0 && eyeLoss <= eyeClicks && eyeLoss != eyes) {
-            if (!retrying()) retryUntil = tick + MAX_DELAY;
+            if (retryUntil < 0) retryUntil = tick + MAX_DELAY;
             if (tick < retryUntil) return Optional.empty();
         }
         retryUntil = -1;
@@ -125,6 +131,10 @@ final class PortalUses {
         attempts.entrySet().removeIf(e -> verified.contains(e.getKey())
                 || (e.getValue().kind() == Kind.OBSIDIAN ? rejectStone : rejectEye));
         boolean launched = launch.sample(tick, eyeLoss, eyes);
+        // A throw may reach a remote client as an inventory packet followed by
+        // a spawn packet. Avoid flashing the storage hint between those replies.
+        if (eyeLoss == 1 && stoneLoss <= 0 && eyeClicks == 0 && launch.pendingSpend())
+            return Optional.empty();
         return Optional.of(new GuideSession.Placements(stones, eyes, launched));
     }
 }

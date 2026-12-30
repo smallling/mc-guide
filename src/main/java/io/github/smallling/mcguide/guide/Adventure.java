@@ -230,6 +230,12 @@ final class Adventure {
                 .with(Choice.STRONGHOLD, Choice.SLOTS, Choice.RESUPPLY);
         int target = r.slots >= 0 ? r.slots : r.searchEyes;
         int missing = Math.max(0, target - s.count(ENDER_EYE));
+        if (missing > 0 && r.checkEyes && r.slots < 0)
+            return step("eyes.recheck", "先核对之前备好的末影之眼", "随身 " + s.count(ENDER_EYE) + "/" + target,
+                    "刚才已备齐寻路用的眼，现在随身少了 " + missing + " 颗。",
+                    "先检查地面、存放点或队友背包。无法从随身数量判断去向，别急着重新收集珍珠。",
+                    "取回后继续寻路。确实缺少时，选「重新备料」只补缺口。")
+                    .with(Choice.RESUPPLY, Choice.STRONGHOLD, Choice.SLOTS, Choice.LESS);
         if (missing > 0) return prepareEyes(missing);
         if (r.slots >= 0) return step("eyes.fill", "将末影之眼放入剩余 " + r.slots + " 个空槽",
                 "已有 " + s.count(ENDER_EYE) + " 颗", "随身数量已够，只按你确认的空槽计算。",

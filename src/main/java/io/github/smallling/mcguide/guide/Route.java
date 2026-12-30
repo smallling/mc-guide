@@ -5,7 +5,7 @@ public final class Route {
     boolean table, furnace, checkFurnace, otherSmelt, makeTable, makeFurnace, settled;
     boolean portal, frame, cast, mine, ready, fortress, stronghold, returnNow, dragonAttempt;
     boolean freshFortress, building, verifyPortal, pearlTrip, restock;
-    boolean followingEye, crystalsHandled, checkObsidian;
+    boolean followingEye, crystalsHandled, checkObsidian, checkEyes;
     int slots = -1;
     int searchEyes = 1;
     int powderTarget = 12;
@@ -14,7 +14,7 @@ public final class Route {
     String alternate = "";
 
     void changeGoal() {
-        checkObsidian = ready = returnNow = pearlTrip = restock = followingEye = crystalsHandled = false;
+        checkEyes = checkObsidian = ready = returnNow = pearlTrip = restock = followingEye = crystalsHandled = false;
         phase = nightCooldown = 0;
         alternate = "";
         makeFurnace = makeTable = false;
@@ -31,7 +31,7 @@ public final class Route {
     void changeDimension() {
         leaveArea();
         dragonAttempt = freshFortress = building = verifyPortal = pearlTrip = restock = false;
-        followingEye = checkObsidian = false;
+        followingEye = checkEyes = checkObsidian = false;
         ready = settled = frame = cast = mine = portal = fortress = stronghold = returnNow = false;
         slots = -1;
         phase = nightCooldown = 0;

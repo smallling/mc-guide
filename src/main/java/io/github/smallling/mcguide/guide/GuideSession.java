@@ -59,7 +59,7 @@ public final class GuideSession {
         recovering = reclaim = refitting = false;
         route.leaveArea();
         route.leaveBuildSite();
-        route.followingEye = route.checkObsidian = false;
+        route.followingEye = route.checkEyes = route.checkObsidian = false;
         route.nightCooldown = 0;
     }
 
@@ -141,6 +141,13 @@ public final class GuideSession {
             eyeRecoveryUntil = tick + 160;
         }
         if (route.stronghold || tick >= eyeRecoveryUntil && !now.has(Kind.ENDER_EYE)) route.followingEye = false;
+        // Losing a previously complete search stack can mean storage or a hand-off.
+        // Only a confirmed launch should lead to following an eye.
+        if (route.stronghold || route.slots >= 0 || route.followingEye
+                || now.count(Kind.ENDER_EYE) >= route.searchEyes) route.checkEyes = false;
+        else if (normal != null && normal.id().equals("eyes.trace") && last != null
+                && now.overworld() && last.count(Kind.ENDER_EYE) >= route.searchEyes)
+            route.checkEyes = true;
         if (last != null && route.slots > 0) {
             int spent = last.count(Kind.ENDER_EYE) - now.count(Kind.ENDER_EYE);
             if (spent > 0) {
@@ -275,7 +282,7 @@ public final class GuideSession {
     public void slots(int n) {
         if (n < -1 || n > 12) throw new IllegalArgumentException("Invalid slot count");
         route.slots = n;
-        route.followingEye = false;
+        route.followingEye = route.checkEyes = false;
         route.verifyPortal = false;
         if (n >= 0) {
             profile.mark(Mark.STRONGHOLD);
@@ -309,14 +316,18 @@ public final class GuideSession {
             case CAST -> { route.cast = true; route.building = route.mine = false; }
             case MINE -> { route.mine = true; route.checkObsidian = route.building = route.cast = false; }
             case FORTRESS -> { profile.mark(Mark.FORTRESS); route.fortress = true; }
-            case STRONGHOLD -> { profile.mark(Mark.STRONGHOLD); route.stronghold = true; }
+            case STRONGHOLD -> {
+                profile.mark(Mark.STRONGHOLD);
+                route.stronghold = true;
+                route.checkEyes = false;
+            }
             case SLOTS -> { return; } // UI opens a numeric choice
             case LIT -> slots(0);
             case DRAGON -> profile.mark(Mark.DRAGON);
             case READY -> route.ready = true;
             case RETURN -> route.returnNow = true;
             case RESTOCK -> route.restock = true;
-            case RESUPPLY -> route.followingEye = false;
+            case RESUPPLY -> route.checkEyes = route.followingEye = false;
             case PEARLS -> {
                 route.ready = true;
                 route.pearlTrip = true;
@@ -326,7 +337,10 @@ public final class GuideSession {
                 int change = choice == Choice.MORE ? 1 : -1;
                 if ((last != null && last.dimension() == Observation.Dimension.NETHER) || profile.goal() == Goal.BLAZE)
                     route.powderTarget = Math.clamp(route.powderTarget + change, 1, 32);
-                else route.searchEyes = Math.clamp(route.searchEyes + change, 1, 16);
+                else {
+                    route.searchEyes = Math.clamp(route.searchEyes + change, 1, 16);
+                    if (last != null && last.count(Kind.ENDER_EYE) >= route.searchEyes) route.checkEyes = false;
+                }
             }
             case FIND -> {
                 route.verifyPortal = route.stronghold = false;

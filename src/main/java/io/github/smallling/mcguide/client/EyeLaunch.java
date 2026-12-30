@@ -18,6 +18,8 @@ final class EyeLaunch {
         if (!nearby && !spent) until = tick + LOCATE_TIMEOUT;
     }
 
+    boolean pendingSpend() { return spent; }
+
     boolean waiting(int tick) { return tick <= until; }
 
     void spawn(int tick) {
@@ -27,7 +29,7 @@ final class EyeLaunch {
     }
 
     boolean sample(int tick, int decrease, int inserts) {
-        if (!waiting(tick) || inserts != 0) {
+        if (!waiting(tick) || inserts != 0 || decrease > 1) {
             clear();
             return false;
         }

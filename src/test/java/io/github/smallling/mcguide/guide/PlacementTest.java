@@ -20,6 +20,63 @@ final class PlacementTest {
         return s.session.detail().id();
     }
 
+    @Test void storingAndRetrievingSixteenEyesChecksBeforeRecommendingReplacement() {
+        s.profile.mark(Profile.Mark.NETHER);
+        s.add(ENDER_EYE, 16);
+        s.update();
+        for (int i = 1; i < 16; i++) s.session.choose(Choice.MORE);
+        assertEquals("eyes.trace", s.id());
+        s.clear().add(MINE_DIAMOND);
+        assertEquals("eyes.recheck", s.id());
+        assertEquals("随身 0/16", s.session.detail().count());
+        assertTrue(s.session.detail().choices().contains(Choice.RESUPPLY));
+        s.add(ENDER_EYE, 10);
+        assertEquals("eyes.recheck", s.id());
+        assertEquals("随身 10/16", s.session.detail().count());
+        s.add(ENDER_EYE, 6);
+        assertEquals("eyes.trace", s.id());
+        assertFalse(s.session.route().checkEyes);
+    }
+
+    @Test void choosingToReplaceLostEyesOnlyRequestsTheShortfall() {
+        s.profile.mark(Profile.Mark.NETHER);
+        s.add(ENDER_EYE, 3);
+        s.update();
+        s.session.choose(Choice.MORE);
+        s.session.choose(Choice.MORE);
+        s.clear().add(ENDER_EYE, BLAZE_POWDER, ENDER_PEARL);
+        assertEquals("eyes.recheck", s.id());
+        s.session.choose(Choice.RESUPPLY);
+        assertEquals("eyes.pearls", s.id());
+        assertEquals("珍珠 1/2", s.session.detail().count());
+    }
+
+    @Test void unconfirmedLossOfTheOnlyEyeIsNeitherALaunchNorAReasonToRestart() {
+        s.add(ENDER_EYE);
+        assertEquals("eyes.trace", s.id());
+        s.clear();
+        assertEquals("eyes.recheck", s.id());
+        s.session.slots(2);
+        assertFalse(s.session.route().checkEyes);
+        assertNotEquals("eyes.recheck", s.id());
+    }
+
+    @Test void recheckNeverCrossesDeathDimensionOrAnExplicitGoalSwitch() {
+        for (int next = 0; next < 3; next++) {
+            Scene world = new Scene();
+            world.add(ENDER_EYE);
+            assertEquals("eyes.trace", world.id());
+            assertEquals("eyes.recheck", world.clear().id());
+            switch (next) {
+                case 0 -> world.session.die();
+                case 1 -> world.session.changeDimension();
+                case 2 -> world.session.select(Goal.HOME);
+            }
+            assertFalse(world.session.route().checkEyes);
+            assertNotEquals("eyes.recheck", world.id());
+        }
+    }
+
     @Test void throwingOneOfFourteenEyesKeepsTheSearchActiveUntilThePlayerReplans() {
         s.profile.mark(Profile.Mark.NETHER);
         s.add(ENDER_EYE, 14).add(ENDER_PEARL);
