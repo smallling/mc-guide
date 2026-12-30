@@ -17,13 +17,13 @@ p{max-width:59rem;margin-top:.6em}header p{color:#d4ebe1;max-width:47rem}.hero{d
 section{padding:24px 0 34px;border-bottom:1px solid var(--line)}section:first-child{padding-top:0}small,.sub{font-size:.9rem;color:var(--muted)}
 .heading,.options{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}label{font-size:.91rem;font-weight:550}
 input,button,select{font:inherit;color:inherit;background:#fff;border:1px solid #a6bcb1;padding:.47em .75em;border-radius:6px;max-width:100%}
-button,select,summary{cursor:pointer}button:hover{background:#dfede3}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #b27708;outline-offset:2px}
+button,select,summary{cursor:pointer}button:hover{background:#dfede3}button:disabled{cursor:default;color:#62786f;background:#eef1ed;border-style:dashed}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #b27708;outline-offset:2px}
 select{margin-left:5px}button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:white}
 .scroll{overflow:auto;margin-top:16px}table{width:100%;border-collapse:collapse;text-align:right;font-size:.93rem;white-space:nowrap}
 th,td{padding:11px 12px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}thead{background:#dfeae1}td b{font-size:1.08rem}
 tr.active{background:#fff5d7}tr.active th button{background:var(--deep);color:white;border-color:var(--deep)}
 th button{font-size:.95rem;padding:.25em .75em}#overview td:nth-child(2){text-align:left}#overview th:nth-child(2){text-align:left}
-nav{display:flex;gap:7px;flex-wrap:wrap;margin:21px 0 12px}nav button{font-size:.95rem;font-weight:600}
+#absent{margin:-.3rem 0 .7rem}nav{display:flex;gap:7px;flex-wrap:wrap;margin:21px 0 12px}nav button{font-size:.95rem;font-weight:600}
 .well{background:#fffdf7;border:1px solid var(--line);padding:clamp(14px,3vw,25px);border-radius:12px}
 .metrics{display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:20px;gap:18px;border-bottom:1px solid var(--line)}
 .metrics b{display:block;font-size:clamp(1.38rem,3vw,2rem);font-weight:650;line-height:1.2;margin-top:4px}.metrics div:first-child b{color:var(--green)}
@@ -59,17 +59,20 @@ nav{display:grid;grid-template-columns:repeat(2,1fr)}nav button{padding:.56em .3
 <div class="badge"><div><b id="runs">—</b>独立试验</div><div><b id="days">—</b>计量昼夜</div></div></div></header>
 <main>
 <section>
-<div class="heading"><h2>进箱实测</h2><label>显示口径<select id="rate">
+<div class="heading"><h2>进箱实测</h2><label>普通塔统计<select id="drop">
+<option value="all">全部物品</option><option value="powder">只看火药</option></select></label>
+<label>显示口径<select id="rate">
 <option value="per_real_hour">实际每小时</option><option value="per_game_hour">每 72,000 刻</option><option value="count">计量期总数</option></select></label></div>
-<p class="sub">普通塔统计全部物品，限高塔只计火药，刷铁机只计铁锭。表内秒数按 20 TPS 换算。换位指两组设施互换东西位置，朝向不变。远位指等候点北移 26 格。</p>
+<p class="sub">选择“只看火药”可直接比较两座塔。限高塔只计火药，刷铁机只计铁锭。“—”表示本轮没有建这座塔。表内秒数按 20 TPS 换算。换位指两组设施互换东西位置，朝向不变。远位指等候点北移 26 格。</p>
 <div class="scroll" tabindex="0" role="region" aria-label="各轮折算产量"><table id="overview">
-<thead><tr><th>试验</th><th>冲水与收箱</th><th>昼夜</th><th>平均 TPS</th><th>普通塔 · 件</th><th>限高塔 · 火药</th><th>恐慌型 · 铁锭</th><th>交流型 · 铁锭</th></tr></thead>
+<thead><tr><th>试验</th><th>冲水与收箱</th><th>昼夜</th><th>平均 TPS</th><th id="normalHeading">普通塔 · 件</th><th>限高塔 · 火药</th><th>恐慌型 · 铁锭</th><th>交流型 · 铁锭</th></tr></thead>
 <tbody></tbody></table></div>
-<p class="sub">点选试验可查看每日记录。每轮四台装置同时运行，两个塔共享刷怪条件。每次放水 160 刻，恐慌型白天开视线、入夜前遮挡。不收箱时仍会操作开关。</p>
+<p class="sub">点选试验可查看每日记录。两塔同场时共享刷怪条件。每次放水 160 刻，恐慌型白天开视线、入夜前遮挡。“不收箱”仍然操作开关。“纯挂机”整轮不冲水，保持遮挡且计量期不收货。</p>
 </section>
 <section id="inspector">
 <div class="heading"><h2>逐日核对</h2><label>试验<select id="trial"></select></label></div>
 <nav id="tabs" aria-label="选择装置"></nav>
+<p id="absent" class="sub" hidden></p>
 <div class="well">
 <div id="metrics" class="metrics" aria-live="polite"></div>
 <p id="flow"></p>
@@ -80,9 +83,9 @@ nav{display:grid;grid-template-columns:repeat(2,1fr)}nav button{padding:.56em .3
 <p id="dayInfo" class="sub"></p><div id="items"></div>
 <details><summary>展开每分钟记录</summary>
 <div class="scroll" tabindex="0" role="region" aria-label="每分钟库存快照"><table id="minutes"><thead>
-<tr><th>分钟</th><th>新增</th><th>箱中</th><th>占用格</th><th>漏斗积压</th><th>上层新见</th><th>下部抵达</th><th>存活</th><th>最长存活观察秒数</th><th>已睡村民</th></tr>
+<tr><th>分钟</th><th>新增</th><th>箱中</th><th>占用格</th><th>漏斗积压</th><th>上层新见</th><th>下部抵达</th><th>存活</th><th>最长存活观察秒数</th><th>已睡村民</th><th>满两分钟的蜘蛛</th></tr>
 </thead><tbody></tbody></table></div>
-<p class="sub">每分钟对应 1,200 刻。“新增”和“箱中”取当前图表的物品口径。占用格和漏斗积压包括所有物品。箱内快照在当次收货前记录。存活时长从首次在上层观测到该实体起算，20 刻按 1 秒换算。已睡村民按当晚累计人数计。</p>
+<p class="sub">每分钟对应 1,200 刻。“新增”和“箱中”取当前图表的物品口径。占用格和漏斗积压包括所有物品。箱内快照在当次收货前记录。“满两分钟的蜘蛛”是当前仍存活的观察数，未分种类记录时显示“—”。存活时长从首次在上层观测到该实体起算，20 刻按 1 秒换算。已睡村民按当晚累计人数计。</p>
 </details>
 </div></div>
 </section>
@@ -100,8 +103,8 @@ nav{display:grid;grid-template-columns:repeat(2,1fr)}nav button{padding:.56em .3
 </section>
 <section>
 <h2>怎样看这些数字</h2>
-<p>试验场高于超平坦地面，固定晴天、单人生存、模拟距离 6。测试驱动搭建、安置居民和命名僵尸，操作按钮、拉杆和收货。生物生成、寻路、入睡、掉落和漏斗传输交给游戏。按钮不是按出怪情况临时触发的。玩家版不会代为操作。</p>
-<p>定期收货每 6,000 刻清一次箱子。不取货的一轮只在预热结束清箱。第 27 个格子用掉后，相同物品仍可能继续叠加。若产量停住，同时漏斗积压上升，先处理仓储。计量期开始和结束时都没有清空漏斗。</p>
+<p>试验场高于超平坦地面，固定晴天、单人生存、模拟距离 6。测试驱动搭建、安置居民和命名僵尸，操作按钮、拉杆和收货。生物生成、寻路、入睡、掉落和漏斗传输交给游戏。需要冲水的组按固定时间操作。玩家版不会代为操作。</p>
+<p>定期收货每 6,000 刻清一次箱子。不取货和纯挂机组在预热结束后停止清箱。第 27 个格子用掉后，相同物品仍可能继续叠加。若产量停住，同时漏斗积压上升，先处理仓储。计量期开始和结束时都没有清空漏斗。</p>
 <p>每 5 刻采样上层生物，按同一实体是否抵达下部计数。预热期出现的生物可以在正式试验期间抵达。观察数只用于排查输送，不等于击杀数。玩家距离、服务器规则、附近洞穴和实际操作频率都会影响结果。</p>
 <details><summary>时间和原始记录校验值</summary><div id="sources"></div></details>
 </section>
@@ -118,11 +121,18 @@ const fmt=n=>n.toLocaleString("zh-CN",{maximumFractionDigits:2});
 const sum=(array,key)=>array.reduce((acc,item)=>acc+item[key],0);
 const peak=(array,key)=>Math.max(...array.map(item=>item[key]));
 const option=(value,label)=>new Option(label,String(value));
-const label=t=>(t.period/20)+" 秒 · "+(t.unattended?"不收箱":"定期收箱")+(t.mirror?" · 换位":"")+(t.stand_z?" · 远位":"");
+const label=t=>(t.idle?"纯挂机":(t.period/20)+" 秒 · "+(t.unattended?"不收箱":"定期收箱"))+
+  (t.towers==="both"?"":t.towers==="natural"?" · 仅普通塔":" · 仅限高塔")+(t.mirror?" · 换位":"")+(t.stand_z?" · 远位":"");
+const powder=()=>$("drop").value==="powder";
+function readings(t,id){
+  const f=t.farms[id];
+  return f&&id==="natural"&&powder()?{...f,...f.gunpowder}:f;
+}
 const num=(n,unit)=>fmt(n)+" "+unit;
 let run=0,farm="natural",day=0;
 function overview(){
   const mode=$("rate").value;
+  $("normalHeading").textContent="普通塔 · "+(powder()?"火药":"件");
   const body=$("overview").tBodies[0];
   body.replaceChildren();
   for(const [index,t] of trials.entries()){
@@ -139,9 +149,11 @@ function overview(){
     row.insertCell().textContent=t.tps.toFixed(3);
     for(const key of farms){
       const b=document.createElement("b");
-      b.textContent=fmt(t.farms[key][mode]);
+      const data=readings(t,key);
+      b.textContent=data?fmt(data[mode]):"—";
+      if(!data)b.setAttribute("aria-label","未建造");
       const cell=row.insertCell();
-      cell.dataset.label={natural:"普通塔件数",creeper:"限高塔火药",panic:"恐慌型铁锭",social:"交流型铁锭"}[key];
+      cell.dataset.label={natural:powder()?"普通塔火药":"普通塔件数",creeper:"限高塔火药",panic:"恐慌型铁锭",social:"交流型铁锭"}[key];
       cell.append(b);
     }
   }
@@ -150,12 +162,17 @@ function selectTrial(index){
   run=index;$("trial").value=String(run);
   $("daySelect").replaceChildren();
   for(let i=0;i<trials[run].days;i++)$("daySelect").add(option(i,"第 "+(i+1)+" 天"));
-  overview();selectFarm(farm);
+  const available=trials[run].farms;
+  for(const button of $("tabs").children)button.disabled=!available[button.dataset.id];
+  const missing=farms.find(key=>!available[key]);
+  $("absent").hidden=!missing;
+  $("absent").textContent=missing?"本轮未建造"+names[missing]+"，仍有两种刷铁机。":"";
+  overview();selectFarm(available[farm]?farm:Object.keys(available)[0]);
 }
 function selectFarm(id){
   farm=id;
   for(const button of $("tabs").children)button.setAttribute("aria-pressed",String(button.dataset.id===id));
-  const trial=trials[run],data=trial.farms[id],primary=materials[data.primary]||"全部物品";
+  const trial=trials[run],data=readings(trial,id),primary=materials[data.primary]||"全部物品";
   const range=fmt(Math.min(...data.daily))+" – "+fmt(Math.max(...data.daily));
   $("metrics").replaceChildren();
   for(const [k,v] of [["进箱总数 · "+primary,fmt(data.count)],["实际每小时",fmt(data.per_real_hour)],
@@ -169,6 +186,7 @@ function selectFarm(id){
   if(data.cycles!==undefined)notes.push("完成 "+fmt(data.cycles)+" 轮冲水","放水、收水或光照异常共 "+(data.wet_faults+data.dry_faults+data.lit)+" 次");
   else notes.push("全员入睡 "+data.full_nights+" 晚",id==="panic"?"切换视线 "+data.switches+" 次，遮挡异常 "+data.shutter_faults+" 处":"无僵尸");
   notes.push("有 "+data.samples_with_entity_age_2400+" / "+data.minutes.length+" 个分钟采样点仍有两分钟前见过的活体");
+  if(data.old_alive_peak&&data.cycles!==undefined)notes.push("同时见到满两分钟的蜘蛛最多 "+(data.old_alive_peak.spider||0)+" 只");
   if(data.first_all_slots_used_min!==null)notes.push("第 "+data.first_all_slots_used_min+" 分钟首次观测到全部格子被占用");
   notes.push("每 5 分钟分段，有 "+data.empty_5min+" 段未收到目标物品");
   if(data.last_output_min!==null)notes.push("最后一次新增在第 "+data.last_output_min+" 分钟");
@@ -203,7 +221,7 @@ function selectDay(i){
   const left=selected.getBoundingClientRect().left-container.getBoundingClientRect().left;
   if(!i)container.scrollLeft=0;
   else if(left<0||left+selected.offsetWidth>container.clientWidth)container.scrollLeft+=left-container.clientWidth/2+selected.offsetWidth/2;
-  const f=trials[run].farms[farm],minutes=f.minutes.slice(day*20,(day+1)*20);
+  const f=readings(trials[run],farm),minutes=f.minutes.slice(day*20,(day+1)*20);
   const items={};
   for(const m of minutes)for(const [key,n] of Object.entries(m.items))items[key]=(items[key]||0)+n;
   $("dayTotal").textContent="第 "+(i+1)+" 天 · "+(materials[f.primary]||"全部物品")+"新增 "+fmt(f.daily[i]);
@@ -220,7 +238,10 @@ function selectDay(i){
   const tbody=$("minutes").tBodies[0];tbody.replaceChildren();
   minutes.forEach((m,index)=>{
     const row=tbody.insertRow();
-    for(const v of [day*20+index+1,m.primary,m.stored,m.slots,m.queued,m.seen,m.arrived,m.alive,m.oldest/20,m.slept??"—"])
+    const only=farm==="natural"&&powder();
+    const spiders=f.cycles!==undefined&&m.old_alive?m.old_alive.spider||0:"—";
+    for(const v of [day*20+index+1,only?(m.items.gunpowder||0):m.primary,only?m.stored_powder:m.stored,
+        m.slots,m.queued,m.seen,m.arrived,m.alive,m.oldest/20,m.slept??"—",spiders])
       row.insertCell().textContent=v;
   });
 }
@@ -251,6 +272,7 @@ if(trials.length){
   $("trial").onchange=e=>selectTrial(+e.target.value);
   $("daySelect").onchange=e=>selectDay(+e.target.value);
   $("rate").onchange=overview;
+  $("drop").onchange=()=>{const current=day;overview();selectFarm(farm);selectDay(current)};
   $("calc").oninput=calculate;$("calc").onsubmit=e=>{e.preventDefault();calculate()};
   selectTrial(0);
 }else{

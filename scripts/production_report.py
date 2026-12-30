@@ -4,7 +4,7 @@ import csv
 import json
 from pathlib import Path
 
-from check_production import DAY, MINUTE, FARMS, VILLAGES, delivery, material, read_trial
+from check_production import DAY, MINUTE, VILLAGES, delivery, material, read_trial
 
 PER_DAY = DAY // MINUTE
 
@@ -25,10 +25,11 @@ def details(rows, name):
         observed.append(dict(
             items=dict(sorted(added.items())), primary=material(name, added),
             stored=material(name, current["chest"]), slots=current["slots"],
+            stored_powder=current["chest"].get("gunpowder", 0) if name == "natural" else None,
             queued=sum(current["hopper"].values()),
             seen=sum(current["seen"].values()) - sum(previous["seen"].values()),
             arrived=current["arrived"] - previous["arrived"], alive=current["alive"],
-            oldest=current["oldest_ticks"],
+            oldest=current["oldest_ticks"], old_alive=current.get("old_alive"),
             slept=current.get("slept"), controls=controls, faults=faults,
             elapsed_ms=row["elapsed_ms"] - rows[index - 1]["elapsed_ms"]))
     return observed
@@ -46,8 +47,8 @@ def series(paths):
             raise ValueError("Duplicate trial")
         fingerprints.add(fingerprint)
         report["id"] = chr(ord("A") + index)
-        for name in FARMS:
-            report["farms"][name]["minutes"] = details(rows, name)
+        for name, farm in report["farms"].items():
+            farm["minutes"] = details(rows, name)
         trials.append(report)
     return trials
 
@@ -58,12 +59,16 @@ def daily(trials):
             for i, output in enumerate(farm["daily"]):
                 minutes = farm["minutes"][i * PER_DAY:(i + 1) * PER_DAY]
                 yield dict(trial=trial["id"], mirror=int(trial["mirror"]), pickup=int(not trial["unattended"]),
-                           stand_z=trial["stand_z"], period_ticks=trial["period"], farm=name,
+                           stand_z=trial["stand_z"], towers=trial["towers"], idle=int(trial["idle"]),
+                           period_ticks=0 if trial["idle"] else trial["period"], farm=name,
                            day=i + 1, metric=farm["primary"],
-                           output=output, elapsed_ms=sum(m["elapsed_ms"] for m in minutes),
+                           output=output, gunpowder=sum(m["items"].get("gunpowder", 0) for m in minutes)
+                           if name not in VILLAGES else None, elapsed_ms=sum(m["elapsed_ms"] for m in minutes),
                            seen=sum(m["seen"] for m in minutes), arrived=sum(m["arrived"] for m in minutes),
                            max_slots=max(m["slots"] for m in minutes), max_queued=max(m["queued"] for m in minutes),
                            long_presence=sum(m["oldest"] >= 2400 for m in minutes),
+                           old_spider_peak=max(m["old_alive"].get("spider", 0) for m in minutes)
+                           if name not in VILLAGES and minutes[0]["old_alive"] is not None else None,
                            slept=minutes[-1]["slept"], controls=sum(m["controls"] for m in minutes),
                            faults=sum(m["faults"] for m in minutes))
 

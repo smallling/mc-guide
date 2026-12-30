@@ -14,21 +14,31 @@ def main():
     parser.add_argument("--mirror", action="store_true", help="swap east and west sites")
     parser.add_argument("--stand-z", type=int, choices=(0, -26), default=0,
                         help="move only the waiting cell north by 26 blocks for a distance check")
+    parser.add_argument("--towers", choices=("both", "natural", "creeper"), default="both",
+                        help="build one tower alone or both sharing the spawn cap, always with both iron farms")
+    parser.add_argument("--idle", action="store_true",
+                        help="no button presses or lever changes, also leave all measured deliveries in the chests")
     parser.add_argument("--unattended", action="store_true",
                         help="do not empty output chests during measurement, keep the same controls")
     args = parser.parse_args()
     if not 1 <= args.days <= 60:
         parser.error("--days must be 1..60")
+    if args.idle and args.period != 600:
+        parser.error("--idle does not flush the towers, omit --period")
     folder = fresh("production") / "guide-smoke"
     print(folder, flush=True)
-    props = {"standZ": args.stand_z, "smoke": "true", "production": "true", "days": args.days, "period": args.period,
-             "mirror": str(args.mirror).lower(), "unattended": str(args.unattended).lower()}
+    settings = dict(stand_z=args.stand_z, days=args.days, period=args.period, towers=args.towers,
+                    mirror=args.mirror, idle=args.idle, unattended=args.unattended or args.idle)
+    props = {k: str(v).lower() for k, v in settings.items() if k != "stand_z"}
+    props.update(standZ=args.stand_z, smoke="true", production="true")
     clients = {}
     try:
         proc = launch(folder, "GuideTester", ["core", "projects", "smoke"], props, (480, 320))
         clients[folder] = (proc, f"MCGUIDE PRODUCTION PASS days={args.days}")
         check(clients, 1800 + 1800 * (args.days + 1))
         report = load(folder / "production.jsonl")
+        if any(report[key] != value for key, value in settings.items()):
+            raise SystemExit("Ledger settings did not match the requested run. Rebuild prepareGuideRuntime.")
         out = folder / "summary.json"
         out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(out, flush=True)

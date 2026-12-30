@@ -58,7 +58,9 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
     private final boolean mirror = Boolean.getBoolean("mcguide.mirror");
     // The offset keeps even the closest edge of each deck beyond the usual 32-block despawn boundary.
     private final int standZ = Integer.getInteger("mcguide.standZ", 0);
-    private final boolean unattended = Boolean.getBoolean("mcguide.unattended");
+    private final String towers = System.getProperty("mcguide.towers", "both");
+    private final boolean idle = Boolean.getBoolean("mcguide.idle");
+    private final boolean unattended = idle || Boolean.getBoolean("mcguide.unattended");
     private final int period = Integer.getInteger("mcguide.period", 600);
     private final Path log = FabricLoader.getInstance().getGameDir().resolve("production.jsonl");
     private final List<Farm> farms = new ArrayList<>();
@@ -73,6 +75,8 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
     public ProductionTrial() {
         require(days >= 1 && days <= 60 && (period == 600 || period == 1200 || period == 2400), "Trial duration");
         require(standZ == 0 || standZ == -26, "Unknown waiting position");
+        require(Set.of("both", "natural", "creeper").contains(towers), "Unknown tower selection");
+        require(!idle || period == 600, "Idle trials have a fixed dry inspection interval");
         ServerTickEvents.END_SERVER_TICK.register(this::run);
     }
 
@@ -98,8 +102,8 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
             world.setBlockState(new BlockPos(x, y, z + standZ), block.getDefaultState());
         }
         server.getPlayerManager().getPlayerList().getFirst().teleport(world, .5, 136, standZ + .5, 0, 0);
-        farms.add(new Tower("natural", mirror ? -41 : 26));
-        farms.add(new Tower("creeper", mirror ? 26 : -41));
+        if (!towers.equals("creeper")) farms.add(new Tower("natural", mirror ? -41 : 26));
+        if (!towers.equals("natural")) farms.add(new Tower("creeper", mirror ? 26 : -41));
         farms.add(new Village("panic", mirror ? -40 : 40));
         farms.add(new Village("social", mirror ? 40 : -40));
         var plans = new PlanFixture();
@@ -155,6 +159,8 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         row.put("days", days);
         row.put("mirror", mirror);
         row.put("stand_z", standZ);
+        row.put("towers", towers);
+        row.put("idle", idle);
         row.put("period", period);
         row.put("unattended", unattended);
         row.put("collect", collect);
@@ -174,7 +180,7 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         final List<BlockPos> hoppers = new ArrayList<>();
         final Map<UUID, Integer> firstSeen = new HashMap<>();
         final Set<UUID> arrived = new HashSet<>();
-        final Map<String, Integer> species = new TreeMap<>();
+        final Map<String, Integer> species = new TreeMap<>(), oldAlive = new TreeMap<>();
         int live, oldest, maxAge;
 
         Farm(String id, BlockPos base, int left, int right, int z) {
@@ -194,6 +200,7 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
 
         void observe(List<? extends Entity> entities, double height, double exit) {
             live = oldest = 0;
+            oldAlive.clear();
             for (var entity : entities) {
                 var uuid = entity.getUuid();
                 double y = entity.getY() - base.getY();
@@ -205,6 +212,8 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
                 if (!entity.isAlive()) continue;
                 live++;
                 oldest = Math.max(oldest, tick - seen);
+                if (tick - seen >= 2400)
+                    oldAlive.merge(Registries.ENTITY_TYPE.getId(entity.getType()).getPath(), 1, Integer::sum);
             }
             maxAge = Math.max(maxAge, oldest);
         }
@@ -242,6 +251,7 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
             fields.put("arrived", arrived.size());
             fields.put("alive", live);
             fields.put("oldest_ticks", oldest);
+            fields.put("old_alive", oldAlive);
             fields.put("max_age_ticks", maxAge);
             diagnostics(fields);
             return fields;
@@ -277,18 +287,19 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         @Override void control() {
             switch (tick % period) {
                 case 300, 460 -> {
+                    if (idle) return;
                     var state = world.getBlockState(button);
                     require(!state.get(Properties.POWERED), id + " button held");
                     ((ButtonBlock) state.getBlock()).powerOn(state, world, button, null);
                 }
                 case 410 -> {
-                    if (!valid(true)) wetFailures++;
+                    if (!idle && !valid(true)) wetFailures++;
                 }
                 case 580 -> {
                     if (!valid(false)) dryFailures++;
                     if (floor.stream().anyMatch(pos -> world.getLightLevel(LightType.BLOCK, pos) != 0
                             || world.getLightLevel(LightType.SKY, pos) != 0)) lightLeaks++;
-                    flushes++;
+                    if (!idle) flushes++;
                 }
                 default -> { }
             }
@@ -353,14 +364,14 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
             if (time == 1) rested.clear();
             if (size != 3) return;
             // Wait until after the first full night to allow the residents to claim beds.
-            if (tick > DAY && (time == 500 || time == 11_500)) {
+            if (!idle && tick > DAY && (time == 500 || time == 11_500)) {
                 var state = world.getBlockState(lever);
                 require(state.get(Properties.POWERED) == (time == 11_500), "Lever phase");
                 ((LeverBlock) state.getBlock()).togglePower(state, world, lever, null);
                 switches++;
             }
             if (time == 520 || time == 11_520) {
-                boolean raised = tick < DAY || time == 11_520;
+                boolean raised = idle || tick < DAY || time == 11_520;
                 for (int x = -2; x <= 2; x++) {
                     var shutter = world.getBlockState(base.add(x, 4, -4));
                     if (!shutter.isOf(Blocks.IRON_TRAPDOOR) || shutter.get(Properties.OPEN) != raised) shutterFaults++;

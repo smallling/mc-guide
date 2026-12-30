@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from check_production import DAY, FARMS, MINUTE, VILLAGES, summarize
-from production_report import daily, export, series
+from production_report import daily, details, export, series
 
 
 def trial(unattended=False, period=600, days=3):
@@ -105,6 +105,90 @@ class ProductionTest(unittest.TestCase):
         rows[-1]["stand_z"] = 0
         with self.assertRaises(ValueError):
             summarize(rows)
+
+    def test_gunpowder_in_mixed_deliveries(self):
+        rows = trial()
+        deliver(rows, 19, "natural", "gunpowder", 11)
+        deliver(rows, 21, "natural", "arrow", 4)
+        deliver(rows, 22, "natural", "gunpowder", 3)
+        deliver(rows, 23, "natural", "gunpowder", 1)
+        deliver(rows, 42, "natural", "bone", 2)
+        deliver(rows, 78, "natural", "gunpowder", 5)
+        mixed = summarize(rows)["farms"]["natural"]
+        self.assertEqual(mixed["count"], 15)
+        powder = mixed["gunpowder"]
+        self.assertEqual(powder["count"], 9)
+        self.assertEqual(powder["daily"], [4, 0, 5])
+        self.assertEqual(powder["per_real_hour"], 7.5)
+        self.assertEqual((powder["first_output_min"], powder["last_output_min"], powder["empty_5min"]), (2, 58, 10))
+        minute = details(rows, "natural")[2]
+        self.assertEqual((minute["stored"], minute["stored_powder"]), (8, 4))
+
+    def test_absent_tower_does_not_count_as_zero(self):
+        for alone, missing in (("natural", "creeper"), ("creeper", "natural")):
+            rows = trial()
+            for r in rows:
+                r["towers"] = alone
+                del r[missing]
+            self.assertEqual(set(summarize(rows)["farms"]), {alone, "panic", "social"})
+            rows[2]["towers"] = "both"
+            with self.assertRaisesRegex(ValueError, "Configuration changed"):
+                summarize(rows)
+            rows[2]["towers"] = alone
+            rows[2][missing] = rows[2][alone]
+            with self.assertRaisesRegex(ValueError, "Farm selection"):
+                summarize(rows)
+        with self.assertRaises(ValueError):
+            summarize([dict(r, towers="unknown") for r in trial()])
+
+    def test_idle_excludes_controls_and_collections(self):
+        rows = trial(True)
+        for r in rows:
+            r["idle"] = True
+            r["natural"]["cycles"] = r["creeper"]["cycles"] = 0
+            r["panic"]["switches"] = 0
+        deliver(rows, 21, "social", "iron_ingot", 5)
+        summary = summarize(rows)
+        self.assertEqual(summary["farms"]["social"]["count"], 5)
+        self.assertTrue(summary["unattended"])
+        for name, k in (("natural", "cycles"), ("panic", "switches"), ("creeper", "wet_faults")):
+            rows[-1][name][k] = 1
+            with self.assertRaises(ValueError):
+                summarize(rows)
+            rows[-1][name][k] = 0
+        with self.assertRaisesRegex(ValueError, "idle"):
+            summarize([dict(r, unattended=False) for r in rows])
+
+    def test_old_alive_is_a_snapshot_not_a_sum(self):
+        rows = trial()
+        for i, r in enumerate(rows):
+            r["natural"]["old_alive"] = {}
+            if i > 4:
+                r["natural"].update(seen={"spider": 3, "zombie": 2}, max_age_ticks=4800)
+        for r in rows[5:22]:
+            r["natural"].update(alive=3, old_alive={"spider": 3}, oldest_ticks=3600)
+        rows[21]["natural"].update(old_alive={"spider": 2, "zombie": 1})
+        rows[24]["natural"].update(alive=1, old_alive={"spider": 1}, oldest_ticks=2400)
+        report = summarize(rows)["farms"]["natural"]
+        self.assertEqual(report["old_alive_peak"], {"spider": 2, "zombie": 1})
+        self.assertEqual(report["samples_with_entity_age_2400"], 2)
+        for bad in ({"spider": 2}, {}, {"skeleton": 1}):
+            rows[24]["natural"]["old_alive"] = bad
+            with self.assertRaisesRegex(ValueError, "late observations"):
+                summarize(rows)
+        del rows[24]["natural"]["old_alive"]
+        with self.assertRaisesRegex(ValueError, "observation format"):
+            summarize(rows)
+
+    def test_capacity_accounts_for_different_item_stacks(self):
+        rows = trial()
+        deliver(rows, 21, "natural", "bone", 65)
+        deliver(rows, 21, "natural", "arrow", 30)
+        with self.assertRaisesRegex(ValueError, "slot count"):
+            summarize(rows)
+        for r in rows[21:26]:
+            r["natural"]["slots"] = 3
+        self.assertEqual(summarize(rows)["farms"]["natural"]["count"], 95)
 
     def test_empty_day_is_data(self):
         result = summarize(trial(period=2400))
