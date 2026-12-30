@@ -8,6 +8,7 @@ import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.registry.Registries;
 import net.minecraft.screen.CrafterScreenHandler;
+import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.HopperScreenHandler;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.hit.BlockHitResult;
@@ -119,6 +120,29 @@ final class SiteReader {
         if (!facing.asString().equalsIgnoreCase(piece.face(turns).name())) return Status.FACING;
         if (hopper && !state.get(HopperBlock.ENABLED)) return Status.LOCKED;
         return Status.FIT;
+    }
+
+    static boolean lookingAtChest(MinecraftClient mc) {
+        if (mc.world == null || !(mc.crosshairTarget instanceof BlockHitResult hit)
+                || hit.getType() != HitResult.Type.BLOCK || !mc.world.isChunkLoaded(hit.getBlockPos())) return false;
+        var state = mc.world.getBlockState(hit.getBlockPos());
+        return state.isOf(Blocks.CHEST) || state.isOf(Blocks.TRAPPED_CHEST);
+    }
+
+    /** Count only the chest portion of an open screen. Never retain inventory or infer a farm's rate. */
+    static String storage(GenericContainerScreenHandler handler) {
+        int slots = handler.getRows() * 9;
+        if ((slots != 27 && slots != 54) || !handler.getCursorStack().isEmpty()) return "";
+        int used = 0;
+        boolean partial = false;
+        for (int i = 0; i < slots; i++) {
+            var slot = handler.getSlot(i);
+            var stack = slot.getStack();
+            if (stack.isEmpty()) continue;
+            used++;
+            if (stack.getCount() < slot.getMaxItemCount(stack)) partial = true;
+        }
+        return Checks.storage(slots, used, partial);
     }
 
     static String crafter(CrafterScreenHandler handler) {

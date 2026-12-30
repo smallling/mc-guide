@@ -54,6 +54,14 @@ final class Checks {
         return "九格都有铁锭，按图试做并核对输出箱";
     }
 
+    // A mixed-drop chest can run out of slots long before every stack fills up.
+    static String storage(int slots, int used, boolean partialStack) {
+        if ((slots != 27 && slots != 54) || used < slots - 3 || used > slots) return "";
+        String count = "当前箱子 " + used + "/" + slots + " 格 · ";
+        if (used < slots) return count + "还剩 " + (slots - used) + " 个空格，留意积压";
+        return count + (partialStack ? "无空格，部分同类仍可叠放" : "全部叠满，先腾出空格");
+    }
+
     static String dimension(Project p, boolean overworld, boolean ultrawarm) {
         if (!overworld && p.iron()) return "请回主世界施工，异维度使用床有危险";
         if (!overworld && p.spawn()) return "此刷怪方案需要主世界环境";

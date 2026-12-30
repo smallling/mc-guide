@@ -396,6 +396,7 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
         readField("tower-near", "26.0 格", "确认队友");
         readField("tower-far", "34.0 格", "确认队友");
         readField("tower-reverse", "46.0 格", "重标");
+        collectionChest();
         server("peaceful");
         when("rules-rechecked", () -> mc.world.getDifficulty() == Difficulty.PEACEFUL, 24, () -> {
             expect("work.natural.rules");
@@ -403,6 +404,53 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
         });
         after("pause-project", 10, () -> click("暂停追踪"));
         after("resume-personal-goal", 22, () -> expect("build.plan"));
+    }
+
+    private void collectionChest() {
+        server("stock-near");
+        when("aim-at-chest", () -> mc.player.getBlockPos().equals(HOME)
+                && mc.crosshairTarget instanceof BlockHitResult hit && hit.getBlockPos().equals(CHEST),
+                8, () -> use(CHEST));
+        when("three-slots", () -> stock(24 * 64), 14, () -> checkWarning("three-left", true));
+        server("stock-partial");
+        when("no-empty-slots", () -> stock(26 * 64 + 1), 14, () -> checkWarning("still-stacks", true));
+        server("stock-full");
+        when("full-stacks", () -> stock(27 * 64), 14, () -> {
+            checkWarning("all-full", true);
+            for (int i = 0; i < 4; i++) mc.interactionManager.clickSlot(mc.player.currentScreenHandler.syncId,
+                    i, 0, SlotActionType.QUICK_MOVE, mc.player);
+        });
+        server("freed");
+        when("four-slots", () -> stock(23 * 64) && mc.player.getInventory().count(Items.BONE) == 4 * 64,
+                14, () -> {
+                    checkWarning("four-free", false);
+                    mc.player.closeHandledScreen();
+                });
+        after("chest-closed", 18, () -> expect("work.natural.range"));
+    }
+
+    private boolean stock(int expected) {
+        if (!(mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler)
+                || handler.getRows() != 3) return false;
+        int count = 0;
+        for (int i = 0; i < 27; i++) {
+            var stack = handler.getSlot(i).getStack();
+            if (stack.isOf(Items.BONE)) count += stack.getCount();
+        }
+        return count == expected;
+    }
+
+    private void checkWarning(String name, boolean visible) {
+        save(name);
+        // The solid top margin of the guide appears above the chest. NativeImage stores ABGR.
+        try (var image = ScreenshotRecorder.takeScreenshot(mc.getFramebuffer())) {
+            int y = (int) (5 * mc.getWindow().getScaleFactor());
+            int pixels = 0;
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getColor(x, y) & 0xffffff) == 0x252910) pixels++;
+            }
+            require((pixels > 80) == visible, name + " expected chest warning " + visible + ", pixels=" + pixels);
+        }
     }
 
     private boolean lookingDownAt(BlockPos block) {

@@ -11,10 +11,12 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.screen.CrafterScreenHandler;
+import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.HopperScreenHandler;
 import net.minecraft.text.Text;
 import net.minecraft.util.WorldSavePath;
@@ -70,7 +72,10 @@ public final class ProjectsClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (tracking == null || !(screen instanceof HandledScreen<?> handled)) return;
             var handler = handled.getScreenHandler();
-            if (!(handler instanceof CrafterScreenHandler || handler instanceof HopperScreenHandler)) return;
+            boolean storage = screen instanceof GenericContainerScreen
+                    && (tracking.project.iron() || tracking.project.spawn() && !tracking.project.spawner())
+                    && SiteReader.lookingAtChest(mc);
+            if (!storage && !(handler instanceof CrafterScreenHandler || handler instanceof HopperScreenHandler)) return;
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
                 if (tracking == null || mc.options.hudHidden || mc.player == null
                         || mc.player.currentScreenHandler != handler || GuideClient.currentHint() != tracking.hint
@@ -81,7 +86,12 @@ public final class ProjectsClient implements ClientModInitializer {
                         note = SiteReader.crafter(crafter);
                     else if (handler instanceof HopperScreenHandler hopper && tracking.project.id().equals("sorter"))
                         note = SiteReader.sorter(hopper);
-                    else return;
+                    else if (storage && handler instanceof GenericContainerScreenHandler chest) {
+                        // Keep the warning entirely above the chest title, including on double chests.
+                        if (height < 114 + 18 * chest.getRows() + 40) return;
+                        note = SiteReader.storage(chest);
+                        if (note.isEmpty()) return;
+                    } else return;
                     String label = GuideUi.fit(mc.textRenderer, note, width - 24);
                     int x = (width - mc.textRenderer.getWidth(label)) / 2;
                     ctx.fill(x - 6, 3, width - x + 6, 19, GuideUi.INK);

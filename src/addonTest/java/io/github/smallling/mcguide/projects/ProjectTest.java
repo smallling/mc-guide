@@ -153,6 +153,18 @@ class ProjectTest {
         assertTrue(Checks.difficulty(project("spawner"), false, true).isEmpty());
     }
 
+    @Test void mixedDropsMayStillStackAfterTheLastEmptySlotIsTaken() {
+        for (int size : List.of(27, 54)) {
+            assertEquals("", Checks.storage(size, size - 4, false));
+            assertTrue(Checks.storage(size, size - 3, true).contains("还剩 3 个空格"));
+            assertTrue(Checks.storage(size, size - 1, false).contains("还剩 1 个空格"));
+            assertTrue(Checks.storage(size, size, true).contains("部分同类仍可叠放"));
+            assertTrue(Checks.storage(size, size, false).contains("全部叠满"));
+            assertEquals("", Checks.storage(size, size + 1, true));
+        }
+        assertEquals("", Checks.storage(9, 9, true));
+    }
+
     @Test void itemFilterTransitionAndCrafterDisabledSlot() {
         assertEquals(2, Checks.signalFor64(45, 5));
         assertEquals(3, Checks.signalFor64(46, 5));

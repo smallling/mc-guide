@@ -45,6 +45,8 @@
 
 [逐格建造手册](docs/build-guide.md)列出原点、空间、材料和试机方法。试玩包内的 `docs/MC-Guide.html` 可以离线打开，支持逐层俯视、立体剖面、旋转和世界坐标换算。源码用户运行 `./gradlew exportPlans`，在 `build/generated/guide/` 找到同一份图册。
 
+追踪自然刷怪塔、苦力怕塔或刷铁机时，打开箱子可查看收纳提醒。剩余空格不超过 3 格时，留意哪些掉落物已放不进去。对比两座塔的火药产量时，分别数同一段时间里**新增的火药**，不要拿所有掉落物的总数作比较。
+
 问答包只把回答显示在问答窗口，不改变任务或进度。请先看[服务配置与发送范围](docs/playtest.md#可选问答)。两包互不依赖，退出游戏后可分别移出 `mods`。
 
 ## 设计与开发计划
@@ -63,6 +65,7 @@
 - **调试** 在有图形界面的开发机运行 `./gradlew runClient`，检查 `run/logs/latest.log` 中的初始化消息。
 - **扩展** 执行 `./gradlew build buildAddons` 构建全部三个包。只执行 `build` 时不会编译扩展。IDE 导入扩展源码时可启用 Gradle 项目属性 `-Paddons`。
 - **试玩包** 执行 `./gradlew playtestZip` 运行核心和两个扩展的测试，并在 `build/distributions/` 中生成分开存放三个 JAR 的安装包。不会打入测试模组或旧版 JAR。
+- **含产量报告的试玩包** 安装 Python 3.10 或更高版本后执行 `./gradlew -PguideReport playtestZip`。解压后直接打开 `docs/production.html` 即可查看每小时、每天和逐分钟记录。若本机使用 `python` 启动 Python 3，可加 `-PguidePython=python`。
 - **自动测试** 运行 `./gradlew test` 检查规则和本地存档。在有 OpenGL 的图形环境中运行 `./gradlew -PguideSmoke runSmoke`，独立测试模组将在 `build/guide-smoke/` 创建新的单人测试世界、检查提示和 G 键并输出截图。不会使用玩家的游戏目录。
 - **持续运行** 单独执行 `./gradlew -PguideSmoke -PguideSoak runSmoke`。专用测试客户端会在独立目录创建测试世界，在有显示和静默两种模式间切换，持续 30 分钟检查建议、背包转移和帧时间。
 

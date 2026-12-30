@@ -166,6 +166,8 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
         // Test coordination files can arrive before the actual TCP inventory or placement packet.
         boolean processed = switch (task) {
             case "stored" -> chest != null && chest.count(Items.ENDER_EYE) == 16;
+            case "freed" -> chest != null && chest.count(Items.BONE) == 23 * 64
+                    && guest.getInventory().count(Items.BONE) == 4 * 64;
             case "retrieved" -> guest.getInventory().count(Items.ENDER_EYE) == 16;
             case "placed" -> filled(world, RIGHT);
             case "recover-drops" -> !droppedEyes(world).isEmpty();
@@ -246,6 +248,20 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
                 world.setBlockState(BlockPos.ofFloored(spot).down(), Blocks.STONE.getDefaultState());
                 guest.teleport(world, spot.x, spot.y, spot.z, 0, 90);
             }
+            case "stock-near" -> {
+                require(visit == 1 && chest != null && chest.isEmpty(), "Expected empty chest in B");
+                guest.teleport(world, .5, 85, .5, 0, 35);
+                // This is an inventory fixture, completely separate from the timed production trials.
+                for (int i = 0; i < 24; i++) chest.setStack(i, new ItemStack(Items.BONE, 64));
+            }
+            case "stock-partial", "stock-full" -> {
+                require(visit == 1 && chest != null && guest.currentScreenHandler != guest.playerScreenHandler,
+                        "Expected guest to be viewing the chest");
+                for (int i = 24; i < 27; i++)
+                    chest.setStack(i, new ItemStack(Items.BONE, i == 26 && task.equals("stock-partial") ? 1 : 64));
+                guest.currentScreenHandler.sendContentUpdates();
+            }
+            case "freed" -> require(processed, "Four stacks must reach the guest");
             case "peaceful" -> server.setDifficulty(Difficulty.PEACEFUL, true);
             case "leave" -> {
                 give(guest);
