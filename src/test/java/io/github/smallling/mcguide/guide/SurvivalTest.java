@@ -124,10 +124,29 @@ class SurvivalTest {
         assertEquals("iron.recheck", s.id());
         s.furnace = new Furnace(true, 0, true, true, false, 1, 0);
         assertEquals("iron.take", s.id());
+        assertEquals("炉内铁锭 1", s.update().count());
         s.furnace = null;
         s.focus = Focus.TABLE;
         s.add(IRON_INGOT, 1).add(STICK, 2);
         assertEquals("craft.iron_pickaxe", s.id());
+    }
+
+    @Test void openingAnotherFurnaceAfterMakingAToolShowsOnlyItsOutput() {
+        s.recipe(DIAMOND_PICKAXE, 1, 3, DIAMOND, DIAMOND, DIAMOND, null, STICK, null, null, STICK, null);
+        s.add(IRON_INGOT, 14).add(MINE_IRON, MINE_DIAMOND, SHIELD)
+                .add(STICK, 15).add(LOG, 29).add(PLANKS, 2);
+        s.focus = Focus.TABLE;
+        assertEquals("portal.choose", s.id());
+        s.session.choose(Choice.MINE);
+        s.focus = Focus.NONE;
+        assertEquals("diamond.gather", s.id());
+        s.furnace = new Furnace(true, 0, true, false, false, 8, 0);
+        assertEquals("iron.take", s.id());
+        assertEquals("炉内铁锭 8", s.update().count());
+        s.furnace = new Furnace(false, 2, false, true, false, 6, 27);
+        assertEquals("炉内铁锭 6", s.update().count());
+        s.furnace = null;
+        assertEquals("diamond.gather", s.id());
     }
 
     @Test void explicitShieldOverNightOpportunity() {

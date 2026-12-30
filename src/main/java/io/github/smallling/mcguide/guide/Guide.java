@@ -26,7 +26,7 @@ public final class Guide {
             if (s.food() <= 6 && !s.peaceful()) return food(s, p, route, true);
             if (s.focus() == Focus.DIAMOND_ORE && !s.holdingSuitableTool()) return diamondWarning(s);
             if (s.furnace() != null && s.furnace().iron() > 0)
-                return new Crafting(s, p, route, "收取铁锭").iron(Math.max(1, pickCost(s)));
+                return new Crafting(s, p, route, "收取铁锭").takeIron(s.furnace().iron());
             goal = automatic(s, p, route);
             if (goal == null) return null;
             if (goal == Goal.MINING && route.alternate.equals("mining")) goal = Goal.SHIELD;

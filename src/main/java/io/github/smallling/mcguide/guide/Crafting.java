@@ -74,13 +74,18 @@ final class Crafting {
                 next).craft(recipe, times);
     }
 
+    Step takeIron(int ready) {
+        // A furnace may be opened long after the player has made a pickaxe.
+        // Only the output slot tells us how many ingots this interaction will collect.
+        return step("iron.take", "取出烧好的铁锭", "炉内铁锭 " + ready, "成品格里的铁锭还没有计入背包。",
+                "确认是自己的材料后，点击右侧成品格取出铁锭。", "取出后按背包里的材料继续。");
+    }
+
     Step iron(int target) {
         int missing = Math.max(0, target - s.count(IRON_INGOT));
         String counter = count(IRON_INGOT, target);
         var furnace = s.furnace();
-        if (furnace != null && furnace.iron() > 0)
-            return step("iron.take", "取出烧好的铁锭", counter, "输出格已有铁锭，背包还没有计入。",
-                    "点击最右边的成品格，把铁锭放入背包。", "按拿到的铁锭重新计算缺口。");
+        if (furnace != null && furnace.iron() > 0) return takeIron(furnace.iron());
         if (missing == 0) return null;
         if (furnace != null && (!furnace.inputEmpty() && furnace.raw() == 0 || !furnace.outputEmpty()))
             return step("iron.occupied", "先检查炉内已有物品", counter, "这座炉子正在处理别的物品。",

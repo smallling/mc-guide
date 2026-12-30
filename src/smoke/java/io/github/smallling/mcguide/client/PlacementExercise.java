@@ -43,6 +43,12 @@ final class PlacementExercise {
             case -462 -> mc.player.currentScreenHandler instanceof net.minecraft.screen.FurnaceScreenHandler furnace
                     && furnace.getSlot(0).getStack().isOf(Items.MUTTON) && furnace.isBurning();
             case -402 -> mc.player.currentScreenHandler == mc.player.playerScreenHandler;
+            case -348 -> bag.count(Items.IRON_INGOT) == 14 && bag.count(Items.IRON_PICKAXE) == 1;
+            case -345 -> mc.player.currentScreenHandler instanceof net.minecraft.screen.FurnaceScreenHandler furnace
+                    && furnace.getSlot(2).getStack().isOf(Items.IRON_INGOT)
+                    && furnace.getSlot(2).getStack().getCount() == 8;
+            case -331 -> GuideClient.currentHint() != null && "iron.take".equals(GuideClient.currentHint().id());
+            case -326 -> mc.player.currentScreenHandler == mc.player.playerScreenHandler;
             case -323 -> bag.count(Items.OBSIDIAN) == 11;
             case -281 -> bag.count(Items.OBSIDIAN) == 0;
             case -165, -62 -> bag.count(Items.ENDER_EYE) == 14;
@@ -151,6 +157,21 @@ final class PlacementExercise {
                 capture(mc, "placement-food-closed");
                 System.out.println("MCGUIDE PLACEMENTS OTHER INPUT PASS");
             }
+            // In the second blind run, a later furnace held eight ingots.
+            // The old automatic hint showed the inventory vs. pickaxe cost (14/3).
+            case -348 -> inventory(mc, new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.SHIELD),
+                    new ItemStack(Items.IRON_INGOT, 14));
+            case -345 -> {
+                openFurnace(mc);
+                feedFurnace(mc, 2, new ItemStack(Items.IRON_INGOT, 8));
+            }
+            case -328 -> {
+                expect("iron.take", "炉内铁锭 8");
+                if (bag.count(Items.IRON_INGOT) != 14) throw new AssertionError("Furnace output counted twice");
+                capture(mc, "placement-iron-surplus");
+                System.out.println("MCGUIDE PLACEMENTS FURNACE OUTPUT PASS");
+            }
+            case -326 -> mc.currentScreen.close();
             case -323 -> inventory(mc, new ItemStack(Items.OBSIDIAN, 11));
             case -281 -> {
                 expect("portal.build");
