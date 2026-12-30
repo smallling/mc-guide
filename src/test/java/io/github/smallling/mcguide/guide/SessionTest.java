@@ -288,6 +288,24 @@ class SessionTest {
         assertFalse(session.detail().how().contains(bridge));
     }
 
+    @Test void restrictedCoordinatesForgetBothDeathsWithoutDroppingRecovery() {
+        loseAt("下界 72, 32, 16");
+        session.choose(Choice.RECLAIM);
+        loseAt("主世界 10, 64, 9");
+        session.choose(Choice.RECLAIM);
+        session.forgetDeathLocations();
+        assertEquals("recover.travel", session.detail().id());
+        assertEquals("死亡位置未确认", session.detail().why());
+        session.update(s.state(), Optional.of("主世界 10, 64, 9"));
+        assertEquals("死亡位置未确认", session.detail().why());
+        loseAt("主世界 8, 77, 2");
+        session.choose(Choice.REFIT);
+        assertTrue(session.detail().choices().contains(Choice.RECLAIM));
+        session.forgetDeathLocations();
+        assertFalse(session.detail().choices().contains(Choice.RECLAIM));
+        assertTrue(session.detail().choices().contains(Choice.RESUME));
+    }
+
     @Test void aDeathWithoutFurtherLossCannotEraseOrReplaceAnActiveRoute() {
         loseAt("下界 10, 62, 4");
         session.choose(Choice.RECLAIM);

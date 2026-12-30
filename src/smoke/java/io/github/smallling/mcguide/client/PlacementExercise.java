@@ -4,6 +4,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.EndPortalFrameBlock;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.GameMenuScreen;
+import net.minecraft.client.gui.widget.PressableWidget;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.entity.AreaEffectCloudEntity;
 import net.minecraft.particle.ParticleTypes;
@@ -303,7 +304,12 @@ final class PlacementExercise {
                 expect("nether.land");
                 pressG();
             }
-            case 312 -> click(mc, "已准备好");
+            case 312 -> {
+                click(mc, "返程路标");
+                click(mc, "记下这里");
+                click(mc, "当前建议");
+                click(mc, "已准备好");
+            }
             case 318 -> {
                 click(mc, "顺路收珍珠");
                 dismiss(mc);
@@ -326,6 +332,10 @@ final class PlacementExercise {
             // Leave more than one capped client tick batch for the menu to render.
             case 366 -> capture(mc, "placement-04-pearls");
             case 369 -> {
+                click(mc, "返程路标");
+                if (mc.currentScreen.children().stream().noneMatch(c -> c instanceof PressableWidget b
+                        && b.active && b.getMessage().getString().equals("撤销末点")))
+                    throw new AssertionError("Lost a mark during the pearl trip");
                 dismiss(mc);
                 inventory(mc, new ItemStack(Items.ENDER_PEARL, 12));
             }
@@ -403,6 +413,13 @@ final class PlacementExercise {
                 pressG();
             }
             case 954 -> {
+                click(mc, "返程路标");
+                if (mc.currentScreen.children().stream().anyMatch(c -> c instanceof PressableWidget b
+                        && b.active && b.getMessage().getString().equals("撤销末点")))
+                    throw new AssertionError("Old Nether visit leaked into another one");
+                click(mc, "记下这里");
+                click(mc, "当前建议");
+                System.out.println("MCGUIDE PLACEMENTS TRAIL PASS");
                 click(mc, "找到下界要塞");
                 dismiss(mc);
             }

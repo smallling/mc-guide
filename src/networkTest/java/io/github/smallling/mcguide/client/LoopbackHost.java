@@ -240,6 +240,9 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
                 guest.teleport(world, .5, 85, .5, 0, 90);
             }
             case "nether" -> guest.teleport(server.getWorld(World.NETHER), .5, 85, .5, 0, 65);
+            case "trail-bend" -> guest.teleport(server.getWorld(World.NETHER), -3.5, 85, 3.5, 0, 65);
+            case "hide-coords", "show-coords" ->
+                    world.getGameRules().get(GameRules.REDUCED_DEBUG_INFO).set(task.equals("hide-coords"), server);
             case "return" -> guest.teleport(world, .5, 85, .5, 0, 65);
             case "tower-end", "tower-exit", "tower-limit", "tower-edge", "tower-near",
                     "tower-far", "tower-reverse" -> {

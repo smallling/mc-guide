@@ -137,8 +137,11 @@ final class Tracking implements GuideOverlay {
             case UNKNOWN -> "换个角度核对" + part.name();
             default -> "放置" + part.name() + "，朝" + part.face(site.turns).text;
         };
+        var offset = part.offset(site.turns);
+        String location = mc.hasReducedDebugInfo() ? "相对原点 " + offset.display()
+                : "图纸位置 " + site.origin.plus(offset).display();
         return step("piece." + part.key(), text, count, part.label(),
-                "图纸位置 " + site.origin.plus(part.offset(site.turns)).display() + "。只检查视线可达处。", stage.test());
+                location + "。只检查视线可达处。", stage.test());
     }
 
     private Step step(String id, String action, String count, String why, String how, String next) {

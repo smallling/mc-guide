@@ -68,6 +68,13 @@ public final class GuideSession {
         deathPlace = earlierPlace = "";
     }
 
+    /** Clear both text entries without changing the player's recovery decision. */
+    public void forgetDeathLocations() {
+        if (deathPlace.isBlank() && earlierPlace.isBlank()) return;
+        deathPlace = earlierPlace = "";
+        if (refitting) recalculate(true);
+    }
+
     public void leaveArea() { route.leaveArea(); }
 
     public void changeDimension() {

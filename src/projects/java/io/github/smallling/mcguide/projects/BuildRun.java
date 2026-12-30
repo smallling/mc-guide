@@ -67,21 +67,22 @@ final class BuildRun {
         var pos = position();
         String count = (mark().index() + 1) + "/" + plan.length();
         String title = c.title(turns);
+        String target = mc.hasReducedDebugInfo() ? "相对 " + c.at().turn(turns).display() : pos.display();
         String help = c.how(turns);
         String action;
         if (c.tile() == Tile.CHECK) {
             action = title + " · 详情确认";
             if (!restriction.isEmpty()) help = restriction + "。" + help;
-        } else if (reading.state() == State.ADJUST) action = reading.note() + " · " + pos.display();
-        else if (reading.state() == State.BLOCKED) action = "核对占用 · " + title + "  " + pos.display();
-        else if (reading.state() == State.HIDDEN) action = "换视角 · " + title + "  " + pos.display();
-        else action = title + "  " + pos.display();
+        } else if (reading.state() == State.ADJUST) action = reading.note() + " · " + target;
+        else if (reading.state() == State.BLOCKED) action = "核对占用 · " + title + "  " + target;
+        else if (reading.state() == State.HIDDEN) action = "换视角 · " + title + "  " + target;
+        else action = title + "  " + target;
         String heading = c.section().title();
         if (reading.state() == State.FAR) {
             var feet = mc.player.getBlockPos();
             heading = offset(pos, feet.getX(), feet.getY(), feet.getZ());
         }
         return Step.of("work." + project.id() + ".block." + mark().index(), heading,
-                action, count, title, help, "目标 " + pos.display() + " · " + reading.note());
+                action, count, title, help, "目标 " + target + " · " + reading.note());
     }
 }

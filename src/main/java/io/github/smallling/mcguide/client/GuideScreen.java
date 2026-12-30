@@ -8,29 +8,35 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.world.GameMode;
+import net.minecraft.world.World;
 
 import java.util.List;
 
 import static io.github.smallling.mcguide.client.GuideUi.*;
 
 final class GuideScreen extends Screen {
-    private enum Page { DETAIL, GOALS, OPTIONS, SLOTS, RESET }
+    private enum Page { DETAIL, GOALS, OPTIONS, SLOTS, RESET, TRAIL }
     private final GuideSession session;
     private final KeyBinding key;
     private final boolean persistent;
     private final Runnable reset;
+    private final NetherTrail trail;
+    private Button addMark;
+    private boolean offeredTrail;
     private int x, y, w, h;
     private Page page = Page.DETAIL;
     private Step current;
 
     Step currentStep() { return current; }
 
-    GuideScreen(GuideSession session, KeyBinding key, boolean persistent, Runnable reset) {
+    GuideScreen(GuideSession session, KeyBinding key, boolean persistent, Runnable reset, NetherTrail trail) {
         super(Text.literal("MC Guide 生存手册"));
         this.session = session;
         this.key = key;
         this.persistent = persistent;
         this.reset = reset;
+        this.trail = trail;
     }
 
     @Override protected void init() {
@@ -42,17 +48,21 @@ final class GuideScreen extends Screen {
     }
 
     private void show(Page next) {
+        offeredTrail = trailAvailable();
+        if (next == Page.TRAIL && !offeredTrail) next = Page.DETAIL;
         page = next;
         current = session.detail();
         clearChildren();
         setFocused(null);
         button(w - 44, 6, 34, 16, "关闭", false, this::close);
+        if (offeredTrail) button(80, 6, 64, 16, "返程路标", next == Page.TRAIL, () -> show(Page.TRAIL));
         int tab = (w - 28) / 3;
         button(10, 28, tab, 18, "当前建议", next == Page.DETAIL, () -> show(Page.DETAIL));
         button(14 + tab, 28, tab, 18, "选择目标", next == Page.GOALS, () -> show(Page.GOALS));
         button(18 + tab * 2, 28, tab, 18, "偏好设置", next == Page.OPTIONS, () -> show(Page.OPTIONS));
         switch (page) {
             case DETAIL -> detailControls(tab);
+            case TRAIL -> trailControls();
             case GOALS -> goals(tab);
             case SLOTS -> slots();
             case OPTIONS -> options();
@@ -68,6 +78,57 @@ final class GuideScreen extends Screen {
 
     private Button button(int dx, int dy, int width, int height, String label, boolean selected, Runnable action) {
         return addDrawableChild(new Button(x + dx, y + dy, width, height, label, selected, action));
+    }
+
+    private boolean trailAvailable() {
+        return client != null && client.player != null && client.player.isAlive() && client.world != null
+                && client.world.getRegistryKey() == World.NETHER && !client.hasReducedDebugInfo()
+                && client.interactionManager != null && client.interactionManager.getCurrentGameMode() == GameMode.SURVIVAL
+                && !session.dangerous();
+    }
+
+    private NetherTrail.Point here() {
+        var pos = client.player.getBlockPos();
+        return new NetherTrail.Point(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    private void trailControls() {
+        int half = (w - 24) / 2;
+        button(10, h - 54, half, 19, "上一处", false, () -> {
+            trail.earlier();
+            show(Page.TRAIL);
+        }).active = trail.number() > 1;
+        button(14 + half, h - 54, half, 19, "下一处", false, () -> {
+            trail.later();
+            show(Page.TRAIL);
+        }).active = trail.number() < trail.size();
+        addMark = button(10, h - 28, half, 19, "记下这里", false, () -> {
+            if (trailAvailable()) trail.add(here());
+            show(Page.TRAIL);
+        });
+        addMark.active = trail.canAdd(here());
+        button(14 + half, h - 28, half, 19, "撤销末点", false, () -> {
+            trail.undo();
+            show(Page.TRAIL);
+        }).active = trail.size() > 0 && trail.size() == trail.number();
+    }
+
+    private void drawTrail(DrawContext ctx) {
+        if (!trailAvailable()) return;
+        NetherTrail.Point pos = here();
+        label(ctx, "下界返程路标", 12, 58, GOLD);
+        right(ctx, trail.size() == 0 ? "未记录" : "第 " + trail.number() + " / " + trail.size() + " 处", w - 12, 58, MUTED);
+        ctx.fill(x + 12, y + 72, x + w - 12, y + 73, LINE);
+        label(ctx, "脚下    " + pos.coordinates(), 12, 81, MUTED);
+        if (trail.current() == null) {
+            lines(ctx, "在门旁的安全处记下第一点，转弯时再记。回程点“上一处”逐段查看。", 12, 100, w - 24, 3, WHITE);
+        } else {
+            label(ctx, "路标    " + trail.current().coordinates(), 12, 99, WHITE);
+            lines(ctx, "相对脚下    " + trail.current().relativeTo(pos), 12, 117, w - 24, 2, GREEN);
+        }
+        String tip = trail.size() == NetherTrail.LIMIT ? "已达 " + NetherTrail.LIMIT + " 处上限，保留原路标。"
+                : "沿安全路线返回，留意熔岩和断崖。";
+        lines(ctx, tip + "离开下界或断线即清空。", 12, 144, w - 24, 2, MUTED);
     }
 
     private void detailControls(int tab) {
@@ -149,7 +210,9 @@ final class GuideScreen extends Screen {
     private static String on(boolean value) { return value ? "开" : "关"; }
 
     @Override public void tick() {
-        if (page == Page.DETAIL && !java.util.Objects.equals(current, session.detail())) show(page);
+        if (offeredTrail != trailAvailable()
+                || page == Page.DETAIL && !java.util.Objects.equals(current, session.detail())) show(page);
+        if (page == Page.TRAIL) addMark.active = trail.canAdd(here());
     }
 
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
@@ -169,9 +232,10 @@ final class GuideScreen extends Screen {
         label(ctx, "生存手册", 27, 11, GOLD);
         String status = session.profile().silent() ? "已静默" : session.snoozeSeconds() > 0 ?
                 "稍后提醒" : session.profile().goal().title;
-        right(ctx, status, w - 53, 11, MUTED);
+        right(ctx, fit(textRenderer, status, w - (offeredTrail ? 204 : 134)), w - 53, 11, MUTED);
         switch (page) {
             case DETAIL -> drawDetail(ctx, mx, my);
+            case TRAIL -> drawTrail(ctx);
             case SLOTS -> {
                 label(ctx, "还剩几个没有眼睛的门框？", 12, 58, WHITE);
                 label(ctx, "按看清的实际数量填写，队友填入后可随时更正。", 12, 72, MUTED);

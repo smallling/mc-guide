@@ -322,9 +322,10 @@ final class BuildScreen extends Screen {
                     ((sections.size() + perPage() - 1) / perPage()) + " 页", 12, 53, w - 24, GOLD);
             case CHANGE -> {
                 label(ctx, "这会把逐格书签移回第一步", 12, 46, w - 24, GOLD);
-                label(ctx, "原来    " + origin.display() + "    " + (turns * 90) + "°    第 " + (index + 1) + " 步",
+                label(ctx, "原来    " + (client.hasReducedDebugInfo() ? "已标记" : origin.display()) + "    " + (turns * 90) + "°    第 " + (index + 1) + " 步",
                         12, 73, w - 24, MUTED);
-                label(ctx, "调整    " + pending.origin().display() + "    " + (pending.turns() * 90) + "°",
+                label(ctx, "调整    " + (client.hasReducedDebugInfo() ?
+                        pending.origin().equals(origin) ? "原点未变" : "移动原点" : pending.origin().display()) + "    " + (pending.turns() * 90) + "°",
                         12, 93, w - 24, WHITE);
                 if (pending.xp() != xp) label(ctx, pending.xp() ? "切到补刀版 · 20 格" : "切到掉落版 · 30 格",
                         12, 113, w - 24, GOLD);
@@ -361,7 +362,8 @@ final class BuildScreen extends Screen {
         label(ctx, count, w - 12 - textRenderer.getWidth(count), 54, 84, MUTED);
         int body = w - split - 20;
         label(ctx, cell.title(turns), split + 9, 72, body, GOLD);
-        String coords = (origin == null ? "相对" : "坐标") + "   " + pos().display();
+        boolean relative = origin == null || client.hasReducedDebugInfo();
+        String coords = relative ? "相对   " + cell.at().turn(turns).display() : "坐标   " + pos().display();
         label(ctx, coords, split + 9, 88, body, WHITE);
         int end = h - 77;
         boolean extra = h >= 254;
@@ -372,7 +374,7 @@ final class BuildScreen extends Screen {
         if (advice) label(ctx, placement, split + 9, bottom - 10, body, GREEN);
         if (extra) {
             String status = origin == null ? plan.size(turns) + "  ·  预览" :
-                    "原点 " + origin.display() + "   " + owner.book.status();
+                    (relative ? "已设原点" : "原点 " + origin.display()) + "   " + owner.book.status();
             label(ctx, status, split + 9, end - 11, body, MUTED);
         }
         grid.draw(ctx, mx, my);
@@ -384,8 +386,8 @@ final class BuildScreen extends Screen {
             color = RED;
         } else if (hover >= 0 && hover != index) {
             var hovered = plan.at(hover);
-            caption = "点击预览   " + hovered.title(turns) + "   " + (origin == null ?
-                    hovered.at().turn(turns) : hovered.position(origin, turns)).display();
+            caption = "点击预览   " + hovered.title(turns) + "   " + (relative ?
+                    "相对 " + hovered.at().turn(turns).display() : hovered.position(origin, turns).display());
         } else if (!dimension().isEmpty()) {
             caption = dimension();
             color = RED;

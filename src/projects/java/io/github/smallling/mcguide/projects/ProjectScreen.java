@@ -431,7 +431,7 @@ final class ProjectScreen extends Screen {
             }
             lines(ctx, guide, 12, 122, w - 24, 2, GREEN);
         } else if (project.iron()) {
-            text(ctx, "村民区  " + (site.origin == null ? "请对准床旁方块标记" : site.origin.display()), 12, 74, w - 24, WHITE);
+            text(ctx, "村民区  " + (site.origin == null ? "请对准床旁方块标记" : coordinate(site.origin)), 12, 74, w - 24, WHITE);
             text(ctx, track == null ? "追踪后对准躺下的成年村民" : track.slept, 12, 90, w - 24, GREEN);
             lines(ctx, "只记录标记点 12 格内、准星指到且可见的成年村民。记录保留一个游戏日，暂停后清空。看不到村民内部记忆，请自行核对。",
                     12, 109, w - 24, 4, MUTED);
@@ -446,9 +446,13 @@ final class ProjectScreen extends Screen {
         }
     }
 
+    private String coordinate(Blueprint.Pos pos) {
+        return client.hasReducedDebugInfo() ? "已标记" : pos.display();
+    }
+
     private String point(Blueprint.Pos pos, Double distance) {
         if (pos == null) return "未标记";
-        return pos.display() + (distance == null ? "" : "     " + Checks.format(distance));
+        return coordinate(pos) + (distance == null ? "" : "     " + Checks.format(distance));
     }
 
     private void drawLayout(DrawContext ctx, int mx, int my) {
@@ -500,7 +504,7 @@ final class ProjectScreen extends Screen {
     private void drawPlan(DrawContext ctx, Tracking track) {
         var plan = owner.plan();
         var view = track == null || site.origin == null || track.gathering ? null : track.survey;
-        String origin = site.origin == null ? "请先对准成品箱或地面上表面" : "原点 " + site.origin.display();
+        String origin = site.origin == null ? "请先对准成品箱或地面上表面" : "原点 " + coordinate(site.origin);
         text(ctx, origin, 12, 55, w - 107, WHITE);
         right(ctx, "正面朝" + Face.SOUTH.turn(site.turns).text, w - 12, 55, GREEN);
         int cell = (w - 50) / 2;

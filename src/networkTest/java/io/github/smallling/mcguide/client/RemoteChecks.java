@@ -121,6 +121,11 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
         throw new AssertionError("Missing " + label + " on " + mc.currentScreen);
     }
 
+    private boolean active(String label) {
+        return mc.currentScreen != null && mc.currentScreen.children().stream().anyMatch(c ->
+                c instanceof PressableWidget btn && btn.active && btn.getMessage().getString().equals(label));
+    }
+
     private void click(String... labels) {
         for (String label : labels) button(label).onPress();
     }
@@ -224,6 +229,18 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
             when("nether", () -> mc.world.getRegistryKey().equals(World.NETHER), 28, () -> {
                 expect("nether.land");
                 save("nether");
+            });
+            trail();
+            server("return");
+            when("out-of-nether", () -> mc.world.getRegistryKey().equals(World.OVERWORLD), 24,
+                    () -> expect("eyes.pearls"));
+            server("nether");
+            when("back-in-nether", () -> mc.world.getRegistryKey().equals(World.NETHER), 30, this::guide);
+            after("no-old-trail", 8, () -> {
+                click("返程路标");
+                require(!active("上一处") && !active("下一处") && !active("撤销末点") && active("记下这里"),
+                        "Marks from a previous dimension visit");
+                click("关闭");
             });
             server("return");
             when("overworld", () -> mc.world.getRegistryKey().equals(World.OVERWORLD), 28, () -> {
@@ -382,7 +399,16 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
             require(expect("recover.travel").why().contains(pos.toShortString()), "Incorrect last death");
             guide();
         });
-        after("resume", 7, () -> click("接续目标", "关闭"));
+        server("hide-coords");
+        when("hide-death", mc::hasReducedDebugInfo, 10, () -> {
+            require(expect("recover.travel").why().equals("死亡位置未确认"), "Death address still visible");
+            save("no-position");
+        });
+        server("show-coords");
+        when("no-old-death", () -> !mc.hasReducedDebugInfo(), 12, () -> {
+            require(expect("recover.travel").why().equals("死亡位置未确认"), "Replayed old coordinates");
+            click("接续目标", "关闭");
+        });
     }
 
     private void towerMarkers() {
@@ -481,6 +507,35 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
         });
     }
 
+    private void trail() {
+        after("open-trail", 3, this::guide);
+        after("first-mark", 6, () -> {
+            click("返程路标", "记下这里");
+            require(!active("上一处") && !active("下一处") && !active("记下这里"), "Duplicate or inherited marks");
+            click("关闭");
+        });
+        server("trail-bend");
+        when("bend", () -> mc.player.squaredDistanceTo(-3.5, 85, 3.5) < .01, 10, this::guide);
+        after("second-mark", 6, () -> {
+            click("返程路标", "记下这里", "上一处");
+            require(active("下一处") && !active("上一处") && !active("撤销末点"), "Older mark is not protected");
+        });
+        after("read-trail", 12, () -> save("trail"));
+        server("hide-coords");
+        when("reduced-debug", mc::hasReducedDebugInfo, 6, () -> {
+            require(!active("返程路标") && !active("记下这里") && active("已准备好"), "Mark controls still visible");
+            save("restricted");
+        });
+        server("show-coords");
+        when("restored-debug", () -> !mc.hasReducedDebugInfo(), 6, () -> {
+            click("返程路标");
+            require(!active("撤销末点") && !active("上一处") && !active("下一处") && active("记下这里"),
+                    "Private positions survived reduced debug");
+            click("记下这里", "撤销末点", "记下这里", "当前建议", "关闭");
+            expect("nether.land");
+        });
+    }
+
     private void preferences() {
         after("options", 12, this::guide);
         after("set-local-options", 8, () -> {
@@ -521,9 +576,26 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
             click("下一格", "标记原点");
             button("重设原点");
         });
+        after("site", 9, () -> save("site"));
+        if (visit == 1) {
+            server("hide-coords");
+            when("relative-site", mc::hasReducedDebugInfo, 10, () -> {
+                save("relative-site");
+                click("继续建造");
+            });
+            after("relative-block", 16, () -> {
+                require(expect("work.lamp.block.1").action().contains("相对 0 1 0"), "Absolute target under reduced debug");
+                save("relative-block");
+            });
+            server("show-coords");
+            when("absolute-block", () -> !mc.hasReducedDebugInfo(), 12, () -> {
+                require(expect("work.lamp.block.1").action().contains("0 86 0"), "Missing absolute target");
+                save("absolute-block");
+                guide();
+            });
+        }
         after("start-project", 9, () -> {
-            save("site");
-            click("工程指南", "目录", "刷怪与铁锭", "普通刷怪笼经验房");
+            click(visit == 1 ? "暂停返回" : "工程指南", "目录", "刷怪与铁锭", "普通刷怪笼经验房");
             button("确认此步");
             click("确认此步", "追踪工程");
         });

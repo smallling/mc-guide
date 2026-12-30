@@ -70,6 +70,7 @@ public final class GuideClient {
     }
 
     private final HintSlot slot = new HintSlot();
+    private final NetherTrail trail = new NetherTrail();
     private final PortalUses portalUses = new PortalUses();
     private BlockPos buildAnchor;
     private final KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
@@ -80,7 +81,7 @@ public final class GuideClient {
     private ClientPlayerEntity player;
     private BlockPos stationAnchor;
     private int age, stableTicks;
-    private boolean enabled;
+    private boolean enabled, restrictedLastTick;
     private int previousScreenId = -1;
 
     // The first click after closing a pause menu can precede the next HUD refresh.
@@ -123,6 +124,7 @@ public final class GuideClient {
     }
 
     private void invalidate() {
+        trail.clear();
         portalUses.clear();
         buildAnchor = null;
         slot.detach();
@@ -176,6 +178,12 @@ public final class GuideClient {
         boolean open = false;
         while (key.wasPressed()) open = true;
         enabled = false;
+        // A server may tighten the rule while a screen is open or the player is spectating.
+        boolean restricted = mc.player != null && mc.hasReducedDebugInfo();
+        if (restricted) {
+            trail.clear();
+            if (session != null) session.forgetDeathLocations();
+        }
         if (mc.player == null || mc.world == null || mc.interactionManager == null
                 || mc.interactionManager.getCurrentGameMode() != GameMode.SURVIVAL) {
             portalUses.clear();
@@ -188,6 +196,10 @@ public final class GuideClient {
             player = mc.player;
             age = stableTicks = 0;
             if (session == null) connect(mc);
+        }
+        if (restricted != restrictedLastTick) {
+            restrictedLastTick = restricted;
+            slot.refresh(session);
         }
         if (!player.isAlive()) {
             portalUses.clear();
@@ -223,7 +235,8 @@ public final class GuideClient {
             }
             portalUses.check(mc.world, age, session.state(), state).ifPresent(placed -> {
                 if (placed.obsidian() > 0) buildAnchor = player.getBlockPos();
-                session.update(state, player.getLastDeathPos().map(GuideClient::describe), placed);
+                session.update(state, restricted ? java.util.Optional.empty()
+                        : player.getLastDeathPos().map(GuideClient::describe), placed);
                 slot.refresh(session);
                 if (stationAnchor == null) stationAnchor = player.getBlockPos();
             });
@@ -231,7 +244,7 @@ public final class GuideClient {
         enabled = session.state() != null;
         if (age % 100 == 0) store.save(session.profile());
         if (open && enabled && mc.currentScreen == null && !slot.open(session)) {
-            mc.setScreen(new GuideScreen(session, key, store.persistent(), this::reset));
+            mc.setScreen(new GuideScreen(session, key, store.persistent(), this::reset, trail));
         }
     }
 
