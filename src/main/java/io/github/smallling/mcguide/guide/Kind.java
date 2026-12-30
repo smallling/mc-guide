@@ -13,6 +13,7 @@ public enum Kind {
     // Actual mining ability, including modded tools. A gold pick cannot mine iron.
     MINE_STONE("采集石头", "wooden_pickaxe"), MINE_IRON("采集铁矿", "stone_pickaxe"),
     MINE_DIAMOND("采集钻石矿", "iron_pickaxe"), MINE_OBSIDIAN("采集黑曜石", "diamond_pickaxe"),
+    BURNABLE_PLANKS("可燃木板", "oak_planks"),
     ARMOR("护甲", "iron_chestplate"), GOLD_ARMOR("金质护甲", "golden_boots"),
     DIAMOND("钻石"), DIAMOND_PICKAXE("钻石镐"), OBSIDIAN("黑曜石"),
     FLINT("燧石"), FLINT_AND_STEEL("打火石"), FIRE_CHARGE("火焰弹"),

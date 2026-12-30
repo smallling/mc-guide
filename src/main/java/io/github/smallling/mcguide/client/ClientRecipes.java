@@ -33,8 +33,8 @@ final class ClientRecipes {
 
     private Collection<RecipeEntry<?>> entries;
     private Map<Kind, Formula> recipes = Map.of();
-    private boolean smelt;
-    private boolean blast;
+    private int smelt;
+    private int blast;
 
     static Kind resource(ItemStack stack) {
         if (stack.isIn(ItemTags.LOGS)) return LOG;
@@ -81,13 +81,16 @@ final class ClientRecipes {
         return new Formula(output, recipe.getResult(world.getRegistryManager()).getCount(), width, cells);
     }
 
-    private boolean cooks(ClientWorld world, String id, RecipeType<?> type) {
+    private int cookTime(ClientWorld world, String id, RecipeType<?> type) {
         return world.getRecipeManager().get(Identifier.ofVanilla(id)).map(RecipeEntry::value)
                 .filter(r -> r.getType() == type && produces(r, IRON_INGOT, world))
                 .filter(r -> r.getResult(world.getRegistryManager()).getCount() == 1)
                 .filter(r -> r.getIngredients().size() == 1)
                 .filter(r -> r.getIngredients().getFirst().test(net.minecraft.item.Items.RAW_IRON.getDefaultStack()))
-                .isPresent();
+                .filter(AbstractCookingRecipe.class::isInstance)
+                .map(r -> ((AbstractCookingRecipe) r).getCookingTime())
+                .filter(t -> t > 0 && t <= Integer.MAX_VALUE / 2)
+                .orElse(0);
     }
 
     Map<Kind, Formula> recipes(ClientWorld world) {
@@ -100,11 +103,12 @@ final class ClientRecipes {
             manager.get(Identifier.ofVanilla(kind.icon)).map(RecipeEntry::value)
                     .map(r -> read(r, kind, world)).ifPresent(r -> next.put(kind, r));
         }
-        smelt = cooks(world, "iron_ingot_from_smelting_raw_iron", RecipeType.SMELTING);
-        blast = cooks(world, "iron_ingot_from_blasting_raw_iron", RecipeType.BLASTING);
+        smelt = cookTime(world, "iron_ingot_from_smelting_raw_iron", RecipeType.SMELTING);
+        // Blast furnaces burn through each fuel item twice as fast.
+        blast = 2 * cookTime(world, "iron_ingot_from_blasting_raw_iron", RecipeType.BLASTING);
         recipes = Map.copyOf(next);
         return recipes;
     }
 
-    boolean canSmelt(boolean inBlastFurnace) { return inBlastFurnace ? blast : smelt; }
+    int ironFuelTicks(boolean inBlastFurnace) { return inBlastFurnace ? blast : smelt; }
 }

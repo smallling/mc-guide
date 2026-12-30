@@ -25,9 +25,11 @@ import static io.github.smallling.mcguide.client.SmokeClient.*;
 final class PlacementExercise {
     private int ticks = -1220;
     private int waiting;
+    private int plankTicks;
     private BlockPos pad, left, right;
 
     void tick(MinecraftClient mc, SmokeClient smoke) {
+        if (ticks == -465 && !plankFuel(mc)) return;
         // Don't spend a gameplay delay waiting for a server inventory packet. The client
         // can tick well ahead of the integrated server during normal terrain generation.
         var bag = mc.player.getInventory();
@@ -515,6 +517,87 @@ final class PlacementExercise {
                 mc.scheduleStop();
             }
         }
+    }
+
+    // Reproduce a coal-free iron run with the real, unaccelerated furnace. Use
+    // the player's actual clicks to load the two stacks and wait for the result.
+    private boolean plankFuel(MinecraftClient mc) {
+        var bag = mc.player.getInventory();
+        var handler = mc.player.currentScreenHandler;
+        boolean ready = switch (plankTicks) {
+            case 1, 98 -> handler instanceof net.minecraft.screen.FurnaceScreenHandler;
+            case 35 -> bag.count(Items.BIRCH_PLANKS) == 2;
+            case 110 -> handler.getSlot(0).getStack().getCount() == 3;
+            case 148 -> handler instanceof net.minecraft.screen.FurnaceScreenHandler f && f.isBurning();
+            case 738 -> handler.getSlot(2).getStack().isOf(Items.IRON_INGOT)
+                    && handler.getSlot(2).getStack().getCount() == 3;
+            case 767 -> handler == mc.player.playerScreenHandler && bag.count(Items.RAW_IRON) == 2;
+            default -> true;
+        };
+        if (!ready) {
+            if (++waiting > 600) throw new AssertionError("Furnace timeout at " + plankTicks);
+            return false;
+        }
+        waiting = 0;
+        switch (++plankTicks) {
+            case 1 -> {
+                inventory(mc, new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.RAW_IRON, 3),
+                        new ItemStack(Items.WARPED_PLANKS, 8), new ItemStack(Items.CRIMSON_PLANKS, 8));
+                openFurnace(mc);
+            }
+            case 35 -> {
+                expect("fuel");
+                inventory(mc, new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.RAW_IRON, 3),
+                        new ItemStack(Items.BIRCH_PLANKS, 2), new ItemStack(Items.CRIMSON_PLANKS, 8));
+            }
+            case 61 -> {
+                expect("iron.load");
+                if (!GuideClient.currentHint().how().contains("2 块可燃木板"))
+                    throw new AssertionError("Unexpected fuel cost " + GuideClient.currentHint());
+                mc.currentScreen.close();
+                mc.player.setYaw(-90);
+                mc.player.setPitch(45);
+            }
+            case 76 -> pressG();
+            case 89 -> {
+                if (!(mc.currentScreen instanceof GuideScreen guide) || guide.currentStep() == null
+                        || !guide.currentStep().id().equals("iron.load")
+                        || !guide.currentStep().how().contains("2 块可燃木板"))
+                    throw new AssertionError("Missing plank instructions in the handbook");
+                capture(mc, "placement-planks-menu");
+            }
+            case 98 -> {
+                dismiss(mc);
+                openFurnace(mc);
+            }
+            case 110 -> mc.interactionManager.clickSlot(handler.syncId, 31, 0, SlotActionType.QUICK_MOVE, mc.player);
+            case 137 -> {
+                expect("iron.fuel");
+                if (!GuideClient.currentHint().action().contains("2 块可燃木板"))
+                    throw new AssertionError("Wrong fuel slot cue");
+                capture(mc, "placement-planks-slot");
+            }
+            case 148 -> mc.interactionManager.clickSlot(handler.syncId, 32, 0, SlotActionType.QUICK_MOVE, mc.player);
+            case 186 -> expect("iron.wait");
+            case 759 -> {
+                expect("iron.take", "炉内铁锭 3");
+                if (!handler.getSlot(0).getStack().isEmpty() || !handler.getSlot(1).getStack().isEmpty()
+                        || bag.count(Items.BIRCH_PLANKS) != 0 || bag.count(Items.CRIMSON_PLANKS) != 8)
+                    throw new AssertionError("Wrong material balance");
+                capture(mc, "placement-planks-result");
+            }
+            case 767 -> {
+                feedFurnace(mc, 2, ItemStack.EMPTY);
+                mc.currentScreen.close();
+                inventory(mc, new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.RAW_IRON, 2),
+                        new ItemStack(Items.FURNACE), new ItemStack(Items.BREAD));
+            }
+            case 785 -> {
+                System.out.println("MCGUIDE PLACEMENTS TWO PLANKS THREE IRON PASS");
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void spawnCloud(MinecraftClient mc, boolean breath, int dy) {

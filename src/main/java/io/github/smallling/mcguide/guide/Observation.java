@@ -6,7 +6,7 @@ import java.util.Map;
 public record Observation(Bag bag, Dimension dimension, Focus focus, int food, int level, int time,
                           boolean outside, boolean peaceful, boolean naturalDay,
                           boolean holdingSuitableTool, boolean inventoryEmpty, int occupiedSlots,
-                          Furnace furnace, Map<Kind, Formula> recipes, boolean canSmeltIron,
+                          Furnace furnace, Map<Kind, Formula> recipes, int ironFuelTicks,
                           boolean warpedForest) {
     public enum Dimension { OVERWORLD, NETHER, END, OTHER }
     public enum Focus {
@@ -23,6 +23,7 @@ public record Observation(Bag bag, Dimension dimension, Focus focus, int food, i
         recipes = Map.copyOf(recipes);
     }
 
+    public boolean canSmeltIron() { return ironFuelTicks > 0; }
     public boolean overworld() { return dimension == Dimension.OVERWORLD; }
     public boolean has(Kind item) { return bag.has(item); }
     public int count(Kind item) { return bag.count(item); }

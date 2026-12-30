@@ -15,6 +15,7 @@ final class Scene {
     Dimension dimension = Dimension.OVERWORLD;
     Focus focus = Focus.NONE;
     int time, food = 20, level;
+    int ironFuelTicks = 200;
     boolean warpedForest, peaceful, natural = true, outside = true, holdingSuitable, smelt = true;
     Furnace furnace;
 
@@ -57,7 +58,7 @@ final class Scene {
     Observation state() {
         Bag owned = bag.build();
         return new Observation(owned, dimension, focus, food, level, time, outside, peaceful, natural,
-                holdingSuitable, owned.empty(), owned.counts().size(), furnace, recipes, smelt, warpedForest);
+                holdingSuitable, owned.empty(), owned.counts().size(), furnace, recipes, smelt ? ironFuelTicks : 0, warpedForest);
     }
 
     Step update() {

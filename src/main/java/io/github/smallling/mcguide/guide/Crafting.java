@@ -93,7 +93,14 @@ final class Crafting {
         if (furnace != null && furnace.raw() > 0) {
             if (!s.canSmeltIron()) return unknown(IRON_INGOT);
             if (!furnace.burning() && furnace.fuelEmpty()) {
-                if (!s.has(FUEL)) return fuel();
+                if (!s.has(FUEL)) {
+                    int amount = plankBatch(Math.min(furnace.raw(), missing));
+                    if (amount == 0) return fuel();
+                    return step("iron.fuel", "下格可放 " + planks(amount) + " 块可燃木板", counter,
+                            "炉内有 " + furnace.raw() + " 块粗铁，还没点火。",
+                            "有多余木板时可先烧 " + amount + " 块粗铁。诡异木板、绯红木板不能点火。",
+                            "也可留着木板做工具，改用煤炭或木炭。");
+                }
                 return step("iron.fuel", "在下格放入煤炭或木炭", counter,
                         "上格有粗铁，下面缺燃料。", "先放一份燃料，观察火焰和进度。", "等右侧出现铁锭再取出。");
             }
@@ -134,13 +141,30 @@ final class Crafting {
                         "有了炉子就能烧炼粗铁。").with(Choice.FURNACE, Choice.NEW_FURNACE);
             return make(FURNACE);
         }
-        if (!s.has(FUEL) && (furnace == null || !furnace.burning() && furnace.fuelEmpty())) return fuel();
         int amount = Math.min(missing, s.count(RAW_IRON));
-        if (furnace == null || !furnace.burning() && furnace.fuelEmpty())
-            amount = Math.min(amount, s.count(FUEL) * 8);
+        String instruction = "上格放粗铁，检查下格的燃料和火焰。烧好后取右格。";
+        if (furnace == null || !furnace.burning() && furnace.fuelEmpty()) {
+            if (s.has(FUEL)) {
+                amount = Math.min(amount, s.count(FUEL) * 1600 / s.ironFuelTicks());
+                instruction = "上格放粗铁，下格放煤炭或木炭。烧好后取右格。";
+            } else {
+                amount = plankBatch(amount);
+                instruction = "上格放粗铁。若有多余木板，下格可放 " + planks(amount)
+                        + " 块可燃木板。也可用煤炭或木炭。";
+            }
+            if (amount == 0) return fuel();
+        }
         return step("iron.load", "把 " + amount + " 块粗铁放进熔炉", counter,
                 "还差 " + missing + " 块铁锭，手上有 " + s.count(RAW_IRON) + " 块粗铁。",
-                "熔炉或高炉上格放粗铁，下格放煤炭或木炭。烧好后取右格。", "每块粗铁可烧成一块铁锭。");
+                instruction, "每块粗铁可烧成一块铁锭。");
+    }
+
+    private int plankBatch(int requested) {
+        return Math.min(requested, s.count(BURNABLE_PLANKS) * 300 / s.ironFuelTicks());
+    }
+
+    private int planks(int amount) {
+        return Math.ceilDiv(amount * s.ironFuelTicks(), 300);
     }
 
     Step fuel() {
@@ -148,9 +172,9 @@ final class Crafting {
             return step("fuel.charcoal", "用普通熔炉烧木炭", "替代路线",
                     "缺少煤炭时也能用原木烧木炭。", "上格放可燃原木，下格用多余木板点火。高炉不能烧木炭。",
                     "木炭可作燃料或制作火把。");
-        return step("fuel", "准备煤炭或木炭", "缺燃料", "随身没有常用的安全燃料。",
+        return step("fuel", "准备煤炭或木炭", "检查煤炭或木炭", "随身的煤炭或木炭不够。",
                 "用镐采集煤矿，或在普通熔炉中把可燃原木烧成木炭。已有炉内燃料可直接打开检查。",
-                "一份煤炭或木炭可烧炼 8 件物品。");
+                "原版一份煤炭或木炭可烧炼 8 块粗铁。");
     }
 
     private Step gather(Kind item, int missing, Kind output) {

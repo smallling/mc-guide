@@ -9,6 +9,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.CropBlock;
 import net.minecraft.block.EndPortalFrameBlock;
+import net.minecraft.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
@@ -65,7 +66,8 @@ final class ClientObservation {
         frozenSamples = time == lastTime ? frozenSamples + 1 : 0;
         boolean natural = lastTime != Long.MIN_VALUE && frozenSamples < 2 && !w.getDimension().hasFixedTime();
         lastTime = time;
-        boolean blast = p.currentScreenHandler instanceof BlastFurnaceScreenHandler;
+        boolean blast = p.currentScreenHandler instanceof BlastFurnaceScreenHandler
+                || p.currentScreenHandler == p.playerScreenHandler && focus == Focus.BLAST_FURNACE;
         var dimension = w.getRegistryKey().equals(World.OVERWORLD) ? Dimension.OVERWORLD
                 : w.getRegistryKey().equals(World.NETHER) ? Dimension.NETHER
                 : w.getRegistryKey().equals(World.END) ? Dimension.END : Dimension.OTHER;
@@ -76,13 +78,17 @@ final class ClientObservation {
                 p.experienceLevel, Math.floorMod(time, 24000), w.isSkyVisible(p.getBlockPos()),
                 w.getDifficulty() == Difficulty.PEACEFUL, natural,
                 lookingAt != null && p.getMainHandStack().isSuitableFor(lookingAt), occupied == 0, occupied,
-                furnace(p), recipes.recipes(w), recipes.canSmelt(blast), warpedForest);
+                furnace(p), recipes.recipes(w), recipes.ironFuelTicks(blast), warpedForest);
     }
 
     private static void count(Bag.Builder bag, ItemStack stack, boolean worn) {
         int n = stack.getCount();
         Kind item = ClientRecipes.resource(stack);
         if (item != null) bag.add(item, n);
+        // The vanilla map is cached and invalidated on tag reload. Exclude non-burning
+        // planks and custom burn times. Only coal and charcoal count towards torches.
+        if (item == PLANKS && AbstractFurnaceBlockEntity.createFuelTimeMap()
+                .getOrDefault(stack.getItem(), 0) == 300) bag.add(BURNABLE_PLANKS, n);
         var food = stack.get(DataComponentTypes.FOOD);
         if (food != null && food.nutrition() > 0 && food.effects().isEmpty()
                 && !stack.isOf(Items.CHORUS_FRUIT) && !stack.isOf(Items.SUSPICIOUS_STEW)

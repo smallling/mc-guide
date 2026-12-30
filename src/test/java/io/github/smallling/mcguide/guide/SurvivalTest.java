@@ -131,6 +131,49 @@ class SurvivalTest {
         assertEquals("craft.iron_pickaxe", s.id());
     }
 
+    @Test void standardPlanksWorkForIronWithoutBecomingTorchIngredients() {
+        s.add(MINE_IRON, STICK).add(RAW_IRON, 14).add(PLANKS, 17).add(BURNABLE_PLANKS, 17);
+        s.focus = Focus.FURNACE;
+        Step load = s.update();
+        assertEquals("iron.load", load.id());
+        assertEquals("把 3 块粗铁放进熔炉", load.action());
+        assertTrue(load.how().contains("2 块可燃木板"));
+        var jobs = new Crafting(s.state(), s.profile, new Route(), "照明");
+        assertEquals("fuel", jobs.make(TORCH).id());
+        assertEquals("把 6 块粗铁放进熔炉", jobs.iron(6).action());
+        assertTrue(jobs.iron(6).how().contains("4 块可燃木板"));
+        s.furnace = new Furnace(false, 14, true, false, true, 0, 0);
+        assertEquals("下格可放 2 块可燃木板", s.update().action());
+    }
+
+    @Test void notEveryPlankBurnsAndOpenFurnaceStateTakesPriority() {
+        s.add(MINE_IRON).add(RAW_IRON, 3).add(PLANKS, 8);
+        s.focus = Focus.BLAST_FURNACE;
+        assertEquals("fuel", s.id());
+        s.add(BURNABLE_PLANKS);
+        assertEquals("把 1 块粗铁放进熔炉", s.update().action());
+        s.furnace = new Furnace(false, 3, true, false, true, 0, 0);
+        assertEquals("下格可放 1 块可燃木板", s.update().action());
+        s.add(FUEL);
+        assertEquals("在下格放入煤炭或木炭", s.update().action());
+        s.furnace = new Furnace(false, 3, true, true, true, 0, 0);
+        assertEquals("iron.wait", s.id());
+        s.furnace = new Furnace(false, 2, true, true, false, 1, 0);
+        assertEquals("iron.take", s.id());
+    }
+
+    @Test void syncedIronCookingTimeControlsBatchSize() {
+        s.add(MINE_IRON).add(RAW_IRON, 4).add(PLANKS, 2).add(BURNABLE_PLANKS, 2);
+        s.ironFuelTicks = 250;
+        s.focus = Focus.FURNACE;
+        assertEquals("把 2 块粗铁放进熔炉", s.update().action());
+        s.ironFuelTicks = 100;
+        assertEquals("把 3 块粗铁放进熔炉", s.update().action());
+        assertTrue(s.update().how().contains("1 块可燃木板"));
+        s.smelt = false;
+        assertEquals("recipe.check.iron_ingot", s.id());
+    }
+
     @Test void openingAnotherFurnaceAfterMakingAToolShowsOnlyItsOutput() {
         s.recipe(DIAMOND_PICKAXE, 1, 3, DIAMOND, DIAMOND, DIAMOND, null, STICK, null, null, STICK, null);
         s.add(IRON_INGOT, 14).add(MINE_IRON, MINE_DIAMOND, SHIELD)
