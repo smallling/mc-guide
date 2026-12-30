@@ -26,8 +26,8 @@ final class Checks {
     static String towerTrial(Project project, boolean xp, Double near, Double far, Double exit) {
         if (!project.id().equals("natural") || xp || near == null || !towerRangeIssue(near, far, exit).isEmpty())
             return "";
-        return near <= 32 ? "若蜘蛛贴墙，试退到距平台 32 格外，等时比较进箱量"
-                : "远处的怪可能消失，保持冲水间隔，等时比较进箱量";
+        return near <= 32 ? "若蜘蛛贴墙，试退到距平台 32 格外，再测一个昼夜"
+                : "远处的怪可能消失。冲水间隔相同，各测一个昼夜。";
     }
 
     static String format(Double number) {

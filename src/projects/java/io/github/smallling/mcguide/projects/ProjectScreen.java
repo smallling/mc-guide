@@ -423,7 +423,11 @@ final class ProjectScreen extends Screen {
                 guide = "先核对上面的环境限制，再试产。";
             } else if (track != null) {
                 String trial = Checks.towerTrial(project, site.xp, track.near, track.far, track.exit);
-                if (!trial.isEmpty()) guide += "。" + trial;
+                if (!trial.isEmpty()) {
+                    text(ctx, guide, 12, 122, w - 24, GREEN);
+                    text(ctx, trial, 12, 136, w - 24, WHITE);
+                    return;
+                }
             }
             lines(ctx, guide, 12, 122, w - 24, 2, GREEN);
         } else if (project.iron()) {

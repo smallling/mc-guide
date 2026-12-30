@@ -13,6 +13,7 @@ import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.tutorial.TutorialStep;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -26,11 +27,27 @@ import java.util.function.Consumer;
 public final class NetworkTest implements ClientModInitializer {
     static final BlockPos HOME = new BlockPos(0, 85, 0);
     static final BlockPos CHEST = HOME.south(2);
+    static final BlockPos DEATH_PAD = HOME.east(32);
     static final BlockPos OTHER = HOME.west(2);
     static final BlockPos LEFT = HOME.north(2);
     static final BlockPos RIGHT = LEFT.east();
     static final String HOST = "GuideHost", GUEST = "GuideGuest";
     static final int VISITS = 3;
+
+    // Marker positions and standing points for the field page. No production or spawning is inferred.
+    static Vec3d station(String name) {
+        return switch (name) {
+            case "tower-end" -> new Vec3d(15.5, 85, .5);
+            case "tower-exit" -> new Vec3d(7.5, 76, 3.5);
+            case "tower-limit" -> new Vec3d(-23.5, 85, .5);
+            case "tower-edge" -> new Vec3d(-23.51, 85, .5);
+            case "tower-near" -> new Vec3d(-25.5, 85, .5);
+            case "tower-far" -> new Vec3d(-33.5, 85, .5);
+            case "tower-reverse" -> new Vec3d(46.5, 85, .5);
+            default -> throw new IllegalArgumentException(name);
+        };
+    }
+
     private static Path link;
     private boolean prepared;
 

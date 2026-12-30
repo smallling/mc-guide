@@ -7,6 +7,8 @@ import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.DownloadingTerrainScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.network.packet.s2c.play.SynchronizeRecipesS2CPacket;
@@ -34,6 +36,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -110,6 +113,9 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
             world.getGameRules().get(GameRules.DO_DAYLIGHT_CYCLE).set(false, server);
             world.setTimeOfDay(1500L);
             platform(world);
+            // Generate B's landing pad before giving the guest a port. Generating it on demand
+            // can consume the whole vanilla TCP timeout on a busy machine.
+            if (visit == 1) platform(server.getWorld(World.NETHER));
             world.setBlockState(CHEST, Blocks.CHEST.getDefaultState());
             for (var frame : new BlockPos[]{LEFT, RIGHT, OTHER})
                 world.setBlockState(frame, Blocks.END_PORTAL_FRAME.getDefaultState());
@@ -162,6 +168,7 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
             case "stored" -> chest != null && chest.count(Items.ENDER_EYE) == 16;
             case "retrieved" -> guest.getInventory().count(Items.ENDER_EYE) == 16;
             case "placed" -> filled(world, RIGHT);
+            case "recover-drops" -> !droppedEyes(world).isEmpty();
             default -> true;
         };
         if (!processed && ++waiting < 200) return;
@@ -207,16 +214,39 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
             case "adventure" -> guest.changeGameMode(GameMode.ADVENTURE);
             case "creative" -> guest.changeGameMode(GameMode.CREATIVE);
             case "survival" -> guest.changeGameMode(GameMode.SURVIVAL);
+            case "death-pad" -> {
+                // Keep the real drop available on rejoining A, away from both login and respawn.
+                for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++)
+                    world.setBlockState(DEATH_PAD.add(x, -1, z), Blocks.STONE.getDefaultState());
+                guest.teleport(world, DEATH_PAD.getX() + .5, 85, .5, 0, 65);
+            }
             case "death" -> {
+                require(guest.getBlockPos().equals(DEATH_PAD), "Wrong test death point");
                 require(guest.getInventory().count(Items.ENDER_EYE) == 14, "Missing pre-death items");
                 guest.kill();
             }
-            case "nether" -> {
-                var nether = server.getWorld(World.NETHER);
-                platform(nether);
-                guest.teleport(nether, .5, 85, .5, 0, 65);
+            case "recover-drops" -> {
+                var drops = droppedEyes(world);
+                require(visit == 2 && guest.getInventory().count(Items.ENDER_EYE) == 0
+                        && drops.size() == 1 && drops.getFirst().getStack().getCount() == 14, "Original drop missing");
+                var drop = drops.getFirst();
+                guest.teleport(world, drop.getX(), 85, drop.getZ(), 0, 65);
             }
+            case "recovered" -> {
+                require(droppedEyes(world).isEmpty() && guest.getInventory().count(Items.ENDER_EYE) == 14,
+                        "The original stack was not recovered");
+                guest.teleport(world, .5, 85, .5, 0, 90);
+            }
+            case "nether" -> guest.teleport(server.getWorld(World.NETHER), .5, 85, .5, 0, 65);
             case "return" -> guest.teleport(world, .5, 85, .5, 0, 65);
+            case "tower-end", "tower-exit", "tower-limit", "tower-edge", "tower-near",
+                    "tower-far", "tower-reverse" -> {
+                if (task.equals("tower-limit")) server.setDifficulty(Difficulty.NORMAL, true);
+                var spot = station(task);
+                world.setBlockState(BlockPos.ofFloored(spot).down(), Blocks.STONE.getDefaultState());
+                guest.teleport(world, spot.x, spot.y, spot.z, 0, 90);
+            }
+            case "peaceful" -> server.setDifficulty(Difficulty.PEACEFUL, true);
             case "leave" -> {
                 give(guest);
                 leaving = true;
@@ -227,6 +257,10 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
                 key, task, guest.getInventory().count(Items.ENDER_EYE));
         write(key + ".reply", task);
         request++;
+    }
+
+    private static List<? extends ItemEntity> droppedEyes(ServerWorld world) {
+        return world.getEntitiesByType(EntityType.ITEM, item -> item.isAlive() && item.getStack().isOf(Items.ENDER_EYE));
     }
 
     private static boolean filled(ServerWorld world, BlockPos pos) {

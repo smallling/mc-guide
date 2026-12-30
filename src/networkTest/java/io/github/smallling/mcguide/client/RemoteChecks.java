@@ -27,6 +27,7 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
 import org.lwjgl.glfw.GLFW;
@@ -174,8 +175,9 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
                     && remote.getAddress().isLoopbackAddress(), "Expected a real TCP guest");
             delayIncoming(connection);
             var seen = new ClientObservation().read(mc);
-            require(seen.inventoryEmpty() && !seen.has(Kind.MINE_OBSIDIAN) && seen.canSmeltIron(),
-                    "Host inventory leaked or recipe missing");
+            require(seen.inventoryEmpty(), "Inventory at join has " + seen.occupiedSlots() + " occupied slots, eyes=" + eyes());
+            require(!seen.has(Kind.MINE_OBSIDIAN), "Guest has a tool intended for the host");
+            require(seen.canSmeltIron(), "Vanilla iron recipe not synchronized");
             if (visit < 2) expect("wood.log");
             else {
                 // Vanilla milestones can legitimately reappear when reconnecting to A.
@@ -232,8 +234,19 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
             server("iron");
             when("fresh-recipe", () -> mc.player.getInventory().contains(Items.FURNACE.getDefaultStack()), 24,
                     () -> expect("iron.place"));
+            server("recover-drops");
+            when("original-drop", () -> eyes() == 14, 25, () -> {
+                require(expect("eyes.trace").count().equals("随身 14 颗"), "Reconnected with stale frame count");
+                save("recovered");
+            });
+            server("recovered");
+            when("back-at-home", () -> mc.player.squaredDistanceTo(.5, 85, .5) < .01, 10, () -> {
+                require(eyes() == 14, "Lost real drop on return");
+                expect("eyes.trace");
+            });
         }
         preferences();
+        if (visit == 1 && projects) towerMarkers();
         server("leave");
         after("disconnect", 5, () -> {
             leave(mc);
@@ -344,6 +357,10 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
         server("survival");
         when("restore-survival", () -> mc.interactionManager.getCurrentGameMode() == GameMode.SURVIVAL,
                 22, () -> expect("eyes.verify"));
+        server("death-pad");
+        when("at-death-pad", () -> mc.player.getBlockPos().equals(DEATH_PAD), 10, () -> {
+            require(eyes() == 14, "Missing eyes before death");
+        });
         server("death");
         when("respawn", () -> mc.currentScreen instanceof DeathScreen && !mc.player.isAlive(), 28, () -> {
             require(GuideClient.currentHint() == null, "HUD visible on death screen");
@@ -352,6 +369,7 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
         when("revived", () -> mc.player.isAlive() && mc.player.getLastDeathPos().isPresent(), 26, () -> {
             if (mc.currentScreen instanceof DeathScreen) mc.setScreen(null);
             require(eyes() == 0, "Expected empty inventory on respawn, got eyes=" + eyes());
+            require(mc.player.getLastDeathPos().orElseThrow().pos().equals(DEATH_PAD), "Wrong death position");
             require(expect("recover.choose").how().contains("主世界"), "Missing last death");
             guide();
         });
@@ -365,6 +383,54 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
             guide();
         });
         after("resume", 7, () -> click("接续目标", "关闭"));
+    }
+
+    private void towerMarkers() {
+        when("aim-platform", () -> lookingDownAt(HOME.down()), 4, () -> press(GLFW.GLFW_KEY_B));
+        after("mark-platform", 9, () -> click("目录", "刷怪与铁锭", "自然刷怪塔", "现场", "标记平台", "追踪工程"));
+        after("peaceful-tower", 18, () -> expect("work.natural.rules"));
+        mark("tower-end", "标记远端");
+        mark("tower-exit", "标记收尾区");
+        readField("tower-limit", "24.0 格", "远离平台");
+        readField("tower-edge", "略大于 24 格", "确认队友");
+        readField("tower-near", "26.0 格", "确认队友");
+        readField("tower-far", "34.0 格", "确认队友");
+        readField("tower-reverse", "46.0 格", "重标");
+        server("peaceful");
+        when("rules-rechecked", () -> mc.world.getDifficulty() == Difficulty.PEACEFUL, 24, () -> {
+            expect("work.natural.rules");
+            press(GLFW.GLFW_KEY_B);
+        });
+        after("pause-project", 10, () -> click("暂停追踪"));
+        after("resume-personal-goal", 22, () -> expect("build.plan"));
+    }
+
+    private boolean lookingDownAt(BlockPos block) {
+        return mc.crosshairTarget instanceof BlockHitResult hit && hit.getBlockPos().equals(block)
+                && mc.world.getBlockState(block).isOf(Blocks.STONE);
+    }
+
+    private void mark(String name, String button) {
+        server(name);
+        var pos = station(name);
+        when("aim-" + name, () -> mc.player.squaredDistanceTo(pos) < .00001
+                && lookingDownAt(BlockPos.ofFloored(pos).down()), 12, () -> press(GLFW.GLFW_KEY_B));
+        after("mark-" + name, 10, () -> click("现场", button, "返回游戏"));
+    }
+
+    private void readField(String name, String distance, String instruction) {
+        server(name);
+        when("reach-" + name, () -> mc.world.getDifficulty() == Difficulty.NORMAL
+                && mc.player.squaredDistanceTo(station(name)) < .00001, 24, () -> {
+            Step step = expect("work.natural.range");
+            require(step.count().equals(distance) && step.action().contains(instruction), "Range mismatch " + step);
+            press(GLFW.GLFW_KEY_B);
+        });
+        after("field-" + name, 10, () -> click("现场"));
+        after("read-" + name, 10, () -> {
+            save(name);
+            click("返回游戏");
+        });
     }
 
     private void preferences() {
