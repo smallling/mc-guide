@@ -60,13 +60,17 @@ M 和 N 模拟玩家待在等候点，**从预热起就不按按钮，也不动�
 
 ### 从试玩包的原始记录重新生成报告
 
-含报告的试玩包可以直接打开 `docs/production.html`。如需复核，在仓库根目录或试玩包解压目录运行下面的命令。只依赖 Python 3.10 或更高版本，不启动 Minecraft。
+含报告的试玩包可以直接打开 `docs/production.html` 和 `docs/recovery.html`。如需复核，在仓库根目录或试玩包解压目录运行下面的命令。只依赖 Python 3.10 或更高版本，不启动 Minecraft。
 
 ```sh
 python3 scripts/production_report.py --bundled --out report
+python3 scripts/check_restart.py --bundled
+python3 scripts/recovery_report.py --out report
 ```
 
 程序按 A 到 N 的顺序读 `test-data/production/`，对每组解压后的原始记录重新计算 SHA-256，核对清单中的计量刻数和实际时长，再逐行检查并生成 `report/production.html` 和 `report/production.csv`。清单可以发现文件错配，无法独立认证来源。随附的逐日数据为 `docs/production.csv`，可与新生成的表格比较。
+
+后两条命令核对 `test-data/recovery/` 中的库存变动，并生成 `report/recovery.html` 和 `report/recovery.csv`。选择塔和试验条件，移动滑块，核对任意一分钟的进箱、排队和系统新增。CSV 包含 6 段试验的 240 条塔记录，每段每塔 20 行，`elapsed_ms` 是从本段开始时算起的实际毫秒数。第 0 分钟的初始数量和首次清箱另在原始记录里，不计入新增。
 
 查看「取相同天数对照」时，可以把 C 和 M 放在一起看。C 有 30 个计量昼夜，M 有 15 个，表里只取两轮各自的前 15 天。火药单列，差额用右侧总数减去左侧总数。小字区分了有进箱的天数和计量天数。选 I 和 J 对照时，未建的塔不算零产量。
 

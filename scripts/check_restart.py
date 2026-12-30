@@ -1,6 +1,7 @@
-"""Compare four one-day observations from copies of the same two-tower production trial."""
+"""Check tower recovery experiments, with and without reopening the trial world."""
 import argparse
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -8,6 +9,7 @@ import re
 from check_production import DAY, MINUTE, FARMS, check_farm, number, read_trial, require
 
 TOWERS = ("natural", "creeper")
+ARMS = ("near", "nearclear", "far", "farclear")
 CONDITIONS = [(0, False), (0, True), (-26, False), (-26, True)]
 
 
@@ -77,12 +79,15 @@ def summarize(name, rows):
 
 def continuous(folder):
     """Validate the two follow-ups starting on the exact end tick of the preceding ledger."""
-    report, rows = read_trial(folder / "production.jsonl")
+    base = folder / "production.jsonl"
+    compressed = folder / "production.jsonl.gz"
+    require(base.exists() != compressed.exists(), "Supply exactly one baseline ledger")
+    report, rows = read_trial(base if base.exists() else compressed)
     require(report["unattended"] and not report["idle"] and report["period"] == 600
             and not report["stand_z"] and not report["mirror"] and report["towers"] == "both",
             "Expected a standard unattended baseline")
     previous = rows[-1]
-    result = {"ledger": report["sha256"]}
+    result = {"ledger": report["sha256"], "days": report["days"]}
     for phase, z in (("collect", 0), ("move", -26)):
         rows = [json.loads(line) for line in (folder / (phase + ".jsonl")).read_bytes().splitlines()]
         source = dict(last_age=previous["age"], last_tick=previous.get("day_time", previous["tick"]))
@@ -160,16 +165,42 @@ def compare(arms, trial, last):
     return result
 
 
+def bundled(root):
+    """Recheck a published set from the two separate baselines and all six additional days."""
+    folder = root / "recovery"
+    info = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    expected = {f"{name}/{file}" for name in ARMS for file in ("restart.jsonl", "source.json")}
+    expected.update(f"continuous/{f}" for f in ("production.jsonl.gz", "collect.jsonl", "move.jsonl"))
+    require(set(info["files"]) == expected, "Missing or unexpected recovery records")
+    for path in sorted(expected):
+        require(hashlib.sha256((folder / path).read_bytes()).hexdigest() == info["files"][path],
+                "Checksum mismatch: " + path)
+    trial, rows = read_trial(root / "production" / "C.jsonl.gz")
+    follow = continuous(folder / "continuous")
+    require(trial["unattended"] and not trial["idle"] and trial["period"] == 600 and not trial["stand_z"]
+            and not trial["mirror"] and trial["towers"] == "both" and trial["days"] == follow["days"] == 30,
+            "Expected two 30-day unattended baselines")
+    require(trial["sha256"] == info["source"] and follow["ledger"] == info["continuous"]
+            and follow["ledger"] != trial["sha256"], "Mismatched or repeated baseline")
+    arms = [read_arm(folder / name) for name in ARMS]
+    require([(a["stand_z"], a["collect"]) for a in arms] == CONDITIONS, "Mislabeled restart folder")
+    return dict(source=trial["sha256"], save=arms[0]["source"]["save"], continuous=follow,
+                restart=compare(arms, trial, rows[-1]))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--continuous", type=Path, help="A --interventions directory, without reopening the world")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--bundled", action="store_true", help="Verify included restart and continuous trials")
+    modes.add_argument("--continuous", type=Path, help="A --interventions directory, without reopening the world")
     parser.add_argument("ledger", type=Path, nargs="?", help="Original production.jsonl or compressed copy")
     parser.add_argument("folders", type=Path, nargs="*", help="Four restart directories")
     args = parser.parse_args()
-    if args.continuous:
+    if args.continuous or args.bundled:
         if args.ledger or args.folders:
-            parser.error("Supply only the --continuous folder")
-        print(json.dumps(continuous(args.continuous), indent=2))
+            parser.error("Do not supply additional ledgers with --bundled or --continuous")
+        result = bundled(Path(__file__).resolve().parents[1] / "test-data") if args.bundled else continuous(args.continuous)
+        print(json.dumps(result, indent=2))
         return
     if not args.ledger or len(args.folders) != 4:
         parser.error("Supply the original ledger and four restart folders, or use --continuous")

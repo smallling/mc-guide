@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MC Guide · 恢复试验</title>
+<style>
+:root{color-scheme:light;--paper:#f5f7ef;--ink:#173b34;--dim:#496861;--line:#c9d9ce;--sea:#007665;--accent:#ad581f;--tint:#e6f3e9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.72 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#103d34;color:white;border-top:7px solid #e3aa55}
+main,header>div{max-width:1180px;margin:auto;padding:32px clamp(15px,4vw,54px)}
+header p{color:#d7efe5;max-width:53em}header small{letter-spacing:.08em;color:#efc982}
+nav{display:flex;gap:10px;flex-wrap:wrap}nav a{font-size:14px;border:1px solid #83bbae;padding:5px 13px;color:white;border-radius:5px;text-decoration:none}
+h1,h2,h3{line-height:1.36;margin:10px 0 16px;text-wrap:balance}
+h1{font-size:clamp(26px,5vw,42px)}h2{font-size:clamp(21px,3.8vw,27px)}
+p{margin:9px 0 16px}small,.desc{font-size:14px;color:var(--dim)}
+section{padding-top:16px;margin-bottom:40px;scroll-margin-top:12px}
+.panel{border:1px solid var(--line);background:white;padding:clamp(13px,3vw,25px);border-radius:9px}
+label{display:inline-grid;gap:5px;font-weight:600;margin-right:12px}
+input,select,button{font:inherit;accent-color:var(--sea)}
+button,select{color:var(--ink);border:1px solid #769188;background:white;border-radius:5px;cursor:pointer;padding:7px 11px}
+button[aria-pressed=true]{color:white;background:var(--sea);border-color:var(--sea)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e1902c;outline-offset:2px}
+button:hover:not([aria-pressed=true]){background:var(--tint)}
+.switch{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+.cards,.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0;gap:10px}
+.metrics div{padding:13px 15px;background:var(--tint);border-radius:5px}
+strong.stat{display:block;font-size:clamp(24px,3.2vw,32px);line-height:1.3}
+.hot{color:var(--accent)}.sea{color:var(--sea)}
+h2 span{font-size:15px;color:var(--sea);font-weight:600;display:block;margin-bottom:9px}
+.bar{height:11px;background:#f2f4ec;border-radius:3px;overflow:hidden;margin:8px 0 12px}
+.bar i{height:100%;background:var(--sea);display:block}.bar.b i{background:var(--accent)}
+.scroll{overflow:auto;border-radius:6px;border:1px solid var(--line);background:white;margin:16px 0}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:15px}caption{text-align:left;padding:11px 14px;color:var(--dim);font-weight:600}
+td,th{text-align:right;padding:9px 13px;border-bottom:1px solid #dce6dd}th:first-child{text-align:left}
+thead th{background:#e1ede3}tbody tr:last-child>*{border-bottom:none}
+tbody tr:hover,tbody tr.sel{background:#fef2d7}th:first-child{position:sticky;left:0;background:#eaf2eb;z-index:1}
+b{font-weight:650}.legend{display:flex;flex-wrap:wrap;gap:9px 19px;font-size:14px;font-weight:600}
+.canvas{height:205px;margin:12px 0 6px;position:relative}
+.canvas svg{width:100%;height:100%;display:block}
+.slider{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}input[type=range]{width:100%;min-width:0}
+output{display:block;font-weight:600;color:var(--ink);margin:16px 0 4px}
+.details{font-size:15px;color:var(--dim);margin-top:8px}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:600}
+code{overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:.86em}
+@media(max-width:760px){.cards{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.canvas{height:178px}th,td{padding:8px 10px}.panel{padding:14px}section{margin-bottom:22px}}
+</style>
+<header><div><small>MC GUIDE　/　JAVA 1.21.1　 ·　刷怪塔试验</small>
+<h1>清箱后，掉落物从哪里来？</h1>
+<p>两座塔同时运行 30 个昼夜后，箱中可能还有旧库存，漏斗中也会排队。这组试验记录清箱、改变等候位置和重新载入存档时，怪物与物品分别发生了什么。</p>
+<nav><a href="#same">连续追踪</a><a href="#reload">四份读档副本</a><a href="#minutes">逐分钟核对</a></nav></div></header>
+<main>
+<p>先选一座塔，所有表格和曲线会同步切换。两塔的数量都按全部物品统计，火药另列。每段观测持续 24,000 游戏刻，按原速约 20 分钟。</p>
+<div class="switch" role="group" aria-label="选择刷怪塔">
+<button data-farm="natural" aria-pressed="true">自然刷怪塔</button><button data-farm="creeper" aria-pressed="false">苦力怕塔</button></div>
+<section id="same">
+<h2><span>01　连续追踪</span>先原地清箱，再向北移动 26 格</h2>
+<p>独立场地连续运行，预热 1 天后不清箱计量 30 天。接下来两个昼夜从上一段的结束刻直接接续。两座塔在每段开始和每 6,000 刻清箱，均保留漏斗里的物品。</p>
+<div id="continuous" class="cards"></div>
+<p class="desc">整套收集系统的新增量 = 这段期间进入箱子的件数 + 末尾漏斗库存 − 开始时的漏斗库存。清箱取走的旧库存不计入进箱量。新进漏斗的物品也可能来自先前留在场地上的掉落，无法逐件对应到怪物。</p>
+<p class="desc">原地清箱时还搭建了第二个等候点，并给两处屋顶加玻璃防刷。后一个昼夜同时改变了站位与测量顺序。单次先后比较无法单独确定站位的作用。</p>
+</section>
+<section id="reload">
+<h2><span>02　同一份存档，四次读档</span>先核对进服时已经发生的变化</h2>
+<p>另取常规站位、30 天不清箱的 C 组存档，每次从相同副本加载。先在玩家可操作之前记录塔内怪物，再分别决定是否清箱和是否北移。表中“开始时”取自操作前的读数。</p>
+<div id="loading"></div>
+<p class="desc">进服期间的共同个体指四次读档时都在塔内上层观测到的同一批生物。起点不同会影响比较，即使四份副本的来源完全一样。较少的存活数不一定意味着怪物已被击杀。</p>
+<div id="after"></div>
+<p class="desc">“新出现”按这一段首次在上层被记录的个体计数。“到达”统计已观察到后又进入收尾区的个体，可能包括开始时已经在塔内的怪物。未收集的地面物品、消失的生物、刷怪上限和效率损失没有直接换算成掉落物。</p>
+</section>
+<section class="panel" id="minutes">
+<h2><span>03　逐分钟核对</span><span id="which" style="font-size:inherit;color:inherit"></span></h2>
+<label>试验条件<select id="phase"></select></label>
+<div id="metrics" class="metrics"></div>
+<div class="legend"><span class="hot">━ 累计进箱</span><span class="sea">━ 收集系统累计新增</span></div>
+<div class="canvas" id="plot"></div>
+<div class="slider"><button id="prev" aria-label="上一分钟">−</button><input id="minute" aria-label="第几分钟" type="range" min="0" max="20" value="20" step="1"><button id="next" aria-label="下一分钟">+</button></div>
+<output id="statement" aria-live="polite"></output>
+<div id="record" class="details"></div>
+<details><summary>展开逐分钟明细</summary><div id="ledger"></div></details>
+</section>
+<details><summary>如何复核这些数字</summary>
+<p>两项试验都使用普通难度的独立平坦测试场，和随机生存世界分开。测试驱动每 600 刻开始一轮冲水。没有按每小时折算这些短期干预结果。连续组采用独立的 30 天记录，没有并入 A 至 N 的 14 组比较。</p>
+<p>解压证据包后，在根目录运行 <code>python3 scripts/check_restart.py --bundled</code>。所有 6 个昼夜的 12 条塔记录都能用 <code>python3 scripts/recovery_report.py --out report</code> 重新生成。以下 SHA-256 依次对应两个原始计量文件和试验存档指纹。</p>
+<div id="digests"></div>
+</details>
+</main>
+<script>
+'use strict'
+const data=/*EXPERIMENT*/{}
+const $=id=>document.getElementById(id)
+const sum=values=>values.reduce((a,b)=>a+b,0)
+const count=obj=>sum(Object.values(obj))
+const labels=['原地清箱','清箱并北移','读档 · 原地不清箱','读档 · 原地清箱','读档 · 北移不清箱','读档 · 北移清箱']
+const phases=[data.continuous.collect,data.continuous.move,...data.restart]
+const names={natural:'自然刷怪塔',creeper:'苦力怕塔'}
+let farm='natural'
+const total=(items,key)=>sum(items.map(r=>r[key]))
+const number=n=>n.toLocaleString('zh-CN')
+const text=(value,cls='')=>'<strong class="stat '+cls+'">'+number(value)+'</strong>'
+function table(caption,fields,rows) {
+  let body=rows.map(values=>'<tr><th scope="row">'+values[0]+'</th>'+values.slice(1).map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')
+  return '<div class="scroll" tabindex="0"><table><caption>'+caption+'</caption><thead><tr>'+fields.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'
+}
+function bar(title,n,max,style='') {
+  return title+text(n,style?'hot':'sea')+'<div class="bar '+style+'"><i style="width:'+(n*100/max)+'%"></i></div>'
+}
+function compare(){
+  const towers=phases.map(r=>r.towers[farm])
+  const scale=Math.max(1,...towers.slice(0,2).flatMap(r=>[r.chest_in,r.system_in]))
+  $('continuous').innerHTML=towers.slice(0,2).map((r,i)=>
+    '<article class="panel"><h3>第'+(i+1)+'天　'+labels[i]+'</h3>'+
+    bar('进箱件数',r.chest_in,scale,'b')+bar('收集系统新增件数',r.system_in,scale)+
+    '<p>开始时取出 '+number(r.first_pickup)+' 件。漏斗从 '+number(r.start_hopper)+' 件变为 '+number(r.end_hopper)+' 件。</p>'+
+    '<p class="desc">新增中有 '+number(r.system_powder)+' 份火药。上层新出现 '+count(r.new)+' 只，收尾区到达 '+r.arrived+' 只。</p>'+
+    '<button data-phase="'+i+'">核对这一段</button></article>').join('')
+  $('loading').innerHTML=table(names[farm]+' · 第一次操作之前',
+    ['条件','读档间隔 / 刻','上次结束时存活','开始时存活','共同个体','其中进入收尾区','系统增量 / 件'],
+    data.restart.map((a,i)=>{let b=a.load[farm];return [labels[i+2].slice(5),a.delay,b.before,b.at_start,count(b.common),count(b.landed),count(b.inventory_gain)]}))
+  $('after').innerHTML=table(names[farm]+' · 读档后各运行一个昼夜',
+    ['条件','进箱 / 件','系统新增 / 件','其中火药','上层新出现','到达收尾区','最初个体仍存活','核对'],
+    towers.slice(2).map((r,i)=>[labels[i+2].slice(5),r.chest_in,r.system_in,r.system_powder,count(r.new),r.arrived,r.initial_left,
+      '<button data-phase="'+(i+2)+'">明细</button>']))
+  for(const b of document.querySelectorAll('[data-phase]')) b.onclick=()=>{
+    $('phase').value=b.dataset.phase
+    $('minute').value=20
+    refresh()
+    $('minutes').scrollIntoView({block:'start'})
+    $('phase').focus({preventScroll:true})
+  }
+  refresh()
+}
+function refresh(){
+  $('which').textContent=names[farm]
+  const r=phases[+$('phase').value].towers[farm]
+  $('ledger').innerHTML=table('每行表示 1,200 刻。箱内数量按本次取出之前计算',
+    ['分钟','进箱','新增','其中火药','漏斗剩余','箱内','取出','新出现','到达','存活'],
+    r.minutes.map(m=>[m.minute,m.chest_in,m.system_in,m.system_powder,m.queued,m.chest,m.removed,m.seen,m.arrived,m.alive]))
+  updateChart()
+}
+function updateChart(){
+  const index=+$('phase').value, r=phases[index].towers[farm], tick=+$('minute').value
+  const rows=r.minutes.slice(0,tick)
+  const qty=total(rows,'chest_in'), net=total(rows,'system_in'), stock=rows.at(-1)?.queued??r.start_hopper
+  const val=(name,n)=>'<div><small>'+name+'</small>'+text(n)+'</div>'
+  $('metrics').innerHTML=val('累计进箱',qty)+val('漏斗库存',stock)+val('系统累计新增',net)+val('新增中火药',total(rows,'system_powder'))
+  $('statement').textContent=(tick?'第 '+tick+' 分钟':'开始时')+'　'+qty+' ＋ '+stock+' − '+r.start_hopper+' = '+net+' 件'
+  const last=rows.at(-1)
+  $('record').textContent=tick?
+    '本分钟进箱 '+last.chest_in+' 件，系统新增 '+last.system_in+' 件，上层新出现 '+last.seen+' 只，到达收尾区 '+last.arrived+' 只。累计用时 '+(last.elapsed_ms/1000).toFixed(1)+' 秒。':
+    '开始时箱内共 '+r.start_chest+' 件，立即取出 '+r.first_pickup+' 件。取出旧库存不会增加进箱记录。'
+  $('prev').disabled=!tick
+  $('next').disabled=tick===20
+  for(const row of $('ledger').querySelectorAll('tbody tr'))row.classList.toggle('sel',row.sectionRowIndex===tick-1)
+  const w=Math.max(200,$('plot').clientWidth),h=$('plot').clientHeight,full=Math.max(r.chest_in,r.system_in,1)
+  const x=i=>42+(w-56)*i/20, y=n=>h-24-(h-40)*n/full
+  let svg='<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="逐分钟累计件数，完整数字见下方表格" viewBox="0 0 '+w+' '+h+'">'
+  for(const v of new Set([0,Math.floor(full/2),full])){
+    svg+='<path d="M42 '+y(v)+'H'+x(20)+'" stroke="#c9d9ce"/><text x="37" y="'+(y(v)+4)+'" text-anchor="end" font-size="12" fill="#496861">'+v+'</text>'
+  }
+  for(const m of [0,5,10,15,20])svg+='<text x="'+x(m)+'" y="'+(h-4)+'" font-size="12" text-anchor="middle" fill="#496861">'+m+'</text>'
+  svg+='<path d="M'+x(tick)+' 9V'+(h-24)+'" stroke="#456c61" stroke-dasharray="3 3"/>'
+  for(const [key,col,stroke] of [['chest_in','#ad581f',5],['system_in','#007665',2.6]]){
+    let values=[0]
+    for(const m of r.minutes) values.push(values.at(-1)+m[key])
+    svg+='<polyline points="'+values.map((n,i)=>x(i)+','+y(n)).join(' ')+'" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="'+col+'" stroke-width="'+stroke+'"/>'
+    svg+='<circle cx="'+x(tick)+'" cy="'+y(values[tick])+'" r="'+(stroke+1)+'" fill="'+col+'" stroke="white"/>'
+  }
+  $('plot').innerHTML=svg+'</svg>'
+}
+$('phase').replaceChildren(...labels.map((s,i)=>new Option(s,i)))
+$('phase').onchange=refresh
+$('minute').oninput=updateChart
+$('prev').onclick=()=>{$('minute').stepDown();updateChart()}
+$('next').onclick=()=>{$('minute').stepUp();updateChart()}
+for(const button of document.querySelectorAll('[data-farm]'))button.onclick=()=>{
+  farm=button.dataset.farm
+  for(const b of document.querySelectorAll('[data-farm]')) b.setAttribute('aria-pressed',String(b===button))
+  compare()
+}
+for(const [label,hash] of [['连续组',data.continuous.ledger],['C 组',data.source],['C 组存档',data.save]]){
+  const p=document.createElement('p'),code=document.createElement('code')
+  code.textContent=hash
+  p.append(label+'　',code)
+  $('digests').append(p)
+}
+compare()
+window.addEventListener('resize',updateChart)
+</script>
+</html>

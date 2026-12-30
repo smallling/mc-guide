@@ -1,4 +1,5 @@
 import copy
+import gzip
 import json
 from pathlib import Path
 import tempfile
@@ -123,6 +124,13 @@ class RestartTest(unittest.TestCase):
                 t = rows[-1]["day_time"]
             result = continuous(folder)
             self.assertEqual(result["collect"]["towers"]["natural"]["system_in"], 0)
+            ledger = folder / "production.jsonl"
+            archive = folder / "production.jsonl.gz"
+            archive.write_bytes(gzip.compress(ledger.read_bytes()))
+            with self.assertRaisesRegex(ValueError, "exactly one"):
+                continuous(folder)
+            ledger.unlink()
+            self.assertEqual(result, continuous(folder))
             rows[0]["age"] += 1
             write("move", rows)
             with self.assertRaisesRegex(ValueError, "Initial world time"):

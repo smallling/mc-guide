@@ -43,6 +43,17 @@ def productionReport = tasks.register('productionReport', Exec) {
             'scripts/production_report.py', '--bundled', '--out', reportDir.get().asFile
 }
 
+def recoveryReport = tasks.register('recoveryReport', Exec) {
+    group = 'documentation'
+    description = 'Reconcile tower inventories before and after collection, moving and reloading.'
+    inputs.dir('test-data/recovery')
+    inputs.files('test-data/production/C.jsonl.gz', 'scripts/check_restart.py', 'scripts/check_production.py',
+            'scripts/recovery_report.py', 'scripts/recovery.html')
+    outputs.files(reportDir.map { it.file('recovery.csv') }, reportDir.map { it.file('recovery.html') })
+    commandLine providers.gradleProperty('guidePython').getOrElse('python3'), '-B',
+            'scripts/recovery_report.py', '--out', reportDir.get().asFile
+}
+
 // Each add-on is compiled and remapped independently. Normal build and runClient use only main.
 def addonBundle = tasks.register('buildAddons') {
     group = 'build'
@@ -127,9 +138,9 @@ if (includeAddons) {
         from('docs') { into 'docs' }
         from(atlas) { into 'docs' }
         if (project.hasProperty('guideReport')) {
-            dependsOn productionReport
+            dependsOn productionReport, recoveryReport
             from(reportDir) {
-                include 'production.html'
+                include 'production.html', 'recovery.html'
                 into 'docs'
             }
         }
@@ -137,9 +148,14 @@ if (includeAddons) {
             include '*.jsonl.gz', 'manifest.json'
             into 'test-data/production'
         }
+        from('test-data/recovery') {
+            include '**/*.json', '**/*.jsonl', '**/*.jsonl.gz'
+            into 'test-data/recovery'
+        }
         from('scripts') {
             include 'check-campaign.py', 'test_check_campaign.py', 'check_production.py', 'test_check_production.py',
-                    'production_report.py', 'production.html'
+                    'check_restart.py', 'test_check_restart.py', 'production_report.py', 'production.html',
+                    'recovery_report.py', 'test_recovery_report.py', 'recovery.html'
             into 'scripts'
         }
     }
