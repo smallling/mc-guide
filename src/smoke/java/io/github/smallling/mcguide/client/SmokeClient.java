@@ -51,6 +51,7 @@ public final class SmokeClient implements ClientModInitializer {
     private PlacementExercise placements;
     private RejoinExercise rejoin;
     private java.util.function.Consumer<MinecraftClient> planTest;
+    private final boolean production = Boolean.getBoolean("mcguide.production");
     private final boolean browse = Boolean.getBoolean("mcguide.browse");
 
     @SuppressWarnings("unchecked")
@@ -62,6 +63,8 @@ public final class SmokeClient implements ClientModInitializer {
             new CampaignAudit().register();
             return;
         }
+        if (production)
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("ProductionTrial");
         if (Boolean.getBoolean("mcguide.builds"))
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanMechanisms");
         if (Boolean.getBoolean("mcguide.blueprints"))
@@ -97,7 +100,7 @@ public final class SmokeClient implements ClientModInitializer {
     }
 
     private void run(MinecraftClient mc) {
-        if (++ticks > (soak != null ? 45000 : iron != null || mobs != null || placements != null || planTest != null ? 19000 : 6000))
+        if (++ticks > (production ? 2_000_000 : soak != null ? 45000 : iron != null || mobs != null || placements != null || planTest != null ? 19000 : 6000))
             throw new AssertionError("Timed out at " + frame + " on " + mc.currentScreen);
         if (!launched) {
             if (mc.currentScreen instanceof AccessibilityOnboardingScreen screen) {
@@ -107,9 +110,9 @@ public final class SmokeClient implements ClientModInitializer {
             if (!(mc.currentScreen instanceof TitleScreen) || mc.getOverlay() != null) return;
             launched = true;
             mc.options.pauseOnLostFocus = false;
-            mc.options.getViewDistance().setValue(3);
-            mc.options.getSimulationDistance().setValue(5);
-            mc.options.getMaxFps().setValue(30);
+            mc.options.getViewDistance().setValue(production ? 5 : 3);
+            mc.options.getSimulationDistance().setValue(production ? 6 : 5);
+            mc.options.getMaxFps().setValue(production ? 10 : 30);
             mc.options.getGuiScale().setValue(2);
             mc.onResolutionChanged();
             if (rejoin == null || !rejoin.reopen(mc)) createWorld(mc, world);

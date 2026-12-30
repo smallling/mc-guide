@@ -1,0 +1,40 @@
+"""Run a measured survival production trial in a new temporary world. See docs/production.md."""
+import argparse
+import json
+
+from check_production import load
+from qa_clients import check, fresh, launch, stop
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--days", type=int, default=12, help="measured Minecraft days after one day of warm-up")
+    parser.add_argument("--period", type=int, choices=(600, 1200, 2400), default=600,
+                        help="ticks between flush starts, with 160 ticks between button presses")
+    parser.add_argument("--mirror", action="store_true", help="swap east and west sites")
+    parser.add_argument("--unattended", action="store_true",
+                        help="do not empty output chests during measurement, keep the same controls")
+    args = parser.parse_args()
+    if not 1 <= args.days <= 60:
+        parser.error("--days must be 1..60")
+    folder = fresh("production") / "guide-smoke"
+    print(folder, flush=True)
+    props = {"smoke": "true", "production": "true", "days": args.days, "period": args.period,
+             "mirror": str(args.mirror).lower(), "unattended": str(args.unattended).lower()}
+    clients = {}
+    try:
+        proc = launch(folder, "GuideTester", ["core", "projects", "smoke"], props, (480, 320))
+        clients[folder] = (proc, f"MCGUIDE PRODUCTION PASS days={args.days}")
+        check(clients, 1800 + 1800 * (args.days + 1))
+        report = load(folder / "production.jsonl")
+        out = folder / "summary.json"
+        out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(out, flush=True)
+        for name, farm in report["farms"].items():
+            print(name, farm["primary"], farm["count"], "total,", farm["per_real_hour"], "per real hour")
+    finally:
+        stop(clients)
+
+
+if __name__ == "__main__":
+    main()

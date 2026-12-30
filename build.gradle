@@ -115,7 +115,7 @@ if (includeAddons) {
         from('docs') { into 'docs' }
         from(atlas) { into 'docs' }
         from('scripts') {
-            include 'check-campaign.py', 'test_check_campaign.py'
+            include 'check-campaign.py', 'test_check_campaign.py', 'check_production.py', 'test_check_production.py'
             into 'scripts'
         }
     }
@@ -124,12 +124,12 @@ if (includeAddons) {
 // Opt-in integrated client test. Its initializer is never included in remapJar.
 if (project.hasProperty('guideSmoke')) {
     def modes = ['Soak', 'Recovery', 'Redstone', 'Iron', 'Mobs', 'Rejoin', 'Uninstall', 'Browse',
-                 'Idle', 'Campaign', 'RandomCampaign', 'Placements', 'Builds', 'Blueprints', 'Harvest', 'Assembly', 'Facing', 'Order']
+                 'Idle', 'Campaign', 'RandomCampaign', 'Placements', 'Production', 'Builds', 'Blueprints', 'Harvest', 'Assembly', 'Facing', 'Order']
             .findAll { project.hasProperty("guide${it}") }
     if (modes.size() > 1) throw new GradleException('Run one smoke scenario at a time.')
     def withAddons = project.hasProperty('guideAddons')
     def scenario = modes ? modes.first().toLowerCase(Locale.ROOT) : withAddons ? 'extended' : 'default'
-    if ((scenario in ['browse', 'idle', 'builds', 'blueprints', 'harvest', 'assembly', 'facing', 'order']) && !withAddons)
+    if ((scenario in ['browse', 'idle', 'production', 'builds', 'blueprints', 'harvest', 'assembly', 'facing', 'order']) && !withAddons)
         throw new GradleException('Use -PguideAddons for this scenario.')
     if (scenario == 'uninstall' && withAddons)
         throw new GradleException('Run the uninstall scenario without -PguideAddons.')

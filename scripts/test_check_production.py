@@ -1,0 +1,98 @@
+import unittest
+
+from check_production import DAY, FARMS, MINUTE, VILLAGES, summarize
+
+
+def trial(unattended=False, period=600):
+    """One warm-up and three measured days. The sample balance has no production by default."""
+    rows = []
+    for tick in range(0, 4 * DAY + 1, MINUTE):
+        row = dict(days=3, mirror=False, unattended=unattended, period=period,
+                   tick=tick, age=tick + 10, elapsed_ms=60 * tick,
+                   collect=tick > 0 and tick % 6000 == 0 and (tick <= DAY or not unattended))
+        for name in FARMS:
+            data = dict(chest={}, hopper={}, slots=0, removed={}, seen={}, arrived=0,
+                        alive=0, oldest_ticks=0, max_age_ticks=0)
+            if name in VILLAGES:
+                data.update(slept=0, full_nights=0, shutter_faults=0, switches=0)
+                if name == "panic":
+                    data["switches"] = sum(1 for start in range(DAY, tick, DAY)
+                                           for event in (500, 11500) if start + event <= tick)
+            else:
+                data.update(cycles=len(range(580, tick + 1, period)), wet_faults=0, dry_faults=0, lit=0)
+            row[name] = data
+        rows.append(row)
+    return rows
+
+
+def deliver(rows, i, name, item, count):
+    for row in rows[i:]:
+        record = row[name]
+        record["chest"][item] = record["chest"].get(item, 0) + count
+        record["slots"] = len(record["chest"])
+        if row["collect"]:
+            record["removed"] = dict(record["chest"])
+            break
+
+
+class ProductionTest(unittest.TestCase):
+    def test_pickup_warmup_and_two_time_bases(self):
+        rows = trial()
+        deliver(rows, 20, "panic", "iron_ingot", 14)
+        deliver(rows, 21, "panic", "iron_ingot", 4)
+        deliver(rows, 22, "panic", "poppy", 2)
+        deliver(rows, 24, "panic", "iron_ingot", 3)
+        deliver(rows, 80, "panic", "iron_ingot", 5)
+        rows[80]["panic"]["hopper"]["iron_ingot"] = 3
+        farm = summarize(rows)["farms"]["panic"]
+        self.assertEqual(farm["chest"], {"iron_ingot": 12, "poppy": 2})
+        self.assertEqual(farm["daily"], [7, 0, 5])
+        self.assertEqual(farm["count"], farm["per_game_hour"])
+        self.assertEqual(farm["per_real_hour"], 10)
+        self.assertEqual((farm["days_delivering"], farm["empty_5min"], farm["max_queued"]), (2, 10, 3))
+
+    def test_uncollected_chest_counted_once(self):
+        rows = trial(True, 1200)
+        deliver(rows, 19, "creeper", "gunpowder", 51)
+        deliver(rows, 25, "creeper", "gunpowder", 1)
+        deliver(rows, 61, "creeper", "gunpowder", 13)
+        deliver(rows, 62, "creeper", "string", 2)
+        farm = summarize(rows)["farms"]["creeper"]
+        self.assertEqual(farm["chest"], {"gunpowder": 14, "string": 2})
+        self.assertEqual((farm["count"], farm["daily"], farm["cycles"]), (14, [1, 0, 13], 60))
+
+    def test_empty_day_is_data(self):
+        result = summarize(trial(period=2400))
+        self.assertEqual(result["farms"]["natural"]["daily"], [0, 0, 0])
+        self.assertEqual(result["farms"]["natural"]["cycles"], 30)
+        self.assertIsNone(result["farms"]["social"]["last_output_min"])
+
+    def test_reject_truncation_clock_changes_and_unexpected_collection(self):
+        for patch in (lambda r: r.pop(), lambda r: r[10].update(tick=0), lambda r: r[10].update(age=80),
+                      lambda r: r[42].update(elapsed_ms=1), lambda r: r[-1].update(period=1200),
+                      lambda r: r[17].update(collect=True), lambda r: r[20].update(unattended=True)):
+            rows = trial()
+            patch(rows)
+            with self.assertRaises(ValueError):
+                summarize(rows)
+
+    def test_disappearing_or_unbalanced_inventory(self):
+        for i in [22, 25]:
+            rows = trial()
+            deliver(rows, 21, "natural", "arrow", 3)
+            rows[i]["natural"]["chest"]["arrow"] = 2
+            with self.assertRaises(ValueError):
+                summarize(rows)
+
+    def test_invalid_controls_and_observations(self):
+        for name, key, value in [("natural", "cycles", 0), ("natural", "arrived", 1),
+                                 ("social", "slept", 6), ("panic", "switches", 0),
+                                 ("panic", "full_nights", 1), ("creeper", "lit", -1)]:
+            rows = trial()
+            rows[-1][name][key] = value
+            with self.assertRaises(ValueError):
+                summarize(rows)
+
+
+if __name__ == "__main__":
+    unittest.main()
