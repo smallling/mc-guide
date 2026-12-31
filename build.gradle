@@ -144,16 +144,29 @@ if (includeAddons) {
                 into 'docs'
             }
         }
+        from('test-data/campaign') {
+            include '**/*.tsv.gz', '**/*.json.gz', '**/*.txt', '**/flights.json'
+            into 'test-data/campaign'
+        }
+        from('test-data/network') {
+            include '*.json'
+            into 'test-data/network'
+        }
         from('test-data/production') {
             include '*.jsonl.gz', 'manifest.json'
             into 'test-data/production'
+        }
+        from('test-data/confirmation') {
+            include '*.jsonl.gz', 'manifest.json'
+            into 'test-data/confirmation'
         }
         from('test-data/recovery') {
             include '**/*.json', '**/*.jsonl', '**/*.jsonl.gz'
             into 'test-data/recovery'
         }
         from('scripts') {
-            include 'check-campaign.py', 'test_check_campaign.py', 'check_production.py', 'test_check_production.py',
+            include 'check-campaign.py', 'test_check_campaign.py', 'check_network.py', 'test_check_network.py',
+                    'check_production.py', 'test_check_production.py',
                     'check_restart.py', 'test_check_restart.py', 'production_report.py', 'production.html',
                     'recovery_report.py', 'test_recovery_report.py', 'recovery.html'
             into 'scripts'

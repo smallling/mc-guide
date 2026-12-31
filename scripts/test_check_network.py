@@ -1,0 +1,76 @@
+"""Negative controls over the exported two-player records. No Minecraft installation required."""
+import json
+import unittest
+from pathlib import Path
+
+from check_network import RUNS, verify, verify_bundled
+
+
+DATA = Path(__file__).resolve().parents[1] / "test-data/network"
+
+
+def sample(name):
+    return json.loads((DATA / (name + ".json")).read_text(encoding="utf-8"))
+
+
+class NetworkTest(unittest.TestCase):
+    def test_all_profiles_use_same_build_and_complete_the_return_visit(self):
+        self.assertEqual(5, len(verify_bundled(DATA)))
+        for name, args in RUNS.items():
+            result = verify(sample(name), *args)
+            self.assertEqual(3, result["connections"])
+            self.assertEqual(47 if args[0] else 33, result["host_checks"])
+            self.assertEqual(14 if args[1] else 0, result["local_checks"])
+
+    def test_rejects_missing_acknowledgment_or_coordinate_restriction(self):
+        for action in ("server-stored", "no-old-death", "relative-block", "full-stacks", "no-old-trail"):
+            with self.subTest(action=action):
+                record = sample("addons")
+                events = record["guest"]["events"]
+                events.remove(next(e for e in events if e.endswith("pass=" + action)))
+                with self.assertRaises(ValueError):
+                    verify(record, *RUNS["addons"])
+
+    def test_rejects_wrong_world_player_count_or_eyes(self):
+        for key, old, new in (("LISTEN visit=2 ", "level=", "level=other-"),
+                              (" stored ", "players=2", "players=1"),
+                              (" other-player ", "eyes=16", "eyes=15")):
+            with self.subTest(key=key):
+                record = sample("core")
+                events = record["host"]["events"]
+                i = next(i for i, event in enumerate(events) if key in event)
+                events[i] = events[i].replace(old, new)
+                with self.assertRaises(ValueError):
+                    verify(record, *RUNS["core"])
+
+    def test_rejects_one_sided_delay_or_impossible_chest_timing(self):
+        for role in ("host", "guest"):
+            record = sample("long-delay")
+            record[role]["events"].remove("incoming delay_ms=250")
+            with self.assertRaises(ValueError):
+                verify(record, *RUNS["long-delay"])
+        record = sample("long-delay")
+        events = record["guest"]["events"]
+        i = next(i for i, line in enumerate(events) if line.startswith("chest_open_ms="))
+        events[i] = "chest_open_ms=499"
+        with self.assertRaises(ValueError):
+            verify(record, *RUNS["long-delay"])
+
+    def test_rejects_leaked_local_inventory_or_world_preferences(self):
+        for key, old, new in (("task=death", "eyes=15", "eyes=0"), ("corner=右上", "右上", "左上")):
+            record = sample("both")
+            events = record["host"]["events"]
+            i = next(i for i, line in enumerate(events) if key in line)
+            events[i] = events[i].replace(old, new)
+            with self.assertRaises(ValueError):
+                verify(record, *RUNS["both"])
+
+    def test_rejects_missing_pickups_or_an_unexpected_host_mod(self):
+        record = sample("both")
+        record["guest_stats_a"]["picked_up_eyes"] -= 1
+        with self.assertRaises(ValueError):
+            verify(record, *RUNS["both"])
+        record = sample("addons")
+        record["host"]["mods"].update(sample("core")["guest"]["mods"])
+        with self.assertRaises(ValueError):
+            verify(record, *RUNS["addons"])

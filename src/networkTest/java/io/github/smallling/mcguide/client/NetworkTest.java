@@ -60,10 +60,13 @@ public final class NetworkTest implements ClientModInitializer {
                 && dir.getParent().getFileName().toString().startsWith("loopback-"), "Use the isolated test runner");
         link = dir.getParent().resolve("coord");
         require(Files.isDirectory(link), "Missing test coordination directory");
-        require(host != loader.isModLoaded("mcguide"), "Install MC Guide on the guest only");
+        boolean localGuide = Boolean.getBoolean("mcguide.hostGuide");
+        require(host || !localGuide, "Only the host may request local checks");
+        require(loader.isModLoaded("mcguide") == (!host || localGuide), "Unexpected MC Guide installation");
         require(!host || !loader.isModLoaded("mcguide_projects") && !loader.isModLoaded("mcguide_questions"),
                 "The host must have no guide add-ons");
-        Consumer<MinecraftClient> runner = host ? new LoopbackHost() : new RemoteChecks();
+        Consumer<MinecraftClient> runner = host
+                ? new LoopbackHost(localGuide ? new LocalGuideChecks() : null) : new RemoteChecks();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             if (!prepared) {
                 if (mc.currentScreen instanceof AccessibilityOnboardingScreen screen) {

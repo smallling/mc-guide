@@ -42,7 +42,7 @@ import java.util.function.Consumer;
 
 import static io.github.smallling.mcguide.client.NetworkTest.*;
 
-/** No guide code or guide JAR is present here. All test mutations run on the server thread. */
+/** The default host has no guide. All world mutations run on the server thread. */
 final class LoopbackHost implements Consumer<MinecraftClient> {
     private final String name = "mcguide-network-" + UUID.randomUUID();
     private boolean launched, opening, stopping;
@@ -52,7 +52,13 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
     private int request, waiting;
     private boolean leaving;
 
-    LoopbackHost() {
+    // Acknowledgements can wait for the local client, without blocking either game thread.
+    private record Pending(String key, String task) {}
+    private final LocalGuideChecks local;
+    private volatile Pending pending;
+
+    LoopbackHost(LocalGuideChecks local) {
+        this.local = local;
         ServerTickEvents.END_SERVER_TICK.register(this::serverTick);
     }
 
@@ -60,6 +66,14 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
 
     @Override public void accept(MinecraftClient mc) {
         if (stopping) return;
+        Pending check = pending;
+        if (check != null) {
+            if (local.verify(mc, visit, check.task())) {
+                pending = null;
+                write(check.key() + ".reply", check.task());
+            }
+            return;
+        }
         if (finished) {
             if (visit == VISITS - 1) {
                 System.out.println("MCGUIDE NETWORK HOST PASS");
@@ -93,6 +107,7 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
         var server = mc.getServer();
         require(level().equals(server.getSavePath(WorldSavePath.ROOT).normalize().getFileName().toString()),
                 "Wrong test world");
+        if (local != null && !local.preferences(mc, visit)) return;
         opening = true;
         server.execute(() -> listen(server));
     }
@@ -121,9 +136,11 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
                 world.setBlockState(frame, Blocks.END_PORTAL_FRAME.getDefaultState());
             var host = server.getPlayerManager().getPlayer(HOST);
             require(host != null, "Local player missing");
-            host.teleport(world, -3.5, 85, .5, -90, 34);
+            // Keep the instrumented host looking away from the nearby portal frame.
+            host.teleport(world, -3.5, 85, .5, local == null ? -90 : 90, 34);
             give(host, new ItemStack(Items.ENDER_EYE, 16), new ItemStack(Items.DIAMOND_PICKAXE));
-            System.out.printf("MCGUIDE NETWORK LISTEN visit=%d level=%s loopback=true guide=false%n", visit, level());
+            System.out.printf("MCGUIDE NETWORK LISTEN visit=%d level=%s loopback=true guide=%s%n",
+                    visit, level(), local != null);
             // Publish only after clearing the previous visit's leave flag on this thread.
             active = server;
             write("port-" + visit, Integer.toString(port));
@@ -149,7 +166,7 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
     }
 
     private void serverTick(MinecraftServer server) {
-        if (active != server || finished) return;
+        if (active != server || finished || pending != null) return;
         var players = server.getPlayerManager();
         if (leaving) {
             if (players.getCurrentPlayerCount() == 1 && players.getPlayer(GUEST) == null) finished = true;
@@ -274,8 +291,9 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
         }
         System.out.printf("MCGUIDE NETWORK HOST %s %s players=2 eyes=%d%n",
                 key, task, guest.getInventory().count(Items.ENDER_EYE));
-        write(key + ".reply", task);
         request++;
+        if (local != null && LocalGuideChecks.probe(task)) pending = new Pending(key, task);
+        else write(key + ".reply", task);
     }
 
     private static List<? extends ItemEntity> droppedEyes(ServerWorld world) {

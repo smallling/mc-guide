@@ -17,7 +17,9 @@
 
 ### 双人联机
 
-只在来访玩家的客户端安装即可。在[两名玩家联机试验](docs/network.md)中，未安装手册的主机和装了手册的来访者可以共同游玩。打开手册时世界照常运行，请先在安全处站好。每次重新连接都要重选个人目标和工地，原版进度可由服务器重新同步。代理换区、特殊服规和大型服务器需另行确认。
+只在来访玩家的客户端安装即可。[双人联机试验](docs/network.md)也验证了两端各装一份核心时，手册分别显示本人的背包和目标。测试在同一台机器上启动两个客户端，通过 TCP 连接内置服务器。独立服务端、代理换区、特殊服规和大型服务器需另行确认。
+
+联机时来访者打开手册，世界照常运行，请先在安全处站好。来访者每次重新连接都要重选个人目标和工地，原版进度可由服务器重新同步。服务器启用精简调试信息后，手册清除已有的死亡坐标和下界路标，工程包改为相对位置提示。
 
 ## 通关路线
 
@@ -66,7 +68,7 @@
 - **调试** 在有图形界面的开发机运行 `./gradlew runClient`，检查 `run/logs/latest.log` 中的初始化消息。
 - **扩展** 执行 `./gradlew build buildAddons` 构建全部三个包。只执行 `build` 时不会编译扩展。IDE 导入扩展源码时可启用 Gradle 项目属性 `-Paddons`。
 - **试玩包** 执行 `./gradlew playtestZip` 运行核心和两个扩展的测试，并在 `build/distributions/` 中生成分开存放三个 JAR 的安装包。不会打入测试模组或旧版 JAR。
-- **含产量报告的试玩包** 安装 Python 3.10 或更高版本后执行 `./gradlew -PguideReport playtestZip`。解压后直接打开 `docs/production.html` 即可查看每小时、每天和逐分钟记录。若本机使用 `python` 启动 Python 3，可加 `-PguidePython=python`。
+- **含产量报告的试玩包** 这项构建需要 `test-data/production` 和 `test-data/recovery` 两组完整记录。只有生存和联机记录的提交请用上一条命令。在带有完整记录的版本中，安装 Python 3.10 或更高版本后执行 `./gradlew -PguideReport playtestZip`。解压后打开 `docs/production.html` 查看每小时、每天和逐分钟记录，或打开 `docs/recovery.html` 核对清箱、换站位与重载的变化。若本机使用 `python` 启动 Python 3，可加 `-PguidePython=python`。
 - **自动测试** 运行 `./gradlew test` 检查规则和本地存档。在有 OpenGL 的图形环境中运行 `./gradlew -PguideSmoke runSmoke`，独立测试模组将在 `build/guide-smoke/` 创建新的单人测试世界、检查提示和 G 键并输出截图。不会使用玩家的游戏目录。
 - **持续运行** 单独执行 `./gradlew -PguideSmoke -PguideSoak runSmoke`。专用测试客户端会在独立目录创建测试世界，在有显示和静默两种模式间切换，持续 30 分钟检查建议、背包转移和帧时间。
 

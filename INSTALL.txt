@@ -19,7 +19,17 @@ MC Guide 试玩包 · Minecraft Java 版 1.21.1 · Fabric 客户端
 首次试玩建议使用新世界或备份存档。停用时先关闭游戏，再移出相应 JAR。
 详细用法见 docs/playtest.md，验证结果与限制见 docs/verification.md。
 
-产量实测与游戏安装相互独立。含报告的试玩包可直接打开 docs/production.html 查看结果。
-逐日数据见 docs/production.csv。要从原始记录复核，请在解压目录用 Python 3.10 或更高版本运行
+查看测试结果（安装游戏时可以跳过）
+
+生存和双人联机记录见 docs/campaign.md、docs/network.md。
+含报告的试玩包可离线打开 docs/production.html，按天比较刷怪塔和刷铁机的到货量。
+在 docs/recovery.html 中可以逐分钟查看清箱、变更站位和重新加载后的变化。
+表格分别为 docs/production.csv 和 docs/recovery.csv。
+
+如需独立复核，在解压目录用 Python 3.10 或更高版本运行以下命令。
+最后两条命令需要含完整产量和恢复记录的版本。
+python3 scripts/check-campaign.py --bundled
+python3 scripts/check_network.py --bundled
 python3 scripts/production_report.py --bundled --out report
-再打开 report/production.html。scripts/production.html 是空白模板。
+python3 scripts/recovery_report.py --out report
+生成的两份报告在 report 文件夹内。scripts 下的 HTML 是生成报告使用的模板。
