@@ -1,6 +1,7 @@
 package io.github.smallling.mcguide.client;
 
 import io.github.smallling.mcguide.guide.Kind;
+import io.github.smallling.mcguide.guide.Step;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -488,14 +489,19 @@ public final class SmokeClient implements ClientModInitializer {
             throw new AssertionError("G should close handbook");
     }
 
-    private static void detail(MinecraftClient mc, String expected, String name) {
-        capture(mc, name);
+    public static Step checkHandbook(MinecraftClient mc, String expected) {
         if (!(mc.currentScreen instanceof GuideScreen guide)) throw new AssertionError("No handbook: " + mc.currentScreen);
         if (guide.currentStep() == null || !guide.currentStep().id().equals(expected))
             throw new AssertionError("Expected " + expected + ", got " + guide.currentStep());
+        return guide.currentStep();
+    }
+
+    private static void detail(MinecraftClient mc, String expected, String name) {
+        capture(mc, name);
+        var step = checkHandbook(mc, expected);
         System.out.println("MCGUIDE CHECK " + expected);
         // Deterministic trace for comparing a bare installation with inactive add-ons.
-        System.out.println("MCGUIDE TRACE " + guide.currentStep());
+        System.out.println("MCGUIDE TRACE " + step);
     }
 
     public static void capture(MinecraftClient mc, String name) {

@@ -3,6 +3,7 @@ package io.github.smallling.mcguide.projects;
 import io.github.smallling.mcguide.client.GuideClient;
 import io.github.smallling.mcguide.client.GuideUi;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -35,6 +36,7 @@ import java.util.Map;
 
 public final class ProjectsClient implements ClientModInitializer {
     private final Map<String, SiteBook> books = new HashMap<>();
+    final TexturePreview preview = new TexturePreview();
     final PortalLinks links = new PortalLinks();
     private Blueprint blueprint;
     private Layouts layouts;
@@ -51,6 +53,7 @@ public final class ProjectsClient implements ClientModInitializer {
         hologram = shortcut("hologram", GLFW.GLFW_KEY_H);
         lower = shortcut("lower", GLFW.GLFW_KEY_LEFT_BRACKET);
         higher = shortcut("higher", GLFW.GLFW_KEY_RIGHT_BRACKET);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> preview.close());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             stop();
             books.clear();
@@ -66,6 +69,7 @@ public final class ProjectsClient implements ClientModInitializer {
             entryPosition = null;
         });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            preview.retain(tracking == null || tracking.build == null ? null : tracking.build.projection);
             if (links.recorded() && mc.player != null && mc.hasReducedDebugInfo()) links.clear();
             boolean open = false;
             while (key.wasPressed()) open = true;
@@ -85,7 +89,7 @@ public final class ProjectsClient implements ClientModInitializer {
                             mc.player.sendMessage(Text.literal(label), true);
                         }
                     }
-                    run.survey(mc);
+                    run.survey(mc,preview.drawing(run.projection));
                 } catch (RuntimeException | LinkageError ex) { failed(ex); }
             } else if (tracking != null && tracking.build != null && tracking.build.projection != null
                     && mc.currentScreen == null) tracking.build.projection.invalidate();
@@ -99,16 +103,17 @@ public final class ProjectsClient implements ClientModInitializer {
             tracking.build.aim.draw(context, MinecraftClient.getInstance());
         });
         WorldRenderEvents.BEFORE_DEBUG_RENDER.register(context -> {
-            if (tracking == null || !GuideClient.showing(tracking)) return;
-            try {
-                var build = tracking.build;
-                if (build != null && build.projection != null) {
-                    ProjectionRenderer.draw(context, build.projection);
-                    if (!build.projection.includes(build.cell().at().y())
-                            || build.view().filter()==ProjectionView.Filter.ERRORS && !build.reading.problem()) return;
-                }
-                if (tracking.marker >= 0) Marker.draw(context, tracking);
-            }
+            if (tracking == null || tracking.marker < 0 || !GuideClient.showing(tracking)
+                    || tracking.build != null && tracking.build.projection != null
+                    || context.matrixStack() == null || context.consumers() == null) return;
+            try { Marker.draw(context,tracking,context.consumers()); }
+            catch (RuntimeException | LinkageError ex) { failed(ex); }
+        });
+        // Draw after translucent terrain, so water behind a dock cannot tint its roof or posts.
+        WorldRenderEvents.LAST.register(context -> {
+            if (tracking == null || tracking.build == null || tracking.build.projection == null
+                    || !GuideClient.showing(tracking) || context.matrixStack() == null) return;
+            try { preview.draw(context,tracking); }
             catch (RuntimeException | LinkageError ex) { failed(ex); }
         });
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
@@ -222,6 +227,7 @@ public final class ProjectsClient implements ClientModInitializer {
     }
 
     void stop() {
+        preview.close();
         if (tracking != null) GuideClient.stop(tracking);
         tracking = null;
     }

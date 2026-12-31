@@ -3,6 +3,7 @@ import hashlib
 import tempfile
 import unittest
 from pathlib import Path
+from zipfile import ZipFile
 
 import production_report
 import recovery_report
@@ -53,11 +54,45 @@ class RecordingTest(unittest.TestCase):
             hashes = {}
             for name in (CORE, PROJECTS, QUESTIONS):
                 group = "core" if name == CORE else "optional"
-                (root / group / name).write_bytes(name.encode())
-                hashes[name] = hashlib.sha256(name.encode()).hexdigest()
+                path = root / group / name
+                with ZipFile(path, "w") as jar:
+                    jar.writestr("fabric.mod.json", name)
+                hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
             verify_players(root, hashes)
             with self.assertRaises(ValueError):
                 verify_players(root, {**hashes, PROJECTS: hashes[QUESTIONS]})
+            projects = root / "optional" / PROJECTS
+            for entry, reason in [("assets/minecraft/textures/block/test.png", "game resources"),
+                                  ("net/minecraft/A.class", "game resources"),
+                                  ("app/PlanOverlays$Scene.class", "test classes")]:
+                with self.subTest(entry=entry):
+                    with ZipFile(projects, "w") as jar:
+                        jar.writestr(entry, "test")
+                    hashes[PROJECTS] = hashlib.sha256(projects.read_bytes()).hexdigest()
+                    with self.assertRaisesRegex(ValueError, reason):
+                        verify_players(root, hashes)
             (root / "optional/test-driver.jar").touch()
             with self.assertRaises(ValueError):
                 verify_players(root, hashes)
+
+    def test_remapping_cannot_keep_a_deleted_renderer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            libs = root / "build/libs"
+            libs.mkdir(parents=True)
+            hashes = {}
+            for name in (CORE, PROJECTS, QUESTIONS):
+                file = libs / name
+                with ZipFile(file, "w") as jar:
+                    jar.writestr("mod/Active.class", "remapped")
+                hashes[name] = hashlib.sha256(file.read_bytes()).hexdigest()
+            named = root / "build/devlibs" / PROJECTS.replace(".jar", "-named.jar")
+            named.parent.mkdir(parents=True)
+            with ZipFile(named, "w") as jar:
+                jar.writestr("mod/Active.class", "source")
+            verify_players(root, hashes, build=True)
+            with ZipFile(libs / PROJECTS, "a") as jar:
+                jar.writestr("mod/OldRenderer.class", "deleted")
+            hashes[PROJECTS] = hashlib.sha256((libs / PROJECTS).read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "remapping"):
+                verify_players(root, hashes, build=True)

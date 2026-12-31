@@ -221,13 +221,15 @@ final class Harbor {
         }
         // A direct fixture bypasses the item's placement-state calculation. Reconnect
         // glass panes and railings before checking the world's real collision shapes.
-        for (var door:List.of(HOUSE,FARM,MILL,DOCK,BOOK,TOWER)) {
-            for (var p:BlockPos.iterate(door.add(-5,0,-9),door.add(5,22,10))) {
-                var state=world.getBlockState(p);
-                if (state.isOf(Blocks.GLASS_PANE) || state.isOf(Blocks.SPRUCE_FENCE)
-                        || state.isOf(Blocks.BRICK_WALL))
-                    set(p,Block.postProcessState(state,world,p));
-            }
+        for (var door:List.of(HOUSE,FARM,MILL,DOCK,BOOK,TOWER)) connect(door);
+    }
+
+    void connect(BlockPos door) {
+        for (var p:BlockPos.iterate(door.add(-5,0,-9),door.add(5,22,10))) {
+            var state=world.getBlockState(p);
+            if (state.isOf(Blocks.GLASS_PANE) || state.isOf(Blocks.SPRUCE_FENCE)
+                    || state.isOf(Blocks.BRICK_WALL) || state.getBlock() instanceof net.minecraft.block.StairsBlock)
+                set(p,Block.postProcessState(state,world,p));
         }
     }
 

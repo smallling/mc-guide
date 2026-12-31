@@ -90,11 +90,13 @@ final class Projection {
     private double eyeX, eyeY, eyeZ;
     private int selected;
     private ProjectionView view = ProjectionView.DEFAULT;
-    private final BuildPlan plan;
+    final BuildPlan plan;
+    final int turns;
 
     Projection(BuildPlan plan, BuildMark mark) {
         this.plan = plan;
         origin = mark.origin();
+        turns = mark.turns();
         var last = PlanModel.lastSteps(plan);
         var earlier = new java.util.HashSet<Pos>();
         byStep = new Cell[plan.length()];

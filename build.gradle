@@ -1,9 +1,11 @@
+import java.nio.file.Files
+
 plugins {
     id 'fabric-loom' version '1.9.2'
 }
 
 group = 'io.github.smallling'
-version = '0.4.0-beta.8'
+version = '0.4.0-beta.9'
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -21,6 +23,12 @@ dependencies {
 
 test {
     useJUnitPlatform()
+}
+
+// Loom can leave removed inner classes in an existing remapped ZIP. Always
+// generate a fresh output when the task runs, without invalidating up-to-date tasks.
+tasks.withType(net.fabricmc.loom.task.RemapJarTask).configureEach {
+    doFirst { Files.deleteIfExists(archiveFile.get().asFile.toPath()) }
 }
 
 def modVersion = project.version.toString()
@@ -165,11 +173,11 @@ if (includeAddons) {
             into 'test-data/campaign'
         }
         from('test-data/network') {
-            include '*.json', 'beta.6/*.json', 'beta.7/*.json', 'beta.8/*.json'
+            include '*.json', 'beta.6/*.json', 'beta.7/*.json', 'beta.8/*.json', 'beta.9/*.json'
             into 'test-data/network'
         }
         from('test-data/routes') {
-            include '*.json', 'beta.7/*.json', 'beta.8/*.json'
+            include '*.json', 'beta.7/*.json', 'beta.8/*.json', 'beta.9/*.json'
             into 'test-data/routes'
         }
         from('test-data/production') {

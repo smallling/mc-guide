@@ -17,9 +17,32 @@ class RouteTrialTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             routes.verify(old)
 
+    def test_previous_diagrams_are_checked_with_the_previous_driver(self):
+        old = routes.bundled(routes.PREVIOUS / "beta.8", version="0.4.0-beta.8")
+        routes.verify(old, version="0.4.0-beta.8")
+        with self.assertRaises(ValueError):
+            routes.verify(old)
+
+    def test_texture_comparisons_require_each_built_scene_and_consistent_samples(self):
+        for change in ("cells=53432", "tiles=99", "states=274", "alpha=204", "close=", "error=", "samples="):
+            with self.subTest(change=change):
+                records = routes.bundled()
+                events = records["overlays"]["events"]
+                i = next(i for i, line in enumerate(events) if change in line)
+                events[i] = events[i].replace(change, change.split("=")[0] + "=9999999")
+                with self.assertRaises(ValueError):
+                    routes.verify(records)
+        records = routes.bundled()
+        events = records["overlays"]["events"]
+        events.remove(next(line for line in events if "material cottage" in line))
+        with self.assertRaises(ValueError):
+            routes.verify(records)
+
     def test_projection_needs_a_real_placement_and_an_unobstructed_view(self):
         for case in ("projection", "projectionkit"):
-            for change in ("pending=1", "blocked=1", "hudHidden=1", "stock=main+offhand", "restored=1"):
+            for change in ("pending=1", "blocked=1", "hudHidden=1", "stock=main+offhand", "restored=1",
+                           "textures=vanilla", "reload=1", "opacity=3", "survey=toggle",
+                           "handbook=build.plan", "after=cancel+pause"):
                 with self.subTest(case=case, change=change):
                     records = routes.bundled()
                     events = records[case]["events"]
@@ -31,7 +54,7 @@ class RouteTrialTest(unittest.TestCase):
     def test_every_overlay_must_change_the_rendered_view(self):
         for invalid in ("", "OVERLAYS frame natural turn=0 sampled=0", "OVERLAYS frame unknown turn=0 sampled=700"):
             records = routes.bundled()
-            records["overlays"]["events"][0] = invalid
+            records["overlays"]["events"][1] = invalid
             with self.assertRaisesRegex(ValueError, "overlay"):
                 routes.verify(records)
 

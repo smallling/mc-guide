@@ -14,8 +14,11 @@ class HologramGuideTest(unittest.TestCase):
     @patch.object(guide, "screenshot", side_effect=lambda source, name: source)
     def test_comparison_comes_from_the_same_run(self, read):
         photos = guide.collect(self.chapters, self.folders)
-        self.assertEqual(len(photos), 28)
-        self.assertEqual(read.call_count, 28)
+        self.assertEqual(len(photos), 40)
+        self.assertEqual(read.call_count, 40)
+        for home in guide.HOMES:
+            self.assertEqual(photos[home + "-simple"], "models")
+            self.assertEqual(photos[home + "-built"], "models")
         for name in ("off", "error", "layer"):
             self.assertEqual(photos[name], "controls")
         for name in ("rail_station", "trade_hall", *guide.HOMES):

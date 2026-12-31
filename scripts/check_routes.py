@@ -8,8 +8,8 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 PREVIOUS = BASE / "test-data/routes"
-DATA = PREVIOUS / "beta.8"
-VERSION = "0.4.0-beta.8"
+DATA = PREVIOUS / "beta.9"
+VERSION = "0.4.0-beta.9"
 CORE = f"mc-guide-{VERSION}.jar"
 DRIVER = f"mc-guide-{VERSION}-test.jar"
 PROJECTS = f"mc-guide-projects-{VERSION}.jar"
@@ -40,6 +40,8 @@ def capture(name, path):
     events = []
     for line in (path / "test.log").read_text(encoding="utf-8").splitlines():
         require("AssertionError" not in line, f"{name} failed assertion")
+        require("Falling back to the diagram" not in line and "Project tracking stopped" not in line,
+                f"{name} lost its preview")
         _, sep, marker = line.partition("MCGUIDE ")
         if sep and marker.startswith(prefixes):
             events.append("SMOKE PASS" if marker.startswith("SMOKE PASS ") else marker)
@@ -149,15 +151,42 @@ def check_homes(events):
     require(events["homekit"] == field, "Home guidance changed without questions")
 
 
-def check_projection(events):
+TEXTURE_CONTROLS = "PROJECTION textures=vanilla opacity=3 survey=toggle cancel=clean reload=1"
+RESTORED_GOAL = "PROJECTION handbook=build.plan after=cancel+pause"
+HOME_STATES = dict(zip(HOMES, (274, 353, 661, 208, 552, 673)))
+
+
+def check_materials(shots):
+    require(len(shots) == 44 and shots[0] == "OVERLAYS models headings=144 cells=53432 tiles=99",
+            "Missing overlay model checks")
+    frames, checked = [], set()
+    for line in shots[1:]:
+        if not line.startswith("OVERLAYS material "):
+            frames.append(line)
+            continue
+        m = re.fullmatch(r"OVERLAYS material (\w+) states=(\d+) alpha=204 samples=(\d+) close=(\d+) error=(\d+)", line)
+        require(m and m[1] in HOME_STATES and m[1] not in checked and frames
+                and frames[-1].startswith("OVERLAYS frame " + m[1] + " "), "Unexpected material comparison")
+        states, count, close, error = map(int, m.groups()[1:])
+        require(states == HOME_STATES[m[1]] and 674 <= count <= 52000 and 9 * count <= 10 * close <= 10 * count
+                and 91 * (count - close) <= error < count * 45, "Invalid material comparison for " + m[1])
+        checked.add(m[1])
+    require(checked == set(HOMES), "Missing material comparison")
+    return frames
+
+
+def check_projection(events, textured=True):
     required = ["PROJECTION trial=move+turn cancel=clean restore=1 commit=1",
                 "PROJECTION layer=0 correct=1 wrong=1 missing=visible",
                 "PROJECTION keys=3 filters=3 stock=main+offhand pending=1 confirmed=1",
                 "PROJECTION aim=material+error blocked=1 hudHidden=1 labelsOff=1",
                 "PROJECTION PASS modes=4 controls=3 restored=1"]
+    if textured:
+        required.insert(1, TEXTURE_CONTROLS)
+        required.insert(-1, RESTORED_GOAL)
     require(events["projection"] == required, "Incomplete projection trial")
     require(events["projectionkit"] == required, "Projection changed without questions")
-    shots = events["overlays"]
+    shots = check_materials(events["overlays"]) if textured else events["overlays"]
     require(len(shots) == 37 and shots[-1] == "OVERLAYS PASS drawings=36 pairs=36 homes=6",
             "Missing overlay frames")
     plans = {s.split()[2] for s in events["order"] if s.startswith("ORDER BUILD ")}
@@ -170,7 +199,8 @@ def check_projection(events):
 
 
 def cases(version):
-    return {"0.4.0-beta.6": PREVIOUS_CASES, "0.4.0-beta.7": HOME_CASES, VERSION: CASES}[version]
+    return {"0.4.0-beta.6": PREVIOUS_CASES, "0.4.0-beta.7": HOME_CASES,
+            "0.4.0-beta.8": CASES, VERSION: CASES}[version]
 
 
 def verify(records, network=None, atlas=None, version=VERSION):
@@ -207,8 +237,8 @@ def verify(records, network=None, atlas=None, version=VERSION):
     check_tasks(events)
     if not previous:
         check_homes(events)
-    if version == VERSION:
-        check_projection(events)
+    if version in ("0.4.0-beta.8", VERSION):
+        check_projection(events, textured=version == VERSION)
 
 
 def bundled(folder=DATA, version=VERSION):

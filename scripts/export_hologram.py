@@ -4,7 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from check_routes import CORE, DRIVER, HOMES, PROJECTS, QUESTIONS, VERSION, require
+from check_routes import (CORE, DRIVER, HOMES, PROJECTS, QUESTIONS, VERSION, RESTORED_GOAL,
+                          TEXTURE_CONTROLS, check_materials, require)
 from export_tour import BUILD, HERE, screenshot, trial
 
 
@@ -26,6 +27,9 @@ def collect(chapters, folders):
             require(name in expected and name not in photos, "Unexpected or duplicate picture")
             photos[name] = screenshot(folders[source], name)
     require(photos.keys() == SCENES | CONTROLS, "Incomplete picture set")
+    for name in HOMES:
+        for view in ("-built", "-simple"):
+            photos[name + view] = screenshot(folders["overlays"], name + view)
     return photos
 
 
@@ -36,6 +40,9 @@ def render(projection, overlays):
     folders = {"projection": projection, "overlays": overlays}
     controls, drawings = [trial(folder, name, hashes) for name, folder in folders.items()]
     require(controls[-1] == "PROJECTION PASS modes=4 controls=3 restored=1", "Incomplete controls")
+    require(TEXTURE_CONTROLS in controls, "Missing texture controls")
+    require(RESTORED_GOAL in controls, "Missing survival goal after closing the projection")
+    drawings = check_materials(drawings)
     require(len(drawings) == 37 and drawings[-1] == "OVERLAYS PASS drawings=36 pairs=36 homes=6",
             "Incomplete paired frames")
     require(SCENES <= {line.split()[2] for line in drawings if line.startswith("OVERLAYS frame ")},

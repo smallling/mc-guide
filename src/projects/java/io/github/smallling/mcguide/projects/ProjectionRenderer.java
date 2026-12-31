@@ -1,8 +1,11 @@
 package io.github.smallling.mcguide.projects;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 
 import static io.github.smallling.mcguide.projects.Projection.*;
@@ -15,8 +18,9 @@ final class ProjectionRenderer {
     private final VertexConsumer buffer;
     private final float eyeX, eyeY, eyeZ;
     private final int alpha;
+    private final boolean edges;
 
-    private ProjectionRenderer(WorldRenderContext context, Projection model) {
+    private ProjectionRenderer(WorldRenderContext context, Projection model, VertexConsumer vertices, boolean edges) {
         this.model=model;
         var camera=context.camera().getPos();
         // Subtract in double precision before converting, even at the world border.
@@ -25,17 +29,33 @@ final class ProjectionRenderer {
         eyeZ=(float)(camera.z-model.origin.z());
         alpha=switch(model.view().intensity()) { case 0 -> 64; case 2 -> 183; default -> 125; };
         matrix=context.matrixStack().peek();
-        buffer=context.consumers().getBuffer(RenderLayer.getDebugStructureQuads());
+        buffer=vertices;
+        this.edges=edges;
     }
 
-    static void draw(WorldRenderContext context, Projection model) {
-        if (model==null || !model.view().enabled() || context.consumers()==null || context.matrixStack()==null) return;
+    // Textured construction uses very thin guides only at close range. Draw into the
+    // preview depth buffer so a seam cannot show through the other side of a house.
+    static void seams(WorldRenderContext context, Projection model, BufferAllocator scratch) {
+        var layer=RenderLayer.getDebugStructureQuads();
+        var vertices=new BufferBuilder(scratch,layer.getDrawMode(),layer.getVertexFormat());
+        var renderer=new ProjectionRenderer(context,model,vertices,true);
         var camera=context.camera().getPos();
-        var renderer = new ProjectionRenderer(context,model);
+        for (var cell:model.cells) {
+            if (cell.air || cell.distanceSquared(camera.x,camera.y,camera.z)>100) continue;
+            var ink=model.ink(cell);
+            if (ink==Ink.MISSING || ink==Ink.PLAN) renderer.draw(cell,ink);
+        }
+        var data=vertices.endNullable();
+        if (data!=null) layer.draw(data);
+    }
+
+    static void draw(WorldRenderContext context, Projection model, boolean errorsOnly, VertexConsumerProvider buffers) {
+        var camera=context.camera().getPos();
+        var renderer = new ProjectionRenderer(context,model,buffers.getBuffer(RenderLayer.getDebugStructureQuads()),false);
         for (var cell:model.cells) {
             if (!model.includes(cell.offset.y()) || cell.distanceSquared(camera.x,camera.y,camera.z)>RANGE*RANGE) continue;
             var ink=model.ink(cell);
-            if (ink!=Ink.HIDE) renderer.draw(cell,ink);
+            if (ink!=Ink.HIDE && (!errorsOnly || ink==Ink.ERROR)) renderer.draw(cell,ink);
         }
     }
 
@@ -55,7 +75,7 @@ final class ProjectionRenderer {
         boolean missing=ink==Ink.MISSING;
         for (int n=0;n<cell.parts.size();n++) {
             Part part=cell.parts.get(n);
-            float inset=part.full()?.001f:.002f;
+            float inset=edges?-.003f:part.full()?.001f:.002f;
             float x0=part.x()-eyeX+inset, x1=part.x1()-eyeX-inset;
             float y0=part.y()-eyeY+inset, y1=part.y1()-eyeY-inset;
             float z0=part.z()-eyeZ+inset, z1=part.z1()-eyeZ-inset;
@@ -93,10 +113,12 @@ final class ProjectionRenderer {
     }
 
     private void face(int axis,float pos,float u,float v,float endU,float endV,int color,boolean missing) {
-        quad(axis,pos,u,v,endU,endV,color);
+        if (!edges) quad(axis,pos,u,v,endU,endV,color);
         if (endU-u<.22f || endV-v<.16f) return;
         float width=Math.clamp(Math.abs(pos)*.002f,.014f,.042f);
+        if (edges) width=Math.min(.018f,width);
         int edge=missing ? (Math.min(255,alpha+85)<<24 | 0x4effd6) : (alpha<<24 | 0x81dcff);
+        if (edges) edge=missing?0xc337ffbc:0x788ddfff;
         // A thin seam on each visible face makes individual placements legible.
         if (axis==0) quad(axis,pos,endU-width,v,endU,endV,edge);
         else quad(axis,pos,u,endV-width,endU,endV,edge);

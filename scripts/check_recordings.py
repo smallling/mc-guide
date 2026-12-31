@@ -7,6 +7,7 @@ import json
 import runpy
 import tempfile
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile
 
 import check_network
 import check_routes
@@ -55,8 +56,28 @@ def verify_players(root, digests, *, build=False):
         if not build:
             require({p.name for p in folder.glob("*.jar")} == set(names), f"Unexpected JAR list in {folder}")
         for name in names:
-            require(hashlib.sha256((folder / name).read_bytes()).hexdigest() == digests[name],
+            path = folder / name
+            require(hashlib.sha256(path.read_bytes()).hexdigest() == digests[name],
                     f"{name}: differs from the multiplayer test")
+            if name == PROJECTS:
+                # Models and textures come from the running game. The comparison
+                # rig and its world-building helpers belong only in the test JAR.
+                try:
+                    with ZipFile(path) as jar:
+                        if build:
+                            named = root / "build/devlibs" / name.replace(".jar", "-named.jar")
+                            with ZipFile(named) as source:
+                                require({p for p in jar.namelist() if p.endswith(".class")} ==
+                                        {p for p in source.namelist() if p.endswith(".class")},
+                                        "Project classes changed during remapping")
+                        require(not any(entry.startswith(("assets/minecraft/", "net/minecraft/"))
+                                        for entry in jar.namelist()), "Bundled game resources")
+                        require(not any(Path(entry).stem.split("$")[0] in
+                                        {"PlanTextures", "PlanOverlays", "PlanProjection", "PlanFixture", "Harbor"}
+                                        for entry in jar.namelist() if entry.endswith(".class")),
+                                "Blueprint test classes in player mod")
+                except BadZipFile as error:
+                    raise ValueError(f"Invalid JAR {name}") from error
 
 
 def verify_reports(docs, trials, recovery):
@@ -139,9 +160,13 @@ def main():
         homes = check_network.verify_bundled(data / "network/beta.7")
         old = check_routes.bundled(data / "routes/beta.7", version="0.4.0-beta.7")
         check_routes.verify(old, homes, version="0.4.0-beta.7")
-        print("Beta.8 network, holograms and engineering results")
-        current = check_network.verify_bundled(data / "network/beta.8")
-        require({CORE, PROJECTS, QUESTIONS} <= current.keys(), "Missing beta.8 network trial")
+        print("Historical beta.8 network, holograms and engineering results")
+        overlays = check_network.verify_bundled(data / "network/beta.8")
+        old = check_routes.bundled(data / "routes/beta.8", version="0.4.0-beta.8")
+        check_routes.verify(old, overlays, version="0.4.0-beta.8")
+        print("Beta.9 network, block models, material comparisons and engineering results")
+        current = check_network.verify_bundled(data / "network/beta.9")
+        require({CORE, PROJECTS, QUESTIONS} <= current.keys(), "Missing beta.9 network trial")
         atlas = None
         if args.build or not (ROOT / "build.gradle").is_file():
             verify_players(ROOT, current, build=args.build)

@@ -263,6 +263,8 @@ if __name__ == "__main__":
         verify_bundled(evidence / "beta.7")
         print("Beta.8 network results")
         verify_bundled(evidence / "beta.8")
+        print("Beta.9 network results")
+        verify_bundled(evidence / "beta.9")
     else:
         if not args.directory:
             parser.error("supply a loopback directory")

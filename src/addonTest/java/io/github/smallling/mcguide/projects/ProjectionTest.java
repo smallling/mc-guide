@@ -309,6 +309,46 @@ final class ProjectionTest {
         assertNull(ProjectionAim.first(m,eye,stop,null));
     }
 
+    @Test void previewOpacityIsSelectableAndIndependentOfCuts() {
+        for (boolean trial : new boolean[]{false,true}) {
+            int last=0;
+            for(int i=0;i<3;i++) {
+                var view=ALL.intensity(i);
+                int opacity=view.opacity(trial);
+                assertTrue(opacity>last && opacity<255);
+                assertEquals(opacity,view.mode(Mode.SINGLE,-1).filter(Filter.DIFFERENCES).opacity(trial));
+                last=opacity;
+            }
+        }
+        assertTrue(ALL.opacity(true)>ALL.opacity(false));
+        var simple=ALL.simple(true).enabled(false).intensity(2).labels(false)
+                .filter(Filter.ERRORS).shift(plan("cottage"),0,1);
+        assertTrue(simple.simple());
+        assertFalse(simple.simple(false).simple());
+        assertEquals(1,simple.layer());
+    }
+
+    @Test void betaEightSitesUpgradeToTexturesAndKeepTheirBookmark(@TempDir Path dir) throws Exception {
+        var file=dir.resolve("beta8.json");
+        var book=new SiteBook(file,catalog);
+        var project=project("cottage");
+        var chosen=ALL.mode(Mode.BELOW,3).intensity(0).labels(false);
+        var bookmark=BuildMark.at(BASE,3,51,false);
+        book.get(project,1).construction=bookmark;
+        book.get(project,1).view(chosen);
+        book.save();
+        String json=Files.readString(file);
+        assertTrue(json.contains(",\"simple\":false"));
+        Files.writeString(file,json.replace(",\"simple\":false",""));
+        var updated=new SiteBook(file,catalog);
+        assertEquals(chosen,updated.get(project,1).view());
+        assertEquals(bookmark,updated.get(project,1).construction);
+        updated.get(project,1).view(chosen.simple(true));
+        updated.save();
+        assertEquals(chosen.simple(true),new SiteBook(file,catalog).get(project,1).view());
+        assertFalse(updated.get(project,0).view().simple());
+    }
+
     @Test void oldAndNewSiteFilesStayIsolatedAndOnlyStoreSettings(@TempDir Path dir) throws Exception {
         var file=dir.resolve("sites.json");
         var before=new SiteBook(file,catalog);
@@ -334,5 +374,42 @@ final class ProjectionTest {
         assertFalse(chosen.intensity(3).valid());
         assertFalse(chosen.mode(null,0).valid());
         assertFalse(chosen.mode(Mode.SINGLE,99999).valid());
+    }
+
+    @Test void theRoofShadesTheRoomAndLampsLightNearbyFaces() {
+        var light = new ProjectionLight(new Pos(6,13,-9),new Pos(2,11,-13),true);
+        for (int x=2; x<=6; x++) for (int z=-13; z<=-9; z++)
+            light.source(x,13,z,0,15,0);
+        light.source(3,11,-11,15,0,0);
+        light.source(4,11,-11,0,15,0);
+        light.calculate();
+        assertEquals(15,light.level(true,4,14,-11));
+        assertEquals(15,light.level(true,1,12,-11));
+        assertEquals(12,light.level(true,4,12,-11));
+        assertEquals(14,light.level(false,3,12,-11));
+        assertEquals(0,light.level(false,4,11,-11));
+        assertEquals(11,light.level(false,5,11,-11));
+        assertEquals(0,light.level(false,8,11,-11));
+        assertEquals(15,light.level(true,8,11,-11));
+    }
+
+    @Test void aTreadReceivesLightAboveAndShadesTheSpaceBelow() {
+        var pos = new Pos(4,70,1);
+        var light = new ProjectionLight(pos,pos,true);
+        light.source(4,70,1,0,0,1);
+        light.calculate();
+        assertEquals(15,light.level(true,4,70,1));
+        assertEquals(14,light.level(true,4,69,1));
+    }
+
+    @Test void skylightIsIndependentFromEmissiveBlocks() {
+        var here = new Pos(-8,-45,13);
+        var dark = new ProjectionLight(here,here,false);
+        dark.source(-8,-45,13,12,15,0);
+        dark.calculate();
+        assertEquals(0,dark.level(true,-8,-44,13));
+        assertEquals(0,dark.level(true,-8,70,13));
+        assertEquals(11,dark.level(false,-8,-44,13));
+        assertEquals(11,dark.level(false,-8,-46,13));
     }
 }

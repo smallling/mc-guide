@@ -18,6 +18,7 @@ final class BuildRun {
     Reading reading = UNKNOWN;
     Projection projection;
     ProjectionAim aim;
+    boolean trialChecks;
 
     BuildRun(BuildPlan plan, Progress site, SiteBook book) {
         this(plan, site, book, null);
@@ -63,10 +64,16 @@ final class BuildRun {
         projection.select(view(), mark().index());
     }
 
-    void survey(MinecraftClient mc) {
+    boolean appearanceOnly() { return trialStart != null && !trialChecks; }
+
+    void survey(MinecraftClient mc, ProjectionBlocks drawing) {
         if (projection == null || mc.player == null) return;
+        if (appearanceOnly()) {
+            aim = null;
+            return;
+        }
         var eye = mc.player.getEyePos();
-        var target = ProjectionAim.pick(mc, projection);
+        var target = ProjectionAim.pick(mc, projection, drawing);
         projection.sample(eye.x, eye.y, eye.z, mark().index(), target,
                 (i, at) -> BuildProbe.inspect(mc, plan.at(i), at, mark().turns()));
         aim = ProjectionAim.describe(mc, this, target);

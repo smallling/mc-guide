@@ -10,6 +10,8 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.widget.PressableWidget;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.util.ScreenshotRecorder;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
@@ -29,10 +31,13 @@ public final class PlanProjection implements Consumer<MinecraftClient> {
     private static final BlockPos BASE = new BlockPos(0,-60,0);
     private static final BlockPos WRONG = BASE.east(2);
     private final ProjectsClient owner;
-    private int tick, waiting, trial;
+    private int tick, waiting, trial, goalAge;
     private boolean rendered;
     private BuildRun run;
     private BuildMark initial;
+    private ProjectionBlocks beforeReload;
+    private NativeImage floor;
+    private java.util.concurrent.CompletableFuture<Void> reload;
 
     public PlanProjection() {
         owner=FabricLoader.getInstance().getEntrypoints("client", ClientModInitializer.class).stream()
@@ -115,34 +120,62 @@ public final class PlanProjection implements Consumer<MinecraftClient> {
 
     private Projection.Counts counts() { return run.projection.counts(run.view(),run.mark().index()); }
 
+    // On a slow renderer hundreds of client ticks can pass between two camera positions.
+    // The survival HUD fades after 1,900 unchanged ticks. Always check the actual G page.
+    private void openRestoredGoal(MinecraftClient mc) {
+        require(owner.tracking==null && mc.currentScreen==null && !mc.options.hudHidden,"tracking still active");
+        int elapsed=mc.player.age-goalAge;
+        var hud=GuideClient.currentHint();
+        require(hud==null ? elapsed>1900 : hud.id().equals("build.plan"),"restored HUD at "+elapsed);
+        System.out.println("MCGUIDE RESTORED elapsed="+elapsed+" visible="+(hud!=null));
+        pressG();
+    }
+
     private void trial(MinecraftClient mc) {
         switch(++trial) {
             case 5 -> {
                 require(owner.tracking.build.trialStart!=null && owner.tracking.site.construction==null,"trial created site");
+                var preview=owner.tracking.build;
+                require(preview.appearanceOnly() && preview.aim==null && !preview.view().simple(),"default appearance");
                 pressG();
             }
             case 10 -> {
                 checkMenu(mc);
-                choose(mc,"向北一格","向西一格","升高一格","右转 90°");
+                choose(mc,"向北一格","向西一格","升高一格","右转 90°","简化色块","淡显","现场核对");
+                var preview=owner.tracking.build;
+                require(!preview.appearanceOnly() && preview.view().simple() && preview.view().intensity()==0,"simple trial");
+                choose(mc,"方块材质","高亮","现场核对");
+                require(preview.appearanceOnly() && !preview.view().simple() && preview.view().intensity()==2,"bright trial");
             }
             case 13 -> {
                 capture(mc,"preview");
                 click(mc,"继续试摆");
+                view(mc,-12,5,8,4.45,52,2900);
             }
             case 20 -> {
                 var run=owner.tracking.build;
                 require(SiteReader.block(run.mark().origin()).equals(BASE.north().west().up())
                         && run.mark().turns()==1 && run.mark().index()==0,"trial offset");
                 require(run.projection.origin.equals(run.mark().origin()) && owner.tracking.site.construction==null,"trial saved");
-                require(GuideClient.currentHint().id().equals("work.cottage.preview"),"trial HUD");
+                var hud=GuideClient.currentHint();
+                require(hud!=null && hud.id().equals("work.cottage.preview"),"trial HUD");
+                require(owner.preview.drawing(run.projection)!=null && run.aim==null,"texture preview missing");
                 capture(mc,"trial");
                 pressG();
             }
-            case 24 -> choose(mc,"向东一格","向南一格","降低一格","取消试摆");
+            case 24 -> {
+                choose(mc,"向东一格","向南一格","降低一格","取消试摆");
+                origin(mc);
+            }
             case 32 -> {
                 var house=owner.catalog.stream().filter(p->p.id().equals("cottage")).findFirst().orElseThrow();
-                require(owner.tracking==null && owner.book.get(house,0).construction==null
-                        && GuideClient.currentHint().id().equals("build.plan"),"cancel changed book");
+                require(owner.book.get(house,0).construction==null,"cancel changed book");
+                require(owner.book.get(house,0).view().equals(ProjectionView.DEFAULT),"trial wrote display options");
+                openRestoredGoal(mc);
+            }
+            case 35 -> {
+                checkHandbook(mc,"build.plan");
+                dismiss(mc);
                 key(GLFW_KEY_B);
             }
             case 39 -> choose(mc,"实用建筑","炉边木屋","逐格建造","全息投影","试摆位置");
@@ -155,7 +188,34 @@ public final class PlanProjection implements Consumer<MinecraftClient> {
         }
     }
 
+    // A successful mesh upload does not guarantee the final post-processed frame
+    // contains the floor. Compare with H off and look for both kinds of guide.
+    private void visibleFloor(MinecraftClient mc) {
+        try (var on=floor; var off=ScreenshotRecorder.takeScreenshot(mc.getFramebuffer())) {
+            int w=on.getWidth(),h=on.getHeight(),changed=0,mint=0,red=0;
+            for (int y=h/4;y<3*h/4;y+=2) for (int x=w/5;x<4*w/5;x+=2) {
+                if (Math.abs(x-w/2)<w/5 && Math.abs(y-h/2)<80) continue;
+                int a=on.getColor(x,y), b=off.getColor(x,y);
+                int r=a&255, g=a>>8&255, blue=a>>16&255;
+                int delta=Math.abs(r-(b&255))+Math.abs(g-(b>>8&255))+Math.abs(blue-(b>>16&255));
+                if (delta<55) continue;
+                changed++;
+                if (g>160 && g>r+50 && blue>115) mint++;
+                if (r>207 && r>g+80 && blue<125) red++;
+            }
+            require(changed>w*h/200 && mint>24 && red>12,
+                    "invisible projection or guides "+changed+" mint="+mint+" red="+red);
+        }
+        floor=null;
+    }
+
     @Override public void accept(MinecraftClient mc) {
+        if (reload!=null) {
+            if (!reload.isDone() || mc.getOverlay()!=null) return;
+            reload.join();
+            reload=null;
+            rendered=false;
+        }
         if (!rendered || mc.currentScreen==null && mc.isPaused()) return;
         rendered=false;
         if (tick==29 && trial<69) { trial(mc); return; }
@@ -179,7 +239,10 @@ public final class PlanProjection implements Consumer<MinecraftClient> {
                 setup(mc);
             }
             case 3 -> pressG();
-            case 9 -> choose(mc,"选择目标","修建小屋","关闭");
+            case 9 -> {
+                choose(mc,"选择目标","修建小屋","关闭");
+                goalAge=mc.player.age;
+            }
             case 20 -> key(GLFW_KEY_B);
             case 26 -> choose(mc,"实用建筑","炉边木屋","逐格建造","全息投影");
             case 29 -> {
@@ -197,6 +260,15 @@ public final class PlanProjection implements Consumer<MinecraftClient> {
             }
             case 66 -> {
                 capture(mc,"whole");
+                beforeReload=owner.preview.drawing(run.projection);
+                require(beforeReload!=null && !run.view().simple(),"textures not enabled");
+                reload=mc.reloadResources();
+            }
+            case 73 -> {
+                var refreshed=owner.preview.drawing(run.projection);
+                require(refreshed!=null && refreshed!=beforeReload && run.mark().equals(initial),"stale reload");
+                beforeReload=null;
+                System.out.println("MCGUIDE PROJECTION textures=vanilla opacity=3 survey=toggle cancel=clean reload=1");
                 view(mc,6,4,12,3.8,49,13100);
             }
             case 85 -> {
@@ -213,6 +285,7 @@ public final class PlanProjection implements Consumer<MinecraftClient> {
             case 92 -> choose(mc,"全息投影","单层投影","高亮","应用投影");
             case 120 -> {
                 capture(mc,"layer");
+                floor=ScreenshotRecorder.takeScreenshot(mc.getFramebuffer());
                 require(run.aim!=null && run.aim.index()!=0 && run.aim.caption().contains("随身 32"),
                         "floor crosshair "+run.aim);
                 var n=counts();
@@ -246,6 +319,7 @@ public final class PlanProjection implements Consumer<MinecraftClient> {
             case 186 -> {
                 require(run.projection==null && owner.tracking.build==run,"toggle off");
                 capture(mc,"off");
+                visibleFloor(mc);
                 key(GLFW_KEY_H);
             }
             case 206 -> {
@@ -265,13 +339,13 @@ public final class PlanProjection implements Consumer<MinecraftClient> {
             }
             case 216 -> {
                 capture(mc,"short");
-                choose(mc,"全息投影","跟随步骤","显示图纸","标准","应用投影");
+                choose(mc,"全息投影","跟随步骤","显示图纸","标准","简化色块","方块材质","应用投影");
                 origin(mc);
             }
             case 224 -> {
                 require(mc.interactionManager.interactBlock(mc.player,Hand.MAIN_HAND,
                         (BlockHitResult)mc.crosshairTarget).isAccepted(),"place first");
-                run.survey(mc);
+                run.survey(mc,owner.preview.drawing(run.projection));
                 require(!run.projection.matched(0) && run.mark().equals(initial),"predicted placement");
                 mc.player.swingHand(Hand.MAIN_HAND);
             }
@@ -318,8 +392,11 @@ public final class PlanProjection implements Consumer<MinecraftClient> {
                 pressG();
             }
             case 346 -> click(mc,"暂停追踪");
-            case 362 -> {
-                require(owner.tracking==null && GuideClient.currentHint().id().equals("build.plan"),"restored");
+            case 362 -> openRestoredGoal(mc);
+            case 366 -> {
+                checkHandbook(mc,"build.plan");
+                dismiss(mc);
+                System.out.println("MCGUIDE PROJECTION handbook=build.plan after=cancel+pause");
                 System.out.println("MCGUIDE PROJECTION PASS modes=4 controls=3 restored=1");
                 mc.scheduleStop();
             }

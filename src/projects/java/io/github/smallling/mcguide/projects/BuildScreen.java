@@ -270,10 +270,7 @@ final class BuildScreen extends Screen {
         row(3,0,110,"显示图纸",draft.filter()==Filter.PLAN,()->edit(draft.filter(Filter.PLAN)));
         row(3,1,110,"只看缺错",draft.filter()==Filter.DIFFERENCES,()->edit(draft.filter(Filter.DIFFERENCES)));
         row(3,2,110,"只看错误",draft.filter()==Filter.ERRORS,()->edit(draft.filter(Filter.ERRORS)));
-        row(4,0,132,"淡显",draft.intensity()==0,()->edit(draft.intensity(0)));
-        row(4,1,132,"标准",draft.intensity()==1,()->edit(draft.intensity(1)));
-        row(4,2,132,"高亮",draft.intensity()==2,()->edit(draft.intensity(2)));
-        row(4,3,132,"准星提示",draft.labels(),()->edit(draft.labels(!draft.labels())));
+        appearanceButtons(draft,132,this::edit,"准星提示",draft.labels(),()->edit(draft.labels(!draft.labels())));
         int end=w-10;
         if (survey!=null && survey.firstError()>=0) {
             button(end-56,48,56,16,"查看错格",false,()->go(survey.firstError()));
@@ -295,6 +292,16 @@ final class BuildScreen extends Screen {
         }).active=site.view().enabled();
         String label=origin==null?"标记并投影":scan()==null?"开启投影":"应用投影";
         row(3,2,h-27,label,true,this::applyProjection);
+    }
+
+    private void appearanceButtons(ProjectionView view, int at, java.util.function.Consumer<ProjectionView> set,
+                                   String toggle, boolean selected, Runnable change) {
+        row(6,0,at,"方块材质",!view.simple(),()->set.accept(view.simple(false)));
+        row(6,1,at,"简化色块",view.simple(),()->set.accept(view.simple(true)));
+        row(6,2,at,"淡显",view.intensity()==0,()->set.accept(view.intensity(0)));
+        row(6,3,at,"标准",view.intensity()==1,()->set.accept(view.intensity(1)));
+        row(6,4,at,"高亮",view.intensity()==2,()->set.accept(view.intensity(2)));
+        row(6,5,at,toggle,selected,change);
     }
 
     private void tryPosition() {
@@ -322,6 +329,15 @@ final class BuildScreen extends Screen {
             var target=BuildProbe.anchor(client,project,owner.target(client));
             if (target!=null) moveTrial(target,turns);
             else note=BuildPlan.rotate(plan.anchor(),turns);
+        });
+        appearanceButtons(run.view(),123,next->{
+            run.view(next.enabled(true));
+            show(Page.TRIAL);
+        },"现场核对",run.trialChecks,()->{
+            run.trialChecks=!run.trialChecks;
+            run.view(run.view().enabled(true));
+            if (run.projection!=null) run.projection.invalidate();
+            show(Page.TRIAL);
         });
         row(3,0,h-27,"取消试摆",false,()->{ owner.stop(); close(); });
         row(3,1,h-27,"继续试摆",false,()->{ run.view(run.view().enabled(true)); close(); });
@@ -355,12 +371,13 @@ final class BuildScreen extends Screen {
         var base=run.trialStart.origin();
         String moved=BuildRun.offset(origin,base.x(),base.y(),base.z());
         label(ctx,"临时试摆    /    "+plan.size(turns)+"    /    旋转 "+turns*90+"°",12,32,w-24,GOLD);
-        label(ctx,"从初始位置   "+(moved.isEmpty()?"未移动":moved),12,132,w-24,GREEN);
-        label(ctx,client.hasReducedDebugInfo()? "相对定位 · 不显示绝对坐标":"图纸原点   "+origin.display(),12,148,w-24,WHITE);
-        label(ctx,note.isEmpty()?BuildPlan.rotate(plan.anchor(),turns):note,12,164,w-24,note.isEmpty()?MUTED:RED);
-        label(ctx,"确认开工才会保存位置。试摆不改变世界方块。",12,180,w-24,MUTED);
-        if (h>=254) label(ctx,"点「继续试摆」回到现场检查，按详情键再次微调。",12,198,w-24,GREEN);
-        if (h>=270) label(ctx,"开工时从第 "+(index+1)+" 步开始，保留选定的投影层。",12,214,w-24,MUTED);
+        label(ctx,"从初始位置   "+(moved.isEmpty()?"未移动":moved),12,148,w-24,GREEN);
+        label(ctx,client.hasReducedDebugInfo()? "相对定位 · 不显示绝对坐标":"图纸原点   "+origin.display(),12,162,w-24,WHITE);
+        label(ctx,note.isEmpty()?BuildPlan.rotate(plan.anchor(),turns):note,12,176,w-24,note.isEmpty()?MUTED:RED);
+        String checks=run.trialChecks?"现场核对中 · 关掉后只看外观":"只看外观 · 开启现场核对可查错格";
+        label(ctx,checks,12,190,w-24,GREEN);
+        if (h>=254) label(ctx,"点「继续试摆」回到现场，确认开工才会保存位置。",12,206,w-24,MUTED);
+        if (h>=270) label(ctx,"开工时从第 "+(index+1)+" 步开始，保留投影层和显示设置。",12,222,w-24,MUTED);
     }
 
     private void applyProjection() {

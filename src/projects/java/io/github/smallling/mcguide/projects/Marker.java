@@ -2,18 +2,18 @@ package io.github.smallling.mcguide.projects;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
-/** One depth-tested outline and a direction arrow. Uses the normal world line pass. */
+/** One depth-tested outline and a direction arrow. Use the vanilla pass when no projection is shown. */
 final class Marker {
     private Marker() {}
 
-    static void draw(WorldRenderContext context, Tracking active) {
-        if (active.marker < 0 || context.consumers() == null || context.matrixStack() == null) return;
+    static void draw(WorldRenderContext context, Tracking active, VertexConsumerProvider buffers) {
         Blueprint.Pos position;
         Blueprint.Face direction;
         if (active.build != null) {
@@ -30,10 +30,10 @@ final class Marker {
         Vec3d camera = context.camera().getPos();
         Vec3d center = Vec3d.ofCenter(pos).subtract(camera);
         if (center.lengthSquared() > 110) return;
-        var vertices = context.consumers().getBuffer(RenderLayer.getLines());
+        boolean focus = active.build != null && active.build.projection != null;
+        var vertices = buffers.getBuffer(focus ? PreviewLayer.MARKER : RenderLayer.getLines());
         MatrixStack matrices = context.matrixStack();
         boolean adjust = active.build != null && active.build.reading.problem();
-        boolean focus = active.build != null && active.build.projection != null;
         WorldRenderer.drawBox(matrices, vertices, new Box(pos).expand(.006).offset(camera.negate()),
                 adjust || focus ? 1f : .43f, adjust ? .49f : focus ? .83f : 1f, adjust ? .32f : focus ? .26f : .76f, 1f);
         if (direction == null) return;

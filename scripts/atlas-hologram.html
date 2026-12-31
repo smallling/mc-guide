@@ -45,6 +45,12 @@ figure{align-self:center;min-width:0;margin:0}
 #rule::before{content:"↔";position:absolute;top:39%;left:-15px;width:32px;height:32px;border-radius:50%;font-weight:900;font-size:17px;background:var(--gold);color:#173832;line-height:32px}
 .expand{position:absolute;right:12px;bottom:12px;background:#0a221fd9;color:#fff;padding:5px 12px;border:1px solid #b9e0cf63;border-radius:5px;font-size:13px}
 .slide{padding:6px 18px;color:var(--mint);font-size:13px;white-space:nowrap}
+#compare{display:flex;gap:5px;align-items:center;justify-content:center;margin:0 auto;padding:0 8px 10px;font-size:13px}
+#compare button{padding:4px 11px;border-radius:5px;color:var(--pale);border:1px solid #38534e}
+#compare button[aria-pressed=true]{color:var(--ink);background:var(--mint);border-color:var(--mint);font-weight:bold}
+#compare button:hover{border-color:var(--mint)}
+#leftName,#rightName{cursor:pointer;min-width:4em;text-align:center}
+#rightName{color:var(--gold)}
 .slide input{min-width:60px;width:100%;height:30px;accent-color:var(--gold);margin:0}
 aside{min-width:0;display:flex;flex-direction:column;padding:clamp(22px,2.3vw,38px);background:var(--paper);color:var(--ink)}
 .caption{line-height:1.35;color:#41645d}
@@ -102,6 +108,8 @@ body:has(dialog[open]){overflow:hidden}
  .shortcuts{font-size:13px;padding-block:15px}details{margin-inline:12px;padding:0 13px}
  .footer{gap:5px}.slide{padding-inline:10px;gap:7px}dialog header{font-size:13px;gap:6px;padding:10px}
  dialog button{padding:6px 8px}
+ #compare button{padding:5px 9px;font-size:12px}
+ #fullTitle{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 }
 </style>
 </head>
@@ -116,7 +124,7 @@ body:has(dialog[open]){overflow:hidden}
   </svg>
   <div><small>MC GUIDE</small><h1>全息建造手册</h1></div>
  </div>
- <div class="quick"><span>Java 1.21.1 · Fabric</span><button id="try">从试摆开始</button><button id="reveal">对比投影 ↔</button></div>
+ <div class="quick"><span>Java 1.21.1 · Fabric</span><button id="try">从试摆开始</button><button id="reveal">对比地板 ↔</button></div>
 </header>
 <nav aria-label="选择章节"></nav>
 <div class="panel">
@@ -125,7 +133,12 @@ body:has(dialog[open]){overflow:hidden}
    <img id="base" alt="" hidden><img id="image" alt="">
    <span id="rule" hidden></span><span class="expand">⤢　放大</span>
   </button>
-  <label class="slide" hidden><span>单格框</span><input type="range" id="split" min="0" max="100" value="75" aria-label="显示全息投影的比例"><span>全息投影</span></label>
+  <div class="slide" hidden>
+   <button id="leftName"></button><input type="range" id="split" min="0" max="100" value="55" aria-label="左侧投影所占的画面比例"><button id="rightName"></button>
+  </div>
+  <div id="compare" role="group" aria-label="选择同机位的对照画面" hidden>
+   <button>对比实景</button><button>对比简图</button><button>只看投影</button>
+  </div>
  </figure>
  <aside>
   <div class="caption"><span id="chapter"></span><b id="counter" class="number"></b></div>
@@ -147,13 +160,13 @@ body:has(dialog[open]){overflow:hidden}
   <li>准备 Java 21、Minecraft Java 1.21.1、Fabric Loader 和适配的 Fabric API。关闭游戏，移出旧版，将 /*VERSION*/ 的核心包和 projects 工程包两个 JAR 放进客户端 mods。问答包可选。</li>
   <li>在生存模式对准地基顶面。按 B 选工程，进入「逐格建造 → 全息投影」。空工地可先试摆。已有书签选「开启投影」。全册 35 项工程，含两种自然刷怪塔方案，共 36 份图纸。</li>
   <li>H 仅在试摆或逐格追踪时生效。先关闭菜单，检查 F1、静默、危险提醒、按键冲突和筛选条件。投影偏好按工地保存，联机来访者重连需重新选择。</li>
-  <li>投影仅在本机显示，图形使用简化色块。放置、拆除、合成和验收都由玩家完成。服务器需允许使用此类客户端辅助，联机查看菜单时世界继续运行。</li>
+  <li>投影仅读取客户端加载的方块模型和材质，使用资源包时外观也会跟着变。按 G 可切换「简化色块」。放置、拆除、合成和验收都由玩家完成。服务器需允许使用此类客户端辅助，联机查看菜单时世界继续运行。</li>
  </ul>
 </details>
-<div class="footer"><span>MC Guide　/　/*VERSION*/　·　离线图解</span><span>游戏内测试截图　·　← → 翻页　·　Esc 退出大图</span></div>
+<div class="footer"><span>MC Guide　/　/*VERSION*/　·　离线图解</span><span>40 张实机截图　·　← → 翻页　·　Esc 退出大图</span></div>
 </main>
 <dialog aria-label="放大截图">
- <header><span id="fullTitle"></span><button id="size">原始大小</button><button id="close">关闭 ×</button></header>
+ <header><span id="fullTitle"></span><button id="swap" hidden></button><button id="size">原始大小</button><button id="close">关闭 ×</button></header>
  <section><img id="full" alt=""></section>
 </dialog>
 <script>
@@ -167,6 +180,8 @@ const panel = document.querySelector(".panel");
 const entries = chapters.flatMap((c,group) => c.shots.map(shot => ({group, shot})));
 const indexOf = id => entries.findIndex(item => item.shot[0] === id);
 let current = -1;
+let compareMode = 0;
+let showingBase = false;
 
 function tab(parent, label, index, code="") {
   const btn=document.createElement("button");
@@ -184,10 +199,33 @@ function select(parent, index) {
 }
 function position() {
   const percent=Number(slider.value);
-  slider.setAttribute("aria-valuetext","全息投影 "+percent+"%");
+  slider.setAttribute("aria-valuetext",el("leftName").textContent+" "+percent+"%，"+el("rightName").textContent+" "+(100-percent)+"%");
   el("photo").style.setProperty("--split",percent+"%");
   el("image").style.clipPath="inset(0 "+(100-percent)+"% 0 0)";
   el("rule").hidden=percent===0 || percent===100;
+}
+function comparison(id) {
+  const building=!!photos[id+"-built"];
+  const floor=id==="layer";
+  const compare=floor || (building && compareMode!==2);
+  el("compare").hidden=!building;
+  select(el("compare"),compareMode);
+  slider.parentElement.hidden=!compare;
+  el("base").hidden=!compare;
+  el("swap").hidden=!compare;
+  if (!compare) {
+    el("image").style.clipPath="none";
+    el("rule").hidden=true;
+    el("base").removeAttribute("src");
+    return;
+  }
+  el("leftName").textContent=floor?"整层投影":"材质投影";
+  el("rightName").textContent=floor?"单格框":compareMode===0?"建成实景":"简化色块";
+  for (const name of ["leftName","rightName"]) el(name).title="只看"+el(name).textContent;
+  el("base").alt=el("title").textContent+" · "+el("rightName").textContent;
+  el("base").src=photos[floor?"off":id+(compareMode===0?"-built":"-simple")];
+  slider.value=floor?77:54;
+  position();
 }
 function show(i) {
   if (!entries[i]) return;
@@ -196,7 +234,6 @@ function show(i) {
   current=i;
   const chapter=chapters[group];
   const [id,label,title,meta,copy,hint]=shot;
-  const overlay=id==="layer";
   select(nav,group);
   if (changed) {
     el("views").replaceChildren();
@@ -208,16 +245,7 @@ function show(i) {
   for (const [key,value] of Object.entries({title,meta,copy,hint})) el(key).textContent=value;
   el("image").src=photos[id];
   el("image").alt=title+" · "+meta;
-  el("base").hidden=!overlay;
-  slider.parentElement.hidden=!overlay;
-  if (overlay) {
-    el("base").src=photos.off;
-    slider.value=77;
-    position();
-  } else {
-    el("image").style.clipPath="none";
-    el("rule").hidden=true;
-  }
+  comparison(id);
   el("prev").disabled=i===0;
   el("next").textContent=i===entries.length-1 ? "回到首页 ↑" :
     entries[i+1].group!==group ? chapters[group+1].label+" →" : "下一张 →";
@@ -228,11 +256,15 @@ function zoom(on) {
   el("full").classList.toggle("zoom",on);
   el("size").textContent=on?"适合窗口":"原始大小";
 }
-function enlarge() {
-  zoom(false);
-  el("fullTitle").textContent=el("title").textContent;
-  el("full").src=el("image").src;
-  el("full").alt=el("image").alt;
+function enlarge(base=false,reset=true) {
+  if (reset) zoom(false);
+  showingBase=base && !el("base").hidden;
+  const source=el(showingBase?"base":"image");
+  const label=el(showingBase?"rightName":"leftName").textContent;
+  el("fullTitle").textContent=el("title").textContent+(el("base").hidden?"":" · "+label);
+  el("swap").textContent="看"+el(showingBase?"leftName":"rightName").textContent;
+  el("full").src=source.src;
+  el("full").alt=source.alt;
   if (!modal.open) modal.showModal();
 }
 function step(by) { show((current+entries.length+by)%entries.length); }
@@ -244,6 +276,13 @@ el("reveal").onclick=()=>show(indexOf("layer"));
 el("close").onclick=()=>modal.close();
 el("size").onclick=el("full").onclick=()=>zoom(!el("full").classList.contains("zoom"));
 slider.oninput=position;
+el("leftName").onclick=()=>{slider.value=100;position()};
+el("rightName").onclick=()=>{slider.value=0;position()};
+el("swap").onclick=()=>enlarge(!showingBase,false);
+Array.from(el("compare").children).forEach((btn,i)=>btn.onclick=()=>{
+  compareMode=i;
+  comparison(entries[current].shot[0]);
+});
 const photo=el("photo");
 let startX, moved=false;
 photo.onpointerdown=e=>{
@@ -260,7 +299,12 @@ photo.onpointermove=e=>{
   slider.value=Math.round(100*(e.clientX-r.left)/r.width);
   position();
 };
-photo.onclick=e=>{if (!moved || e.detail===0) enlarge()};
+photo.onclick=e=>{
+  if (moved && e.detail!==0) return;
+  const box=photo.getBoundingClientRect();
+  const point=e.detail===0 ? .5 : (e.clientX-box.left)/box.width;
+  enlarge(point>Number(slider.value)/100);
+};
 document.addEventListener("keydown",e=>{
   if (e.target===slider || e.altKey || e.ctrlKey || e.metaKey) return;
   if (modal.open && el("full").classList.contains("zoom")) return;

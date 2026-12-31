@@ -1,0 +1,26 @@
+{
+  "mods": {
+    "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+    "mc-guide-0.4.0-beta.9.jar": "fecc96b48c0319e1e48a871ee112c605ce6729fbe95ef59ef82f7ee433458ee7",
+    "mc-guide-0.4.0-beta.9-test.jar": "e9fbde296da2afa626959cf55916b163d65c849eafc7289245465c2f0e866645",
+    "mc-guide-projects-0.4.0-beta.9.jar": "2e619ccaac822351b5f62e6fd4ac0e7487dc8d44172b28a5d53a7a7ce766aa91",
+    "mc-guide-questions-0.4.0-beta.9.jar": "75905bb5fa999605105230a872243177c93f635d36219daf9466ea242ea7820a"
+  },
+  "events": [
+    "VILLAGE assigned cartographer tick=21",
+    "VILLAGE assigned fletcher tick=29",
+    "VILLAGE assigned cleric tick=39",
+    "VILLAGE assigned farmer tick=45",
+    "VILLAGE assigned librarian tick=55",
+    "VILLAGE assigned armorer tick=71",
+    "VILLAGE assigned mason tick=83",
+    "VILLAGE hard conversion at tick 203",
+    "VILLAGE child at tick 390",
+    "VILLAGE t=1200 child=true assignments=[librarian=1/1 phase=0 sold=0, emerald_exchange=3/3 phase=0 sold=0, trade_hall=3/3 phase=0 sold=0] converted=true treated=208 healed=false",
+    "VILLAGE t=2400 child=true assignments=[librarian=1/1 phase=0 sold=0, emerald_exchange=3/3 phase=0 sold=0, trade_hall=3/3 phase=0 sold=0] converted=true treated=208 healed=false",
+    "VILLAGE t=3600 child=true assignments=[librarian=1/1 phase=0 sold=0, emerald_exchange=3/3 phase=0 sold=0, trade_hall=3/3 phase=0 sold=0] converted=true treated=208 healed=false",
+    "VILLAGE t=4800 child=true assignments=[librarian=1/1 phase=0 sold=0, emerald_exchange=3/3 phase=0 sold=0, trade_hall=3/3 phase=0 sold=0] converted=true treated=208 healed=false",
+    "VILLAGE patient recovered after 5050 ticks",
+    "VILLAGE PASS professions=13 assigned=7 reroll=1 restocked=7 feeders=2 child=1 transport=1 conversion=1 cure=1 ticks=5258"
+  ]
+}

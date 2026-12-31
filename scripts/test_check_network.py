@@ -145,7 +145,7 @@ class ProjectionNetworkTest(unittest.TestCase):
             for marker in ("projection-open", "projection-all", "projection-layer", "projection-pause",
                            "projection-return"):
                 with self.subTest(run=run, marker=marker):
-                    record = json.loads((DATA / "beta.8" / (run + ".json")).read_text(encoding="utf-8"))
+                    record = json.loads((DATA / "beta.9" / (run + ".json")).read_text(encoding="utf-8"))
                     events = record["guest"]["events"]
                     events.remove(next(line for line in events if line.endswith("pass=" + marker)))
                     with self.assertRaises(ValueError):

@@ -19,7 +19,7 @@ record ProjectionAim(int index, String caption, boolean error) {
         return cell!=null && model.includes(cell.offset.y()) ? cell : null;
     }
 
-    static Cell pick(MinecraftClient mc, Projection model) {
+    static Cell pick(MinecraftClient mc, Projection model, ProjectionBlocks drawing) {
         if (!model.view().labels() || !mc.options.getPerspective().isFirstPerson()
                 || mc.getCameraEntity()!=mc.player) return null;
         var eye=mc.player.getEyePos();
@@ -28,10 +28,14 @@ record ProjectionAim(int index, String caption, boolean error) {
         // Prefer a real, misaligned block under the crosshair, even through a row of ghost cells.
         Cell real=hit instanceof BlockHitResult block && hit.getType()==HitResult.Type.BLOCK
                 ? at(model,block.getBlockPos()) : null;
-        return first(model,eye,stop,real);
+        return first(model,eye,stop,real,drawing);
     }
 
     static Cell first(Projection model, Vec3d eye, Vec3d stop, Cell real) {
+        return first(model,eye,stop,real,null);
+    }
+
+    static Cell first(Projection model, Vec3d eye, Vec3d stop, Cell real, ProjectionBlocks drawing) {
         if (real!=null && model.reading(real).problem()) return real;
         if (model.view().filter()==ProjectionView.Filter.ERRORS) return real;
         var from=eye.subtract(model.origin.x(),model.origin.y(),model.origin.z());
@@ -42,6 +46,15 @@ record ProjectionAim(int index, String caption, boolean error) {
             var cell=at(projection,pos);
             if (cell==null || cell.air || cell.distanceSquared(eye.x,eye.y,eye.z)>100
                     || projection.matched(cell.step)) return null;
+            // Vanilla's outline includes connected panes, stair corners, and the open
+            // center of hoppers. Query only the plan, up to the first obstruction.
+            if (drawing != null) {
+                var state=drawing.planned(pos);
+                var outline=state.getOutlineShape(drawing,pos);
+                if (outline.isEmpty() && !state.getFluidState().isEmpty())
+                    outline=state.getFluidState().getShape(drawing,pos);
+                return outline.raycast(eye,stop,pos)!=null ? cell : null;
+            }
             for (var part:cell.parts) {
                 var shape=new Box(part.x(),part.y(),part.z(),part.x1(),part.y1(),part.z1());
                 if (shape.raycast(from,to).isPresent()) return cell;
