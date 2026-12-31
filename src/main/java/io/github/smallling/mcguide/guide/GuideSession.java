@@ -211,7 +211,7 @@ public final class GuideSession {
         // Normal advice, not a permanent alert. Do not override a recovery decision,
         // a selected goal, a verified exit or the player's choice to explore freely.
         if (!refitting && !recovering && profile.goal() == Goal.AUTO && !profile.knows(Mark.DRAGON)
-                && !last.peaceful() && safety.lowHealth()) {
+                && !last.peaceful() && safety.needsRecovery(last.dimension() == Observation.Dimension.END)) {
             next = Guide.lowHealth(last, next, safety.criticalHealth());
         }
         if (refitting && next != null) {

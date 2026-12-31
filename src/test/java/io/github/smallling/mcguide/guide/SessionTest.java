@@ -141,6 +141,47 @@ class SessionTest {
         assertEquals("done.DRAGON", s.id());
     }
 
+    @Test void dragonFightAtSixPointThreeHealthRequiresFoodThenHealingBeforeAttackingAgain() {
+        s.dimension = Observation.Dimension.END;
+        assertEquals("dragon.land", s.id());
+        session.choose(Choice.READY);
+        assertEquals("dragon.crystal", s.id());
+        session.choose(Choice.NEXT);
+        assertEquals("dragon.fight", s.id());
+        s.add(FOOD);
+        s.food = 17;
+        s.tick(1);
+        var hurt = new Safety.Vitals(4.3f, 20, 300, 300, false, false);
+        session.tick(hurt);
+        assertEquals("danger.hurt", s.id());
+        for (int t = 0; t < 125; t++) session.tick(hurt);
+        session.tick(new Safety.Vitals(6.3f, 20, 300, 300, false, false));
+        assertFalse(session.dangerous());
+        assertEquals("food.recover", s.id());
+        assertTrue(session.detail().choices().contains(Choice.DRAGON));
+        s.food = 18;
+        session.tick(new Safety.Vitals(10, 20, 300, 300, false, false));
+        assertEquals("combat.recover", s.id());
+        session.tick(new Safety.Vitals(10.1f, 20, 300, 300, false, false));
+        assertEquals("dragon.fight", s.id());
+    }
+
+    @Test void crystalRecoveryScalesWithMaxHealthAndLeavesLandingAndVictoryIntact() {
+        s.dimension = Observation.Dimension.END;
+        assertEquals("dragon.land", s.id());
+        session.tick(new Safety.Vitals(16, 32, 300, 300, false, false));
+        assertEquals("dragon.land", s.id());
+        session.choose(Choice.READY);
+        assertEquals("combat.recover", s.id());
+        assertFalse(session.dangerous());
+        session.tick(new Safety.Vitals(16.1f, 32, 300, 300, false, false));
+        assertEquals("dragon.crystal", s.id());
+        session.tick(new Safety.Vitals(15, 32, 300, 300, false, false));
+        assertEquals("combat.recover", s.id());
+        s.profile.mark(Profile.Mark.DRAGON);
+        assertEquals("done.DRAGON", s.id());
+    }
+
     @Test void criticalDamageRequiresANewHitAndScalesWithMaxHealth() {
         Safety safety = new Safety();
         var three = new Safety.Vitals(3, 20, 300, 300, false, false);

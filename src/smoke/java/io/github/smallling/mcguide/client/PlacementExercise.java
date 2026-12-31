@@ -19,6 +19,8 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.World;
 
+import java.util.concurrent.CompletableFuture;
+
 import static io.github.smallling.mcguide.client.SmokeClient.*;
 
 /** Disposable test platform in a world with strongholds. Exercise real use packets and the G menu. */
@@ -26,10 +28,13 @@ final class PlacementExercise {
     private int ticks = -1220;
     private int waiting;
     private int plankTicks;
+    private int dragonTicks;
+    private CompletableFuture<Boolean> furnaceClosed;
     private BlockPos pad, left, right;
 
     void tick(MinecraftClient mc, SmokeClient smoke) {
         if (ticks == -465 && !plankFuel(mc)) return;
+        if (ticks == 880 && !dragonRecovery(mc)) return;
         // Don't spend a gameplay delay waiting for a server inventory packet. The client
         // can tick well ahead of the integrated server during normal terrain generation.
         var bag = mc.player.getInventory();
@@ -45,13 +50,13 @@ final class PlacementExercise {
             case -507 -> mc.player.getHealth() == 20 && mc.player.getHungerManager().getFoodLevel() == 20;
             case -462 -> mc.player.currentScreenHandler instanceof net.minecraft.screen.FurnaceScreenHandler furnace
                     && furnace.getSlot(0).getStack().isOf(Items.MUTTON) && furnace.isBurning();
-            case -402 -> mc.player.currentScreenHandler == mc.player.playerScreenHandler;
+            case -402 -> closedOnBothSides(mc);
             case -348 -> bag.count(Items.IRON_INGOT) == 14 && bag.count(Items.IRON_PICKAXE) == 1;
             case -345 -> mc.player.currentScreenHandler instanceof net.minecraft.screen.FurnaceScreenHandler furnace
                     && furnace.getSlot(2).getStack().isOf(Items.IRON_INGOT)
                     && furnace.getSlot(2).getStack().getCount() == 8;
             case -331 -> GuideClient.currentHint() != null && "iron.take".equals(GuideClient.currentHint().id());
-            case -326 -> mc.player.currentScreenHandler == mc.player.playerScreenHandler;
+            case -326 -> closedOnBothSides(mc);
             case -323 -> bag.count(Items.OBSIDIAN) == 11;
             case -281 -> bag.count(Items.OBSIDIAN) == 0;
             case -165, -62 -> bag.count(Items.ENDER_EYE) == 14;
@@ -405,11 +410,7 @@ final class PlacementExercise {
                 expect("danger.breath");
                 capture(mc, "placement-07-breath");
             }
-            case 881 -> {
-                expect("dragon.land");
-                inventory(mc, new ItemStack(Items.BREAD));
-                smoke.travel(mc, World.NETHER);
-            }
+            case 881 -> smoke.travel(mc, World.NETHER);
             case 946 -> {
                 expect("nether.land");
                 pressG();
@@ -519,6 +520,81 @@ final class PlacementExercise {
         }
     }
 
+    // Closing the client screen only queues a packet. If we reset the inventory
+    // before the server receives it, the new stacks can go to the closed menu.
+    // Poll on the server thread and keep the ordinary timeout on the client.
+    private boolean closedOnBothSides(MinecraftClient mc) {
+        if (mc.player.currentScreenHandler != mc.player.playerScreenHandler) return false;
+        if (furnaceClosed == null) {
+            var server = mc.getServer();
+            furnaceClosed = server.submit(() -> {
+                var player = server.getPlayerManager().getPlayerList().getFirst();
+                return player.currentScreenHandler == player.playerScreenHandler;
+            });
+        }
+        if (!furnaceClosed.isDone()) return false;
+        boolean closed = furnaceClosed.join();
+        furnaceClosed = null;
+        return closed;
+    }
+
+    // Replay a near miss in the second blind world. Sync each health and hunger
+    // packet before starting the delay for the corresponding HUD assertion.
+    private boolean dragonRecovery(MinecraftClient mc) {
+        float hp = mc.player.getHealth();
+        int food = mc.player.getHungerManager().getFoodLevel();
+        boolean ready = switch (dragonTicks) {
+            case 37 -> Math.abs(hp - 4.3f) < .01f && food == 17 && mc.player.getInventory().count(Items.BREAD) == 1;
+            case 179 -> Math.abs(hp - 6.3f) < .01f && food == 17;
+            case 211 -> hp >= 6.29f && food == 18;
+            case 241 -> hp == 20 && food == 20;
+            default -> true;
+        };
+        if (!ready) {
+            if (++waiting > 600) throw new AssertionError("End recovery timeout at " + dragonTicks);
+            return false;
+        }
+        waiting = 0;
+        switch (++dragonTicks) {
+            case 1 -> {
+                expect("dragon.land");
+                pressG();
+            }
+            case 9 -> click(mc, "已准备好");
+            case 16 -> {
+                click(mc, "下一步");
+                dismiss(mc);
+            }
+            case 37 -> {
+                expect("dragon.fight");
+                inventory(mc, new ItemStack(Items.BREAD));
+                vitals(mc, 4.3f, 17);
+            }
+            case 61 -> expect("danger.hurt");
+            case 179 -> {
+                expect("food.recover", "饥饿 17/20");
+                vitals(mc, 6.3f, 17);
+            }
+            case 211 -> {
+                expect("food.recover", "饥饿 17/20");
+                capture(mc, "placement-end-eat");
+                vitals(mc, 6.3f, 18);
+            }
+            case 241 -> {
+                expect("combat.recover");
+                capture(mc, "placement-end-heal");
+                vitals(mc, 20, 20);
+            }
+            case 273 -> {
+                expect("dragon.fight");
+                capture(mc, "placement-end-resume");
+                System.out.println("MCGUIDE PLACEMENTS DRAGON RECOVERY PASS");
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Reproduce a coal-free iron run with the real, unaccelerated furnace. Use
     // the player's actual clicks to load the two stacks and wait for the result.
     private boolean plankFuel(MinecraftClient mc) {
@@ -527,11 +603,13 @@ final class PlacementExercise {
         boolean ready = switch (plankTicks) {
             case 1, 98 -> handler instanceof net.minecraft.screen.FurnaceScreenHandler;
             case 35 -> bag.count(Items.BIRCH_PLANKS) == 2;
+            case 61, 767 -> closedOnBothSides(mc);
             case 110 -> handler.getSlot(0).getStack().getCount() == 3;
             case 148 -> handler instanceof net.minecraft.screen.FurnaceScreenHandler f && f.isBurning();
             case 738 -> handler.getSlot(2).getStack().isOf(Items.IRON_INGOT)
                     && handler.getSlot(2).getStack().getCount() == 3;
-            case 767 -> handler == mc.player.playerScreenHandler && bag.count(Items.RAW_IRON) == 2;
+            case 768 -> handler == mc.player.playerScreenHandler && bag.count(Items.RAW_IRON) == 2
+                    && bag.count(Items.FURNACE) == 1 && bag.count(Items.BREAD) == 1;
             default -> true;
         };
         if (!ready) {
@@ -589,9 +667,9 @@ final class PlacementExercise {
             case 767 -> {
                 feedFurnace(mc, 2, ItemStack.EMPTY);
                 mc.currentScreen.close();
-                inventory(mc, new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.RAW_IRON, 2),
-                        new ItemStack(Items.FURNACE), new ItemStack(Items.BREAD));
             }
+            case 768 -> inventory(mc, new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.RAW_IRON, 2),
+                    new ItemStack(Items.FURNACE), new ItemStack(Items.BREAD));
             case 785 -> {
                 System.out.println("MCGUIDE PLACEMENTS TWO PLANKS THREE IRON PASS");
                 return true;

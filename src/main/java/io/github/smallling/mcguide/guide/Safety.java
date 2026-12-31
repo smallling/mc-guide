@@ -95,8 +95,10 @@ public final class Safety {
         return last.burning() ? DropRisk.FIRE : DropRisk.UNKNOWN;
     }
 
-    boolean lowHealth() {
-        return last != null && last.health() > 0 && last.health() <= last.maxHealth() * .3f;
+    boolean needsRecovery(boolean inEnd) {
+        // Leave more time to heal before the next breath or launch. The urgent
+        // injury warning has separate thresholds and still requires damage.
+        return last != null && last.health() > 0 && last.health() <= last.maxHealth() * (inEnd ? .5f : .3f);
     }
 
     boolean criticalHealth() {
