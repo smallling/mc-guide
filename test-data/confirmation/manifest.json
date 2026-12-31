@@ -1,0 +1,80 @@
+{
+  "P": {
+    "args": "--days 5",
+    "measured_ticks": 120000,
+    "measured_ms": 5999995,
+    "rows": 121,
+    "total_overload_warnings": 0,
+    "peak_behind_ms": 0,
+    "sha256_jsonl": "be1a516140f83ff6395782245853e5820398c1805a15b42984ed3bd406ff818a",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "088a43c4aa4080a93cb57febcac21ad2abb166211d93948a2f6baa7abcf59c38",
+      "mc-guide-projects-0.4.0-beta.5.jar": "7d7d97c69661165bb93b94934bd4d6e98a30bb02f6225db7b82f8b94ab06f0c6",
+      "mc-guide-0.4.0-beta.5-test.jar": "4f826dccae7d620bb891fe43668428e6052a02f0dcef2b5c0adc2091d14dd084"
+    },
+    "trial_classes": {
+      "PlanFixture$1.class": "59aa85fb1407e958801cc1f727452824363a13a38220758bf33e97719b09a7a1",
+      "PlanFixture.class": "ef8bfe8d712b93e10c056ded7e782df14e360b36ea90f93c4cd39e3ea23a449f",
+      "ProductionTrial$Farm.class": "6806f17c4de8f5f45eba5645d2b4a37ab77eec13c59505a2939c352e6a4014c3",
+      "ProductionTrial$Phase.class": "c5e3a554b6d9f119eebed90275395d38c2b2ead6d4e90167c7fe7b167d6446a9",
+      "ProductionTrial$ReloadTrace.class": "bdaba4ffb23da75746de13550d8f42f077751831df724c3bb8bdaf4e2c62042f",
+      "ProductionTrial$Tower.class": "597f0894ca206026f4a771ae3af2dec039af1d5e6a4a8ef78920e0c25c7f0b48",
+      "ProductionTrial$Village.class": "3d82fcf5c59746d04d8429eb06f9a7e25da67ec72035940adb717575da7e82ad",
+      "ProductionTrial.class": "cb533420f40c38558a3fe596e1482231b5ee519918e3db9fdea99e11b956fab1"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=5"
+  },
+  "Q": {
+    "args": "--days 5",
+    "measured_ticks": 120000,
+    "measured_ms": 6074426,
+    "rows": 121,
+    "total_overload_warnings": 46,
+    "peak_behind_ms": 12658,
+    "sha256_jsonl": "8e30a69093ca3d04d6a635f7adf4a720ed3fb14ece6f7627bfb6500d05a1e82b",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "e25963df9680fbe0d28f74094b3534cd78dc56dc679e86543da5e13ba1fed146",
+      "mc-guide-projects-0.4.0-beta.5.jar": "7d7d97c69661165bb93b94934bd4d6e98a30bb02f6225db7b82f8b94ab06f0c6",
+      "mc-guide-0.4.0-beta.5-test.jar": "4660f45c75d069f38898f6ee3a53b228d87b0eb0c0e35bcbfad6b0a770f45a0e"
+    },
+    "trial_classes": {
+      "PlanFixture$1.class": "59aa85fb1407e958801cc1f727452824363a13a38220758bf33e97719b09a7a1",
+      "PlanFixture.class": "ef8bfe8d712b93e10c056ded7e782df14e360b36ea90f93c4cd39e3ea23a449f",
+      "ProductionTrial$Farm.class": "49d1b6df3222877f8862d27dfd52c6a783c0344cebdcb3f157d2c0066dec600a",
+      "ProductionTrial$Phase.class": "c5e3a554b6d9f119eebed90275395d38c2b2ead6d4e90167c7fe7b167d6446a9",
+      "ProductionTrial$ReloadTrace.class": "ff9b0db065c3f405629b8bb757b3caee6702edddf2842ee23c47d3c439bceaec",
+      "ProductionTrial$Tower.class": "458cce15684942ab1885ce189da0a8c04a2683b66744be57a4cd1e1bfee6c6d2",
+      "ProductionTrial$Village.class": "f4c8a113bf32ecd85c576a453f51c1faa09956842a064443b409b46a59042f6d",
+      "ProductionTrial.class": "795c6c724c030ec8b14461d9a0fc6738c2fee1c3a0593f2f42585ace914e1827"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=5"
+  },
+  "S": {
+    "args": "--days 5",
+    "measured_ticks": 120000,
+    "measured_ms": 7190193,
+    "rows": 121,
+    "total_overload_warnings": 164,
+    "peak_behind_ms": 60161,
+    "sha256_jsonl": "ed78dbf42a8af4b88f7e92e599ffa68f2379de016893589af9a82930335b19fc",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "e25963df9680fbe0d28f74094b3534cd78dc56dc679e86543da5e13ba1fed146",
+      "mc-guide-projects-0.4.0-beta.5.jar": "7d7d97c69661165bb93b94934bd4d6e98a30bb02f6225db7b82f8b94ab06f0c6",
+      "mc-guide-0.4.0-beta.5-test.jar": "ec56236b25e90f730bd00e042d3feb89ddc8410349812879bdb8007caaa7b1a8"
+    },
+    "trial_classes": {
+      "PlanFixture$1.class": "59aa85fb1407e958801cc1f727452824363a13a38220758bf33e97719b09a7a1",
+      "PlanFixture.class": "ef8bfe8d712b93e10c056ded7e782df14e360b36ea90f93c4cd39e3ea23a449f",
+      "ProductionTrial$Farm.class": "49d1b6df3222877f8862d27dfd52c6a783c0344cebdcb3f157d2c0066dec600a",
+      "ProductionTrial$Phase.class": "c5e3a554b6d9f119eebed90275395d38c2b2ead6d4e90167c7fe7b167d6446a9",
+      "ProductionTrial$ReloadTrace.class": "ff9b0db065c3f405629b8bb757b3caee6702edddf2842ee23c47d3c439bceaec",
+      "ProductionTrial$Tower.class": "458cce15684942ab1885ce189da0a8c04a2683b66744be57a4cd1e1bfee6c6d2",
+      "ProductionTrial$Village.class": "f4c8a113bf32ecd85c576a453f51c1faa09956842a064443b409b46a59042f6d",
+      "ProductionTrial.class": "795c6c724c030ec8b14461d9a0fc6738c2fee1c3a0593f2f42585ace914e1827"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=5"
+  }
+}
