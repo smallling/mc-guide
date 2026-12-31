@@ -1,0 +1,226 @@
+{
+  "A": {
+    "args": "--days 15",
+    "measured_ticks": 360000,
+    "measured_ms": 18077737,
+    "rows": 321,
+    "total_overload_warnings": 23,
+    "peak_behind_ms": 12253,
+    "sha256_jsonl": "99fc06ec042578993cef58e4d5fce7844b7ddd532351ece9dffe6b40d6635a64",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "4477d40c001d0ca4accd19f51f40cff8ad8ce01236e85eb9e711ae7ff98220ea"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  },
+  "B": {
+    "args": "--days 15 --mirror",
+    "measured_ticks": 360000,
+    "measured_ms": 18174997,
+    "rows": 321,
+    "total_overload_warnings": 49,
+    "peak_behind_ms": 24373,
+    "sha256_jsonl": "e0d69583e6d644274bc899fd60c0e001189b83f4c4686cd5c987caf0c5af8ab1",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "4477d40c001d0ca4accd19f51f40cff8ad8ce01236e85eb9e711ae7ff98220ea"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  },
+  "C": {
+    "args": "--days 30 --unattended",
+    "measured_ticks": 720000,
+    "measured_ms": 36097550,
+    "rows": 621,
+    "total_overload_warnings": 33,
+    "peak_behind_ms": 13576,
+    "sha256_jsonl": "a6bef41440b87612ae0f7e7a11bd1661ea50aacfca0116497b55dc68b3134cef",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "4477d40c001d0ca4accd19f51f40cff8ad8ce01236e85eb9e711ae7ff98220ea"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=30"
+  },
+  "D": {
+    "args": "--days 15 --period 1200",
+    "measured_ticks": 360000,
+    "measured_ms": 18006440,
+    "rows": 321,
+    "total_overload_warnings": 3,
+    "peak_behind_ms": 2362,
+    "sha256_jsonl": "26f064bd7e2a342d423a66bb09e9d670feeb47bd12f4bf9492142e75d1de8275",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "f2ad647399a863c41ea3b4c7e5b02d14b483afae5c75ad00fd7d3cd6b28468f5"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  },
+  "E": {
+    "args": "--days 15 --period 1200 --mirror",
+    "measured_ticks": 360000,
+    "measured_ms": 18006248,
+    "rows": 321,
+    "total_overload_warnings": 3,
+    "peak_behind_ms": 2193,
+    "sha256_jsonl": "cafe8f3f6b372b126f440cda2c1849f5bd8aa5e0ff7b3f4029bbd4c163980f39",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "f2ad647399a863c41ea3b4c7e5b02d14b483afae5c75ad00fd7d3cd6b28468f5"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  },
+  "F": {
+    "args": "--days 15 --stand-z -26",
+    "measured_ticks": 360000,
+    "measured_ms": 18156647,
+    "rows": 321,
+    "total_overload_warnings": 56,
+    "peak_behind_ms": 18311,
+    "sha256_jsonl": "9b2f3761e31d5bef13d67af69a937dfc601a7b97a94418b8341314c150a08aaa",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "2c7aa4e6314e9923a90246da4f9df1b74fe3236b32fb0b20b466189b11e7ca96"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  },
+  "G": {
+    "args": "--days 15 --stand-z -26 --mirror",
+    "measured_ticks": 360000,
+    "measured_ms": 17999998,
+    "rows": 321,
+    "total_overload_warnings": 0,
+    "peak_behind_ms": 0,
+    "sha256_jsonl": "a7539dca00acec689cf806add1c30ceefc10481585f9ee40ae160bb46828dfa6",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "f2ad647399a863c41ea3b4c7e5b02d14b483afae5c75ad00fd7d3cd6b28468f5"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  },
+  "H": {
+    "args": "--days 30 --stand-z -26 --unattended",
+    "measured_ticks": 720000,
+    "measured_ms": 36007102,
+    "rows": 621,
+    "total_overload_warnings": 5,
+    "peak_behind_ms": 2615,
+    "sha256_jsonl": "b518e2e821202e3e1cda48c19854fc28cb43162474b880fdcebd8419c6c053ec",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "f2ad647399a863c41ea3b4c7e5b02d14b483afae5c75ad00fd7d3cd6b28468f5"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=30"
+  },
+  "I": {
+    "args": "--days 15 --towers natural",
+    "measured_ticks": 360000,
+    "measured_ms": 18000001,
+    "rows": 321,
+    "total_overload_warnings": 0,
+    "peak_behind_ms": 0,
+    "sha256_jsonl": "373b15b8ded974842207094dd7d29e313a493527114f01e144f900fe2476b9a6",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "f2ad647399a863c41ea3b4c7e5b02d14b483afae5c75ad00fd7d3cd6b28468f5"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  },
+  "J": {
+    "args": "--days 15 --towers creeper",
+    "measured_ticks": 360000,
+    "measured_ms": 17999998,
+    "rows": 321,
+    "total_overload_warnings": 0,
+    "peak_behind_ms": 0,
+    "sha256_jsonl": "f1882d3ffa68604cf5c7255021058a26703132b6106162323450862c270ffb66",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "f2ad647399a863c41ea3b4c7e5b02d14b483afae5c75ad00fd7d3cd6b28468f5"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  },
+  "K": {
+    "args": "--days 15 --towers natural --stand-z -26",
+    "measured_ticks": 360000,
+    "measured_ms": 18275256,
+    "rows": 321,
+    "total_overload_warnings": 66,
+    "peak_behind_ms": 33295,
+    "sha256_jsonl": "4b187b9834f9cce4e3630c640f9e41d5720d488b5a43eb73d23dd475efd620f9",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "f2ad647399a863c41ea3b4c7e5b02d14b483afae5c75ad00fd7d3cd6b28468f5"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  },
+  "L": {
+    "args": "--days 15 --towers creeper --stand-z -26",
+    "measured_ticks": 360000,
+    "measured_ms": 18200808,
+    "rows": 321,
+    "total_overload_warnings": 50,
+    "peak_behind_ms": 31625,
+    "sha256_jsonl": "89cb70f2af48274a294ee9d0e881bc450a782a464d1486da41bce720cd82bc5e",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "f2ad647399a863c41ea3b4c7e5b02d14b483afae5c75ad00fd7d3cd6b28468f5"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  },
+  "M": {
+    "args": "--days 15 --idle",
+    "measured_ticks": 360000,
+    "measured_ms": 18562868,
+    "rows": 321,
+    "total_overload_warnings": 111,
+    "peak_behind_ms": 44023,
+    "sha256_jsonl": "30aa9619b8f019d67c518e78bf1d8beb8f7c6188cd66a921b1bc21b33ab4ca92",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "f2ad647399a863c41ea3b4c7e5b02d14b483afae5c75ad00fd7d3cd6b28468f5"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  },
+  "N": {
+    "args": "--days 15 --idle --stand-z -26",
+    "measured_ticks": 360000,
+    "measured_ms": 18297498,
+    "rows": 321,
+    "total_overload_warnings": 71,
+    "peak_behind_ms": 36784,
+    "sha256_jsonl": "58ef0b7658e2e6646d1919acbd8f815770575da06e90b29518ecfe5dd326c67a",
+    "jars": {
+      "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+      "mc-guide-0.4.0-beta.5.jar": "47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8",
+      "mc-guide-projects-0.4.0-beta.5.jar": "eef42dba86a15b01155dc82ce8c4ed101a5362dae66b64ec84b916ebed7d5efd",
+      "mc-guide-0.4.0-beta.5-test.jar": "f2ad647399a863c41ea3b4c7e5b02d14b483afae5c75ad00fd7d3cd6b28468f5"
+    },
+    "pass": "MCGUIDE PRODUCTION PASS days=15"
+  }
+}
