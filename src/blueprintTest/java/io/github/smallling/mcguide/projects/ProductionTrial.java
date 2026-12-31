@@ -80,6 +80,8 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
     private ServerWorld world;
     private long start, age, dayTime;
     private int tick = -1;
+    private Village panic;
+    private int setupTicks, shadedTicks;
 
     private boolean baseline() { return phase == Phase.BASELINE; }
     private int position() { return phase == Phase.MOVE ? -26 : standZ; }
@@ -124,7 +126,8 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         var player = server.getPlayerManager().getPlayerList().getFirst();
         if (!towers.equals("creeper")) farms.add(new Tower("natural", mirror ? -41 : 26));
         if (!towers.equals("natural")) farms.add(new Tower("creeper", mirror ? 26 : -41));
-        farms.add(new Village("panic", mirror ? -40 : 40));
+        panic = new Village("panic", mirror ? -40 : 40);
+        farms.add(panic);
         farms.add(new Village("social", mirror ? 40 : -40));
         if (!baseline()) {
             require(world.getSeed() == 918236L && player.squaredDistanceTo(.5, 136, .5) < .01, "Unexpected source");
@@ -147,10 +150,29 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         if (baseline() || position() != 0) player.teleport(world, .5, 136, position() + .5, 0, 0);
         if (baseline()) {
             var plans = new PlanFixture();
-            for (var farm : farms) {
-                plans.build(world, farm.id, farm.base);
-                farm.prepare();
-            }
+            for (var farm : farms) plans.build(world, farm.id, farm.base);
+        }
+    }
+
+    // Placing the entire structure in one tick does not finish the lighting work.
+    // Check the actual roof and two consecutive light samples before introducing
+    // the zombie. Never recreate residents or reset time during a follow-up.
+    private boolean readyToStart() {
+        var eyes = panic.base.add(0, 4, -5);
+        var roof = eyes.up();
+        require(world.getBlockState(roof).isOf(Blocks.TINTED_GLASS), "Missing zombie shade");
+        int cover = world.getLightLevel(LightType.SKY, roof);
+        int light = world.getLightLevel(LightType.SKY, eyes);
+        require(++setupTicks <= 200, "Zombie shade timeout: roof=" + cover + " eyes=" + light);
+        shadedTicks = cover == 0 && light < 15 ? shadedTicks + 1 : 0;
+        if (shadedTicks < 2) return false;
+        System.out.printf("MCGUIDE SHADE ready samples=%d roof=%d eyes=%d%n", setupTicks, cover, light);
+        return true;
+    }
+
+    private void startLedger() {
+        if (baseline()) {
+            for (var farm : farms) farm.prepare();
             world.setTimeOfDay(0);
         }
         if (baseline() || phase == Phase.REOPEN)
@@ -183,7 +205,12 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
         try {
             if (phase == Phase.REOPEN && tick < 0) observeReload(server.getOverworld());
             if (target != server) return;
-            if (++tick == 0) setup(server);
+            if (tick < 0) {
+                if (world == null) setup(server);
+                if (baseline() && !readyToStart()) return;
+                startLedger();
+            }
+            ++tick;
             var speed = server.getTickManager();
             require(!speed.isSprinting() && !speed.isFrozen() && speed.getTickRate() == 20, "Tick pacing");
             require(world.getTime() == age + tick && world.getTimeOfDay() == dayTime + tick, "Clock discontinuity");
@@ -211,6 +238,7 @@ public final class ProductionTrial implements Consumer<MinecraftClient> {
                     tick = 0;
                     farms.clear();
                     setup(server);
+                    startLedger();
                     record();
                 } else done = true;
             }
