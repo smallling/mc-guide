@@ -5,6 +5,39 @@ import check_routes as routes
 
 
 class RouteTrialTest(unittest.TestCase):
+    def test_historical_batch_is_independent_of_the_new_pack(self):
+        previous = routes.bundled(routes.PREVIOUS, previous=True)
+        routes.verify(previous, previous=True)
+        with self.assertRaises(ValueError):
+            routes.verify(previous)
+
+    def test_homes_require_in_world_use_and_a_real_placement(self):
+        for case, fragment in (("homes", "hydrated="), ("homes", "accessible="), ("homes", "boatMoves="),
+                               ("homes", "active=15"), ("homes", "climbable="), ("homes", "spent=0"),
+                               ("homefield", "preview windmill"), ("homefield", "wrong-direction"),
+                               ("homefield", "upside-down"), ("homefield", "pending"), ("homekit", "advanced")):
+            with self.subTest(case=case, fragment=fragment):
+                records = routes.bundled()
+                events = records[case]["events"]
+                events.remove(next(line for line in events if fragment in line))
+                with self.assertRaises(ValueError):
+                    routes.verify(records)
+
+    def test_home_handoff_advances_only_one_cell_and_works_without_questions(self):
+        records = routes.bundled()
+        for case in ("homefield", "homekit"):
+            records[case]["events"][-2] = "HOMEFIELD advanced step=999"
+        with self.assertRaisesRegex(ValueError, "stair"):
+            routes.verify(records)
+        records = routes.bundled()
+        records["homekit"]["mods"] = records["homefield"]["mods"]
+        with self.assertRaisesRegex(ValueError, "homekit: components"):
+            routes.verify(records)
+        records = routes.bundled()
+        records["homekit"]["events"][0] += " modified"
+        with self.assertRaisesRegex(ValueError, "without questions"):
+            routes.verify(records)
+
     def test_recorded_players_and_guides_agree(self):
         records = routes.bundled()
         routes.verify(records)

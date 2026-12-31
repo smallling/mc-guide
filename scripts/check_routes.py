@@ -1,4 +1,4 @@
-"""Recheck the opt-in builds, in-game transport and villager trials, and survival isolation."""
+"""Recheck the opt-in builds, transport, villagers, completed rooms and survival isolation."""
 import argparse
 import hashlib
 import json
@@ -7,14 +7,17 @@ from pathlib import Path
 
 
 BASE = Path(__file__).resolve().parents[1]
-DATA = BASE / "test-data/routes"
-VERSION = "0.4.0-beta.6"
+PREVIOUS = BASE / "test-data/routes"
+DATA = PREVIOUS / "beta.7"
+VERSION = "0.4.0-beta.7"
 CORE = f"mc-guide-{VERSION}.jar"
 DRIVER = f"mc-guide-{VERSION}-test.jar"
 PROJECTS = f"mc-guide-projects-{VERSION}.jar"
 QUESTIONS = f"mc-guide-questions-{VERSION}.jar"
 TRACES = ("bare", "idle", "browse")
-CASES = (*TRACES, "order", "transit", "village", "handbook", "field", "minimal")
+PREVIOUS_CASES = (*TRACES, "order", "transit", "village", "handbook", "field", "minimal")
+CASES = (*PREVIOUS_CASES, "homes", "homefield", "homekit")
+HOMES = ("cottage", "glasshouse", "windmill", "boathouse", "library", "lighthouse")
 ROUTES = {"portal_hub", "rail_line", "rail_station", "rail_switch", "ice_line", "ice_junction",
           "breeder", "villager_transport", "trade_hall", "emerald_exchange", "librarian", "cure_clinic"}
 
@@ -29,17 +32,20 @@ def capture(name, path):
     mods = json.loads((path / "mods.json").read_text(encoding="utf-8"))
     actual = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (path / "mods").glob("*.jar")}
     require(actual == mods, "JARs differ from the launch manifest")
-    scenario = "field" if name == "minimal" else name
+    scenario = {"minimal": "field", "homekit": "homefield"}.get(name, name)
     prefixes = ("TRACE ", "BROWSE ", "SMOKE PASS ") if name in TRACES else (scenario.upper() + " ",)
+    if name == "homes":
+        prefixes += ("HOME ",)
     events = []
     for line in (path / "test.log").read_text(encoding="utf-8").splitlines():
+        require("AssertionError" not in line, f"{name} failed assertion")
         _, sep, marker = line.partition("MCGUIDE ")
         if sep and marker.startswith(prefixes):
             events.append("SMOKE PASS" if marker.startswith("SMOKE PASS ") else marker)
     return {"mods": mods, "events": events}
 
 
-def check_order(events, atlas=None):
+def check_order(events, atlas=None, previous=False):
     cells = {}
     for line in events:
         if not line.startswith("ORDER BUILD "):
@@ -50,17 +56,37 @@ def check_order(events, atlas=None):
         heading = cells.setdefault(name, {})
         require(turn not in heading and 0 < int(placed) <= int(steps), "Duplicate or invalid orientation")
         heading[turn] = (int(steps), int(placed))
-    require(len(cells) == 30 and ROUTES <= cells.keys(), "Missing drawings")
+    require(len(cells) == (30 if previous else 36) and ROUTES <= cells.keys(), "Missing drawings")
     require(all(len(h) == 4 and len(set(h.values())) == 1 for h in cells.values()), "Missing or divergent heading")
-    for names, steps, placements in ((ROUTES, 3360, 9864), (cells, 12149, 42252)):
+    totals = [(ROUTES, 3360, 9864), (cells.keys() - set(HOMES), 12149, 42252)]
+    if not previous:
+        require(set(HOMES) <= cells.keys(), "Missing homes")
+        totals += [(HOMES, 2807, 10856), (cells, 14956, 53108)]
+    for names, steps, placements in totals:
         require(sum(cells[n]["0"][0] for n in names) == steps
                 and sum(sum(p for _, p in cells[n].values()) for n in names) == placements, "Placement totals")
-    require(events[-2:] == ["ORDER FLUID PASS builds=20 sources=260",
-                            "ORDER PASS builds=120 placements=42252 sources=260 tilled=16"], "Order not complete")
+    finals = (["ORDER FLUID PASS builds=20 sources=260",
+               "ORDER PASS builds=120 placements=42252 sources=260 tilled=16"] if previous else
+              ["ORDER FLUID PASS builds=24 sources=264",
+               "ORDER PASS builds=144 placements=53108 sources=264 tilled=112"])
+    require(events[-2:] == finals, "Order not complete")
     if atlas is not None:
         prefix = "const data = "
         data = json.loads(next(line for line in atlas.splitlines() if line.startswith(prefix))[len(prefix):].rstrip(";"))
         skip = {data["tile"][name] for name in ("CHECK", "AIR", "WATER", "LAVA", "FARMLAND", "HEAD", "DOOR_TOP")}
+        if not previous:
+            skip.add(data["tile"]["WOOD_TOP"])
+            require(tuple(data["homes"]) == HOMES, "Missing gallery")
+            for plan in data["drawings"]:
+                if plan["id"] not in HOMES:
+                    continue
+                model = data["homes"][plan["id"]]
+                require(model["guide"]["name"] == plan["name"], "Stale home name")
+                final = {}
+                for i, (x, y, z, tile, *_) in enumerate(plan["steps"]):
+                    if tile not in {data["tile"]["CHECK"], data["tile"]["AIR"]}:
+                        final[(x, y, z)] = i
+                require({box[0] for box in model["boxes"]} == set(final.values()), "Stale home geometry")
         drawn = {d["id"]: (len(d["steps"]), sum(c[3] not in skip for c in d["steps"])) for d in data["drawings"]}
         require(drawn == {name: h["0"] for name, h in cells.items()}, "Atlas differs from placement logs")
 
@@ -99,8 +125,31 @@ def check_tasks(events):
     require(events["minimal"] == field, "Field hints changed when questions were removed")
 
 
-def verify(records, network=None, atlas=None):
-    require(set(records) == set(CASES), "Incomplete route trials")
+def check_homes(events):
+    rooms = ["HOME cottage doors=5 chest=27 bedSide=1 smoke=1",
+             "HOME glasshouse hydrated=24 mature=24 minBlockLight=9",
+             "HOME windmill accessible=16 slots=432",
+             "HOME library active=15 level=30",
+             "HOME boathouse water=80 lanes=3 boatMoves=192",
+             "HOME lighthouse climbable=15 exits=2 lamp=15"]
+    rooms += ["HOME captured " + name for name in HOMES]
+    rooms += ["HOME visit survival=1 mature=1 slots=27 level=30 spent=0 resumes=3",
+              "HOMES PASS builds=6 hydrated=24 slots=432 power=30 lanes=3 ladder=15"]
+    require(events["homes"] == rooms, "Missing finished building or in-game visit")
+    field = events["homefield"]
+    expected = [f"HOMEFIELD preview {name} views=4 interior=1 unchanged=1" for name in HOMES]
+    require(field[:6] == expected and len(field) == 12, "In-game gallery")
+    picked = re.fullmatch(r"HOMEFIELD picked roof turns=1 step=(\d+)", field[6])
+    require(picked and 0 < int(picked[1]) < 276
+            and field[7:] == ["HOMEFIELD upside-down", "HOMEFIELD wrong-direction", "HOMEFIELD pending",
+                                    f"HOMEFIELD advanced step={int(picked[1]) + 1}",
+                                    "HOMEFIELD PASS previews=6 angles=24 interiors=6 picked=1 corrections=2 placed=1 restored=1"],
+            "Missing rotated stair corrections, server acknowledgement or survival return")
+    require(events["homekit"] == field, "Home guidance changed without questions")
+
+
+def verify(records, network=None, atlas=None, previous=False):
+    require(set(records) == set(PREVIOUS_CASES if previous else CASES), "Incomplete route trials")
     hashes = {} if network is None else network.copy()
     events = {}
     for name, record in records.items():
@@ -109,8 +158,10 @@ def verify(records, network=None, atlas=None):
         expected = {fabric, CORE, DRIVER}
         if name != "bare":
             expected.add(PROJECTS)
-        if name not in ("bare", "minimal"):
+        if name not in ("bare", "minimal", "homekit"):
             expected.add(QUESTIONS)
+        if previous:
+            expected = {jar.replace(VERSION, "0.4.0-beta.6") for jar in expected}
         require(set(mods) == expected, name + ": components")
         for jar, digest in mods.items():
             require(re.fullmatch("[0-9a-f]{64}", digest), "Invalid SHA-256")
@@ -124,14 +175,18 @@ def verify(records, network=None, atlas=None):
         require(events[name][-1] == "SMOKE PASS" and len(replay) == len(ids)
                 and all(s.startswith(f"TRACE Step[id={step},") for s, step in zip(replay, ids)), name + ": survival")
         require(replay == events["bare"][:-1], name + ": survival changed")
-        visits = ["BROWSE " + t for t in "41 150 199 520 600".split()] if name == "browse" else []
+        labels = "41 150 199 520 600" if previous else "41 glasshouse 150 199 520 600"
+        visits = ["BROWSE " + t for t in labels.split()] if name == "browse" else []
         require([s for s in events[name] if s.startswith("BROWSE ")] == visits, name + ": visits")
-    check_order(events["order"], atlas)
+    check_order(events["order"], atlas, previous)
     check_tasks(events)
+    if not previous:
+        check_homes(events)
 
 
-def bundled(folder=DATA):
-    return {name: json.loads((folder / (name + ".json")).read_text(encoding="utf-8")) for name in CASES}
+def bundled(folder=DATA, previous=False):
+    return {name: json.loads((folder / (name + ".json")).read_text(encoding="utf-8"))
+            for name in (PREVIOUS_CASES if previous else CASES)}
 
 
 def main():
@@ -146,7 +201,7 @@ def main():
         print(json.dumps(capture(args.capture, args.directory), ensure_ascii=False, indent=2))
     else:
         verify(bundled(args.directory or DATA), atlas=args.atlas.read_text(encoding="utf-8") if args.atlas else None)
-        print("PASS survival isolation, 120 builds, transit, villagers, handbook and placement feedback")
+        print("PASS survival isolation, 144 builds, transit, villagers, homes, handbook and placement feedback")
 
 
 if __name__ == "__main__":

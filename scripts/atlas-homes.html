@@ -1,0 +1,378 @@
+<style>
+#galleryToggle{background:transparent;color:#f7d18b;border-color:#659487;font-size:13px;min-height:33px;margin-left:8px}
+#galleryToggle:hover{background:#27584d;border-color:#b5d0c5}
+#homesIndex[hidden],#homeDetail[hidden],#plans[hidden]{display:none}
+#homesIndex{padding:26px 0 18px}
+#homesIndex .welcome{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 34px;margin-bottom:20px;flex-wrap:wrap}
+#homesIndex h1{font-size:clamp(28px,2.3vw,38px);letter-spacing:1px;font-family:"Noto Serif CJK SC","Songti SC","SimSun",serif;font-weight:850;line-height:1.4}
+#homesIndex p{line-height:1.7;color:var(--muted);font-size:14px;max-width:42em}
+#homesIndex .legend{color:#447360;font-weight:600;font-size:13px;letter-spacing:1.2px;padding-bottom:4px}
+#homeCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+#homeCards .card{display:block;position:relative;overflow:hidden;width:100%;padding:0;white-space:normal;min-height:0;
+ background:#fffef9;border:1px solid #c9d7cd;box-shadow:0 2px 1px #102f2410;text-align:left;border-radius:12px;transition:box-shadow .18s,transform .18s}
+#homeCards .card:hover{transform:translateY(-3px);box-shadow:0 8px 18px #11372c17;border-color:#669177}
+.art{position:relative;display:block;isolation:isolate;overflow:hidden;background:var(--sky)}
+.art:before{content:"";display:block;position:absolute;inset:0;background-image:radial-gradient(#43755c27 .7px,transparent .8px);background-size:13px 13px;mask-image:linear-gradient(160deg,#000,transparent 70%,#000)}
+.card .art{height:clamp(184px,16.3vw,222px)}
+.art canvas{object-fit:contain;filter:drop-shadow(0 6px 3px #354c4423)}
+.card .number,.art .watermark{position:absolute;top:12px;left:15px;font:600 12px/1.2 ui-monospace,monospace;letter-spacing:1.7px;color:#395e54}
+.card .category{position:absolute;right:14px;top:13px;font-size:12px;color:#325347;letter-spacing:1px}
+.card .caption{padding:13px 17px 15px;display:block;position:relative}
+.card strong{display:block;font-size:19px;line-height:1.45;letter-spacing:.3px}
+.card .spec{display:block;color:var(--muted);font-size:13px;font-weight:450;letter-spacing:.1px;margin-top:3px}
+.card svg{position:absolute;right:17px;top:calc(50% - 12px);color:#247153}
+#homesIndex .end{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:17px;font-size:12px;color:#5b726b}
+#homeDetail{--sky:#dceae4;margin:0 0 22px}
+.homeFrame{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(316px,1fr);background:#fffef9;border:1px solid #c8d6cd;
+ border-radius:14px;overflow:hidden;margin-bottom:12px}
+.homeFrame .canvasArea{background:var(--sky);min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+.homeFrame .art{height:clamp(322px,32vw,428px);flex:1 1 auto;min-height:306px}
+#modelBoard{touch-action:none;cursor:grab}
+#modelBoard:active{cursor:grabbing}
+#modelBoard:focus-visible{outline:2px solid var(--green);outline-offset:-4px}
+.art .watermark{font:600 12px/1.45 "Noto Sans CJK SC",sans-serif;letter-spacing:.8px;pointer-events:none}
+.homeControls{padding:10px 16px 14px;background:#ffffff7a;display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.homeOptions,.floorCut{display:flex;align-items:center;gap:5px}
+.homeControls button,.homeOptions button{font-size:13px;background:#fffdf7a6;min-height:34px;padding:6px 10px;color:var(--ink)}
+.homeOptions button[aria-pressed=true],#startBuild{color:#fff;border-color:#195844;background:#195844}
+#startBuild:hover{background:#0f4234}
+.floorCut{min-width:145px;flex:1 1 145px;padding:0 4px 0 6px;gap:8px}
+#cut{min-width:52px;width:100%;padding:0;min-height:25px;accent-color:#1b6855;cursor:pointer}
+#cutValue{font:600 13px/1.2 ui-monospace,monospace;white-space:nowrap;width:34px}
+#modelFocus{font-size:13px;background:#153831;color:#daf3e6;display:flex;align-items:center;padding:10px 16px;min-height:49px;line-height:1.55}
+.homeNotes{padding:23px 26px;display:flex;flex-direction:column}
+.homeNotes h2{font-size:21px;margin:6px 0 8px;letter-spacing:.6px}
+.homeNotes h3{font-size:14px;margin:17px 0 5px}
+.homeNotes p{color:#425f54;font-size:14px;line-height:1.8}
+.homeNotes .folio{color:#916432;font-weight:620;font-size:13px;letter-spacing:1.6px}
+.swatches{display:flex;gap:10px 18px;flex-wrap:wrap;margin-top:6px}
+.swatches>span{display:flex;font-size:13px;align-items:center;gap:6px}
+.swatches i{width:14px;height:14px;border-radius:3px;box-shadow:inset 0 0 0 1px #2222}
+.homeLinks{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:auto;padding-top:19px}
+.homeLinks button{font-size:14px;padding:6px 12px}
+.homeTip{padding:3px 0 0;display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;justify-content:space-between}
+.homeTip span{font-size:13px;color:#4c6d63}
+.homeTip button,#indexReturn{border:0;min-height:28px;font-size:14px;color:#166048;padding:1px 0;background:transparent}
+.homeTip button:hover,#indexReturn:hover{text-decoration:underline;text-underline-offset:4px}
+.homeTip .swap{display:flex;gap:16px}
+#homeChecks{margin:18px 0}
+#work,#supplies,#homeChecks,.bar{scroll-margin-top:12px}
+@media(max-width:1050px){#homeCards{gap:13px}.card .category{display:none}.homeNotes{padding:19px 18px}.homeControls{gap:8px}.floorCut{flex-basis:115px}}
+@media(max-width:860px){#homeCards{grid-template-columns:repeat(2,minmax(0,1fr))}.card .art{height:202px}.homeFrame{grid-template-columns:1fr}.homeFrame .art{height:360px}#homeCards .card .spec{font-size:12px}}
+@media(max-width:610px){#homeCards{grid-template-columns:1fr}#homesIndex{padding-top:18px}#homesIndex .welcome{margin-bottom:13px}#homesIndex .legend,.kicker{display:none}.card .category{display:block}.homeFrame .art{height:270px;min-height:225px}.homeFrame .homeControls{padding:9px 12px}.homeFrame .homeControls button{padding-inline:8px}#homeDetail .floorCut{flex-basis:100%}.homeOptions{justify-content:space-between;width:100%}.homeOptions button{flex:auto}.homeNotes{padding:18px 16px}.homeNotes .homeLinks button{padding:6px 9px;font-size:13px}.homeLinks{gap:5px}.homeNotes p{font-size:14px}#modelFocus{min-height:63px}.homeTip span{display:none}.homeTip .swap{width:100%;justify-content:space-between}#galleryToggle{margin-left:auto}#homesIndex .end{font-size:12px}.homeFrame .art .watermark{font-size:11px;top:8px;left:9px}}
+@media(prefers-reduced-motion:reduce){#homeCards .card{transition:none}#homeCards .card:hover{transform:none}}
+</style>
+<div id="homesIndex" hidden>
+  <div class="welcome">
+    <div><h1 id="galleryTitle">松湾村建筑图鉴</h1>
+    <p id="galleryHint">从炉边木屋出发，穿过麦田走到海边。选一座建筑，拆开屋顶看看里面。</p></div>
+    <button id="planVillage" aria-controls="villagePanel" aria-expanded="false">规划整座村庄 →</button>
+  </div>
+  <!--VILLAGE-->
+  <div id="homeCards"></div>
+  <div class="end"><span>游戏里按 B，进入「实用建筑」。可随时暂停，继续原来的生存目标。</span><span>离线图册 · 不读取游戏存档</span></div>
+</div>
+<template id="detailLayout">
+  <div class="homeFrame">
+    <div class="canvasArea">
+      <div class="art">
+        <canvas id="modelBoard" aria-label="建筑立体图。拖动旋转，也可以使用下方视角和高度按钮"></canvas>
+        <span class="watermark" id="viewInfo"></span>
+      </div>
+      <div class="homeControls">
+        <div class="homeOptions">
+          <button id="orbitL" aria-label="视角向左转四分之一圈">↶</button>
+          <button id="orbitR" aria-label="视角向右转四分之一圈">↷</button>
+          <button id="exterior">外观</button><button id="inside">室内</button><button id="above">俯看</button>
+        </div>
+        <label class="floorCut" for="cut"><span id="cutValue"></span><input type="range" id="cut" min="0" aria-label="剖面最高层"></label>
+      </div>
+      <div id="modelFocus" aria-live="polite"></div>
+    </div>
+    <div class="homeNotes">
+      <div class="folio" id="folio"></div><h2 id="homeTitle"></h2>
+      <p id="homeSummary"></p>
+      <h3>配色与层次</h3><div id="materialsView" class="swatches"></div>
+      <p id="styleNotes" style="margin-top:10px"></p>
+      <h3>留给日常使用</h3><p id="useNotes"></p>
+      <div class="homeLinks"><button id="startBuild">逐格建造 ↓</button><button id="stockList">材料清单</button><button id="review">验收排错</button></div>
+    </div>
+  </div>
+  <div class="homeTip"><div class="swap"><button id="previousHome"></button><button id="indexReturn">返回图鉴</button><button id="nextHome"></button></div>
+  <span>拖动只改变观察角度。右转图纸才会更改施工朝向。</span></div>
+</template>
+<script>
+'use strict';
+
+// An orthographic software renderer for the same sixteenth-block boxes as the in-game view.
+// Each visible pixel holds the index of the step that actually put it there.
+function homePaint(canvas,model,azimuth,elevation,cut,small=false,fast=false) {
+  const bounds=canvas.getBoundingClientRect();
+  if(bounds.width<8 || bounds.height<8)return;
+  const scale=fast?.8:Math.min(2,Math.max(1.3,devicePixelRatio||1),1080/bounds.width);
+  const w=canvas.width=Math.round(bounds.width*scale),h=canvas.height=Math.round(bounds.height*scale);
+  const ctx=canvas.getContext('2d'),frame=ctx.createImageData(w,h),rgba=frame.data;
+  const ids=new Int32Array(w*h).fill(-1),depth=new Float32Array(w*h).fill(-Infinity);
+  const co=Math.cos(azimuth),si=Math.sin(azimuth),up=Math.sin(elevation),fw=Math.cos(elevation);
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,unit=1,ox=0,oy=0;
+  function screen(x,y,z) {
+    const along=x*si+z*co;
+    return [ox+unit*(x*co-z*si),oy+unit*(up*along-fw*y),fw*along+up*y];
+  }
+  const boxes=model.boxes.filter(b=>b[2]<(cut+1)*16);
+  for(const b of boxes){
+    for(let n=0;n<8;n++){
+      const [x,y]=screen(b[1]+(n&1?b[4]:0),b[2]+(n&2?b[5]:0),b[3]+(n&4?b[6]:0));
+      x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y);
+    }
+  }
+  unit=Math.min((w-10)/(x1-x0+9),(h-6)/(y1-y0+9))*(small?.91:.93);
+  ox=(w-unit*(x0+x1))/2; oy=(h-unit*(y0+y1))/2;
+  let solid;
+  function face(b,a,u,v,du,dv,lit,top){
+    const ux=u[0]-a[0],uy=u[1]-a[1],vx=v[0]-a[0],vy=v[1]-a[1],det=ux*vy-uy*vx;
+    if(Math.abs(det)<.000001)return;
+    const loX=Math.max(0,Math.floor(a[0]+Math.min(0,ux)+Math.min(0,vx)));
+    const loY=Math.max(0,Math.floor(a[1]+Math.min(0,uy)+Math.min(0,vy)));
+    const hiX=Math.min(w-1,Math.ceil(a[0]+Math.max(0,ux)+Math.max(0,vx)));
+    const hiY=Math.min(h-1,Math.ceil(a[1]+Math.max(0,uy)+Math.max(0,vy)));
+    const paint=b[7],type=b[8],edgeShade=top?.96:.89;
+    for(let y=loY;y<=hiY;y++)for(let x=loX;x<=hiX;x++){
+      const rx=x+.5-a[0],ry=y+.5-a[1];
+      const s=(rx*vy-ry*vx)/det,t=(ry*ux-rx*uy)/det;
+      if(s<0||t<0||s>1||t>1)continue;
+      const i=y*w+x,k=4*i,z=a[2]+s*(u[2]-a[2])+t*(v[2]-a[2]);
+      if(z<depth[i]-.00003)continue;
+      const l=s*du|0,m=t*dv|0;
+      const edge=l===0||m===0||l>=du-1||m>=dv-1;
+      let f=type===5?1.12:lit;
+      switch(type){
+        case 1:f*=m%4?.99:.81;break;
+        case 2:f*=top?1.15:l%3?1.03:.80;break;
+        case 3:f*=m%8===0||(l+4*(m>>3))%9===0?.8:1;break;
+        case 4:if(edge)f*=1.2;break;
+        case 5:f*=(l+m)%6<3?.94:1.22;break;
+        case 6:f*=(((l/3|0)*11+(m>>1)*7+b[0])&3)<2?.86:1.15;break;
+        case 7:f*=(l+m)%4?.99:.92;break;
+        case 8:f*=(l+3*m)%13===1?1.34:1;break;
+      }
+      if(edge&&type!==4&&type!==8)f*=edgeShade;
+      let red=(paint>>16&255)*f,green=(paint>>8&255)*f,blue=(paint&255)*f;
+      if(type===4){
+        const shine=(l+m===6||l+m===8)&&du>7&&dv>7,alpha=edge?.62:shine?.69:.36;
+        red=(solid[k+3]?solid[k]:65)*(1-alpha)+(shine?238:red)*alpha;
+        green=(solid[k+3]?solid[k+1]:105)*(1-alpha)+(shine?253:green)*alpha;
+        blue=(solid[k+3]?solid[k+2]:111)*(1-alpha)+(shine?255:blue)*alpha;
+      }
+      rgba[k]=red;rgba[k+1]=green;rgba[k+2]=blue;rgba[k+3]=255;
+      depth[i]=z; ids[i]=b[0];
+    }
+  }
+  function draw(b){
+    const x=b[1],y=b[2],z=b[3],u=x+b[4],v=y+b[5],e=z+b[6],side=si>=0?u:x,front=co>=0?e:z;
+    face(b,screen(side,y,z),screen(side,y,e),screen(side,v,z),b[6],b[5],.76,false);
+    face(b,screen(x,y,front),screen(u,y,front),screen(x,v,front),b[4],b[5],.98,false);
+    face(b,screen(x,v,z),screen(u,v,z),screen(x,v,e),b[4],b[6],1.13,true);
+  }
+  for(const b of boxes)if(b[8]!==4)draw(b);
+  solid=rgba.slice();
+  for(const b of boxes)if(b[8]===4)draw(b);
+  ctx.putImageData(frame,0,0);
+  return {w,h,ids};
+}
+
+function homeGallery(){
+  const gallery=$('homesIndex'), detail=$('homeDetail'), toggle=$('galleryToggle');
+  const entries=Object.keys(data.homes);
+  const stories={
+    cottage:['起居','小占地，先住再装饰','#f3e4ca',['FIR','POST','BRICK'],
+      '浅橡木墙靠深色木柱分段。门廊比主屋低，屋檐伸出一格，烟囱和两簇红花上下呼应。',
+      '门内左手安床，右手烧炼。先把床边、门后和箱盖上方空出来，最后再搭屋顶和烟囱。'],
+    glasshouse:['种植','一口井，养两畦小麦','#dcebd9',['FIR','GLASS','MASONRY'],
+      '把木拱对准立柱，拱间用整块玻璃。两畦同宽，成熟时的金色麦穗和深木框形成层次。',
+      '24 格田共用一口井，左右都能绕行。四盏灯挂好再播种，站在木道上手动收割和补种。'],
+    windmill:['收纳','十字帆下，432 格储物','#f2dfd5',['SAIL','BEAM','OXIDE'],
+      '砖红底座压住白色塔身，四片帆向同一方向偏转。帆叶是静态装饰，给正面留一片开阔地。',
+      '两侧各放两层木桶，进门放常用品，深处放整组建材。后墙集中摆工作台、切石机、锻造台和熔炉。'],
+    boathouse:['水运','五格船道，双侧靠岸','#d3e9ed',['STRIPE','SAIL','FIR'],
+      '每两排换一次篷布颜色。柱子和护栏退到外沿，船头能看见两盏低灯，夜里也好找入口。',
+      '找两格深的平静水面，船中心离岸约一格时停下。沿内侧栈桥取货，鱼可以直接送进岸上的烟熏炉。'],
+    library:['附魔','十五个书架，解锁 30 级','#e2e3ec',['SHALE','TEAL','IVORY'],
+      '深瓦屋顶分上下两层，用青色窗台连起白墙。顶灯和檐口收在同一中轴上。',
+      '普通书架与附魔台之间留一整圈空气。铁砧、砂轮和木桶嵌进前窗下方，沿外廊可以走一圈。'],
+    lighthouse:['导航','沿 15 格内梯，登临观景廊','#dce6e7',['OXIDE','IVORY','SHALE'],
+      '红白色带等高交替，石质塔座略宽，挑出的观景廊托住深色灯帽。让红白轮廓高过岸边树梢。',
+      '内梯一直伸到平台上方，从两侧离开梯口。灯室靠门口一侧，外圈留路。常亮灯只提供认路照明。']
+  };
+  const name=id=>data.homes[id].guide.name, serial=id=>String(entries.indexOf(id)+1).padStart(2,'0');
+  detail.append($('detailLayout').content.cloneNode(true));
+  const checks=document.createElement('div');
+  checks.id='homeChecks';checks.hidden=true;
+  checks.innerHTML='<div class="help"><section><h2>施工与验收</h2><div id="homeStages"></div></section><section><h2>排错建议</h2><div id="homeFaults"></div></section></div>';
+  $('supplies').after(checks);
+  const canvas=$('modelBoard'),cut=$('cut'),cards=new Map();
+  const village=villagePlanner(entries,name);
+  const hint='拖动查看四周，点选方块跳到对应步骤。拉动高度条可逐层剖开。';
+  let frame=null, az=.55, pitch=.43, maxY=0, current=null, drag=null, pick=-1, raf=0;
+  let linkedPlot=false;
+  function index(site=false){
+    village.switchView(site===true);
+    gallery.hidden=false; $('plans').hidden=true; toggle.textContent='全部工程';
+    scrollTo(0,0);
+    if(site===true)return;
+    if(!cards.size)for(const id of entries){
+      const project=data.drawings.find(d=>d.id===id);
+      const [kind,,color]=stories[id];
+      const card=document.createElement('button');
+      card.className='card';card.id='open-'+id;card.style.setProperty('--sky',color);
+      const extents=[0,2,1].map(j=>{
+        const a=project.steps.map(s=>s[j]);return Math.max(...a)-Math.min(...a)+1;
+      });
+      card.innerHTML='<span class="art"><canvas aria-hidden="true"></canvas><span class="number"></span><span class="category"></span></span>'
+              +'<span class="caption"><strong></strong><span class="spec"></span><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 12h17m-7-7 7 7-7 7"/></svg></span>';
+      card.querySelector('.number').textContent=serial(id);
+      card.querySelector('.category').textContent=kind;
+      card.querySelector('strong').textContent=name(id);
+      card.querySelector('.spec').textContent=extents[0]+' × '+extents[1]+' 格　高 '+extents[2]+' 格　·　'+project.steps.length+' 步';
+      card.onclick=()=>open(id);
+      $('homeCards').append(card);
+      cards.set(id,card.querySelector('canvas'));
+    }
+    previews();
+  }
+  function open(id){
+    // A door from the village planner and a standalone drawing are separate sites,
+    // even when the player picks the same building twice.
+    if(drawing.id!==id || linkedPlot)load(id);
+    else show(drawing,true);
+    scrollTo(0,0);
+  }
+  function previews(){
+    if(gallery.hidden)return;
+    for(const [id,canvas] of cards){
+      const size=canvas.clientWidth+'x'+canvas.clientHeight;
+      if(canvas.dataset.size===size)continue;
+      homePaint(canvas,data.homes[id],id==='windmill'?.39:.55,id==='lighthouse'?.31:.43,40,true);
+      canvas.dataset.size=size;
+    }
+  }
+  function show(plan,resume=false,fromLink=false){
+    if(!resume&&!fromLink&&village.active())village.switchView(false);
+    gallery.hidden=true;$('plans').hidden=false;toggle.textContent='建筑图鉴';
+    current=data.homes[plan.id];
+    if(!resume)linkedPlot=!!current && fromLink && village.active();
+    detail.hidden=checks.hidden=!current;
+    if(!current)return;
+    const id=plan.id, story=stories[id], k=entries.indexOf(id);
+    const [kind,title,color,swatches,style,daily]=story;
+    maxY=Math.max(...plan.steps.map(c=>c[1]));
+    detail.style.setProperty('--sky',color);
+    $('folio').textContent='松湾村　'+serial(id)+' / 06　·　'+kind;
+    $('homeTitle').textContent=title;
+    $('homeSummary').textContent=current.guide.summary;
+    $('styleNotes').textContent=style; $('useNotes').textContent=daily;
+    $('materialsView').replaceChildren();
+    for(const tile of swatches){
+      const box=current.boxes.find(b=>plan.steps[b[0]][3]===T[tile]);
+      if(!box)continue;
+      const swatch=document.createElement('span'),dot=document.createElement('i');
+      dot.style.background='#'+box[7].toString(16).padStart(6,'0');
+      swatch.append(dot,data.parts[T[tile]].material);
+      $('materialsView').append(swatch);
+    }
+    const prev=entries[(k+entries.length-1)%entries.length],next=entries[(k+1)%entries.length];
+    $('previousHome').textContent='← '+name(prev);
+    $('nextHome').textContent=name(next)+' →';
+    $('previousHome').onclick=()=>village.active()?village.open(prev):open(prev);
+    $('nextHome').onclick=()=>village.active()?village.open(next):open(next);
+    $('indexReturn').textContent=village.active()?'返回布局':'返回图鉴';
+    checklist('homeStages',current.guide.stages,true);
+    checklist('homeFaults',current.guide.faults,false);
+    cut.max=maxY;
+    if(!resume){az=id==='windmill'?.39:.55;pitch=.43;cut.value=maxY}
+    drag=null;pick=-1;frame=null;
+    paint();
+  }
+
+  function paint(fast=false) {
+    cancelAnimationFrame(raf);
+    raf=requestAnimationFrame(()=>{
+      if(detail.hidden || !gallery.hidden || !current)return;
+      const layer=+cut.value;
+      frame=homePaint(canvas,current,az,pitch,layer,false,fast);
+      $('cutValue').textContent='Y '+layer;
+      $('viewInfo').textContent=(layer===maxY?'完整外观':'剖至 Y '+layer)+'　·　'+(pitch>1.4?'俯看':pitch>.75?'高视角':'斜视');
+      $('modelFocus').textContent=hint;
+      $('inside').setAttribute('aria-pressed',layer===2&&pitch>.75&&pitch<1.4);
+      $('exterior').setAttribute('aria-pressed',layer===maxY&&pitch<.75);
+      $('above').setAttribute('aria-pressed',pitch>1.4);
+    });
+  }
+  function hit(e){
+    if(!frame)return -1;
+    const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*frame.w/r.width),y=Math.floor((e.clientY-r.top)*frame.h/r.height);
+    return x<0||y<0||x>=frame.w||y>=frame.h?-1:frame.ids[y*frame.w+x];
+  }
+  function goTo(id){ $(id).scrollIntoView({block:'start'}); }
+  canvas.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    pick=-1;
+    drag={x:e.clientX,y:e.clientY,az,pitch,rotated:false,start:hit(e)};
+    canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointermove=e=>{
+    if(!e.isPrimary)return;
+    if(drag){
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(Math.hypot(dx,dy)>4)drag.rotated=true;
+      if(drag.rotated){
+        az=drag.az-dx*.012;
+        pitch=clamp(drag.pitch+dy*.009,.12,Math.PI/2);
+        paint(true);
+      }
+      return;
+    }
+    const i=hit(e);
+    canvas.style.cursor=i<0?'grab':'pointer';
+    $('modelFocus').textContent=i<0?hint:explain(i)+'　·　点击查看施工步骤';
+  };
+  canvas.onpointerup=e=>{
+    if(!drag||!e.isPrimary)return;
+    pick=drag.rotated?-1:drag.start;
+    drag=null;
+    if(pick<0)paint();
+  };
+  // Touch browsers dispatch a compatibility click after pointerup. Scrolling on
+  // pointerup would send that click to the layer diagram and select a second cell.
+  canvas.onclick=()=>{
+    if(pick<0)return;
+    navigate(pick);
+    pick=-1;
+    goTo('work');
+  };
+  canvas.onpointercancel=()=>{drag=null;pick=-1;paint()};
+  canvas.onpointerleave=()=>{if(!drag)$('modelFocus').textContent=hint};
+  $('orbitL').onclick=()=>{az-=Math.PI/2;paint()};
+  $('orbitR').onclick=()=>{az+=Math.PI/2;paint()};
+  $('exterior').onclick=()=>{az=current.guide.id==='windmill'?.39:.55;pitch=.43;cut.value=maxY;paint()};
+  $('inside').onclick=()=>{az=.19;pitch=1.09;cut.value=2;paint()};
+  $('above').onclick=()=>{az=0;pitch=Math.PI/2;paint()};
+  cut.oninput=()=>paint(true);
+  cut.onchange=()=>paint();
+  $('startBuild').onclick=()=>goTo('work');
+  $('stockList').onclick=()=>goTo('supplies');
+  $('review').onclick=()=>goTo('homeChecks');
+  $('indexReturn').onclick=()=>index(village.active());
+  $('planVillage').onclick=()=>index(!village.active());
+  toggle.onclick=()=>{
+    if(!gallery.hidden){
+      village.switchView(false);
+      if(!current||linkedPlot)open(drawing.id);
+      else {show(drawing,true);$('projects').focus();scrollTo(0,0)}
+    }else index();
+  };
+  new ResizeObserver(previews).observe($('homeCards'));
+  new ResizeObserver(()=>{if(!detail.hidden)paint()}).observe(canvas);
+  return {show,index};
+}
+</script>

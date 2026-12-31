@@ -38,7 +38,8 @@ import java.util.UUID;
 /** Developer-only integration test. Uses a fresh, isolated superflat save and a local player. */
 public final class SmokeClient implements ClientModInitializer {
     private final String copy = System.getProperty("mcguide.productionCopy");
-    private final String world = copy == null ? "mcguide-qa-" + UUID.randomUUID() : copy;
+    private final boolean visit = Boolean.getBoolean("mcguide.homevisit");
+    private final String world = visit ? "松湾村 · 建筑示范" : copy == null ? "mcguide-qa-" + UUID.randomUUID() : copy;
     private boolean launched;
     private int ticks;
     private int frame;
@@ -64,6 +65,9 @@ public final class SmokeClient implements ClientModInitializer {
                 || !FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize().getParent()
                         .getFileName().toString().startsWith("restart-")))
             throw new IllegalStateException("Only reopen a disposable copy of a production trial");
+        if (visit && (copy != null || !FabricLoader.getInstance().getGameDir().toAbsolutePath().normalize()
+                .getParent().getFileName().toString().startsWith("visit-")))
+            throw new IllegalStateException("Only reopen a disposable copy of the sample world");
         if (Boolean.getBoolean("mcguide.campaign") || Boolean.getBoolean("mcguide.randomcampaign")) {
             new CampaignAudit().register();
             return;
@@ -80,8 +84,15 @@ public final class SmokeClient implements ClientModInitializer {
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanAssembly");
         if (Boolean.getBoolean("mcguide.facing"))
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanFacing");
-        if (Boolean.getBoolean("mcguide.order") || Boolean.getBoolean("mcguide.routeorder"))
+        if (Boolean.getBoolean("mcguide.order") || Boolean.getBoolean("mcguide.routeorder")
+                || Boolean.getBoolean("mcguide.homeorder"))
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanOrder");
+        if (Boolean.getBoolean("mcguide.homes"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanHomes");
+        if (visit)
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanVisit");
+        if (Boolean.getBoolean("mcguide.homefield"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanHomeField");
         if (Boolean.getBoolean("mcguide.transit"))
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanTransit");
         if (Boolean.getBoolean("mcguide.village"))
@@ -123,13 +134,13 @@ public final class SmokeClient implements ClientModInitializer {
             if (!(mc.currentScreen instanceof TitleScreen) || mc.getOverlay() != null) return;
             launched = true;
             mc.options.pauseOnLostFocus = false;
-            mc.options.getViewDistance().setValue(production ? 5 : 3);
+            mc.options.getViewDistance().setValue(Boolean.getBoolean("mcguide.homes") ? 6 : production ? 5 : 3);
             mc.options.getSimulationDistance().setValue(production ? 6 : 5);
             mc.options.getMaxFps().setValue(production ? 10 : 30);
             mc.options.getGuiScale().setValue(2);
             mc.onResolutionChanged();
-            if (copy != null) {
-                mc.createIntegratedServerLoader().start(copy, () -> {
+            if (copy != null || visit) {
+                mc.createIntegratedServerLoader().start(visit ? "SongwanVillage" : copy, () -> {
                     throw new AssertionError("Could not reopen the trial copy");
                 });
             } else if (rejoin == null || !rejoin.reopen(mc)) createWorld(mc, world);
@@ -365,6 +376,17 @@ public final class SmokeClient implements ClientModInitializer {
                 click(mc, "红石入门");
                 click(mc, "单炉自动熔炉");
                 click(mc, "备料");
+            }
+            case 145 -> {
+                click(mc, "目录");
+                click(mc, "实用建筑");
+                click(mc, "拱顶温室");
+                click(mc, "看成品");
+                click(mc, "看室内");
+            }
+            case 149 -> {
+                click(mc, "返回");
+                System.out.println("MCGUIDE BROWSE glasshouse");
             }
             case 192 -> {
                 click(mc, "三村民恐慌型刷铁机");

@@ -37,6 +37,7 @@ public final class PlanOrder implements Consumer<MinecraftClient> {
     private static final double[] AIMS = {0, -.39, .39};
     private final List<BuildPlan> plans = new ArrayList<>();
     private final boolean routesOnly = Boolean.getBoolean("mcguide.routeorder");
+    private final boolean homesOnly = Boolean.getBoolean("mcguide.homeorder");
     private final List<BlockPos> offsets = new ArrayList<>();
     private final List<String> errors = new ArrayList<>();
     private volatile MinecraftServer server;
@@ -51,10 +52,11 @@ public final class PlanOrder implements Consumer<MinecraftClient> {
     public PlanOrder() {
         for (var project : Project.load()) {
             if (routesOnly && !project.transport() && !project.village()) continue;
+            if (homesOnly && !project.home()) continue;
             plans.add(BuildPlan.create(project, false));
             if (project.id().equals("natural")) plans.add(BuildPlan.create(project, true));
         }
-        if (plans.size() != (routesOnly ? 12 : 30)) throw new AssertionError("Unexpected plan count");
+        if (plans.size() != (routesOnly ? 12 : homesOnly ? 6 : 36)) throw new AssertionError("Unexpected plan count");
         for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++)
             for (int y = -2; y <= 3; y++) offsets.add(new BlockPos(x, y, z));
         offsets.sort(Comparator.comparingDouble(p -> p.getSquaredDistance(BlockPos.ORIGIN)));
@@ -73,9 +75,17 @@ public final class PlanOrder implements Consumer<MinecraftClient> {
             mc.scheduleStop();
             return;
         }
-        if (wetRuns != 20 || checkedSources != 260)
+        if (homesOnly) {
+            if (run!=24 || placed!=10856 || wetRuns!=4 || sources!=4 || checkedSources!=4 || tilled!=96)
+                throw new AssertionError("Review home coverage " + run + "/" + placed + "/" + sources + "/" + tilled);
+            System.out.println("MCGUIDE HOMEORDER PASS builds=" + run + " placements=" + placed
+                    + " sources=" + sources + " tilled=" + tilled);
+            mc.scheduleStop();
+            return;
+        }
+        if (wetRuns != 24 || checkedSources != 264)
             throw new AssertionError("Fluid coverage " + wetRuns + "/" + checkedSources);
-        if (run != 120 || placed != 42252 || sources != 260 || tilled != 16)
+        if (run != 144 || placed != 53108 || sources != 264 || tilled != 112)
             throw new AssertionError("Review placement coverage " + run + "/" + placed + "/" + sources + "/" + tilled);
         System.out.println("MCGUIDE ORDER FLUID PASS builds=" + wetRuns + " sources=" + checkedSources);
         System.out.println("MCGUIDE ORDER PASS builds=" + run + " placements=" + placed
@@ -202,7 +212,7 @@ public final class PlanOrder implements Consumer<MinecraftClient> {
                 player.setStackInHand(Hand.MAIN_HAND, stack);
                 return tryClick(c, p, turn, DOWN, stack, false);
             }
-            case HEAD, DOOR_TOP -> { return matches(c, p, turn, world.getBlockState(p)); }
+            case HEAD, DOOR_TOP, WOOD_TOP -> { return matches(c, p, turn, world.getBlockState(p)); }
             default -> { }
         }
         String hint = c.how(turn);
@@ -232,8 +242,11 @@ public final class PlanOrder implements Consumer<MinecraftClient> {
             case HOPPER -> Direction.valueOf(face.name());
             case TRAPDOOR -> hint.startsWith("从顶上点")
                     ? Direction.valueOf(Blueprint.Face.NORTH.turn(turn).name()) : UP;
-            case BUTTON, SIGN, FIRE -> Direction.valueOf(face.name()).getOpposite();
-            case STONE, WALL, GLASS, TINTED, DIRT, CHEST, OBSIDIAN, BLUE_ICE, GLOWSTONE -> {
+            case BUTTON, SIGN, FIRE, LADDER -> Direction.valueOf(face.name()).getOpposite();
+            case PENDANT -> UP;
+            case STONE, WALL, GLASS, TINTED, DIRT, CHEST, OBSIDIAN, BLUE_ICE, GLOWSTONE,
+                    OAK, FIR, PALE, BEAM, COBBLE, MASONRY, BRICK, SHALE, TEAL, IVORY, OXIDE, SAIL,
+                    STRIPE, BOOKS, LEAVES, ROOF, EAVE, STOOP, RIDGE, CAP -> {
                 if (hint.startsWith("点上方")) yield UP;
                 if (hint.startsWith("点下方") || hint.startsWith("潜行点下方") || hint.startsWith("若悬空")) yield DOWN;
                 for (var side : Direction.Type.HORIZONTAL) {

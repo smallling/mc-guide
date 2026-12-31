@@ -11,7 +11,9 @@ from pathlib import Path
 GUIDE = Path(__file__).resolve().parents[1] / "build/generated/guide/MC-Guide.html"
 OFFSETS = {"北": (0, -1), "东": (1, 0), "南": (0, 1), "西": (-1, 0)}
 STRUCTURAL = {"STONE", "WALL", "GLASS", "TINTED", "DIRT", "OBSIDIAN", "GLOWSTONE", "BLUE_ICE"}
-SOLID = STRUCTURAL | {"LIGHT", "OBSERVER", "POWER", "PISTON", "STICKY"}
+CLADDING = {"OAK", "FIR", "PALE", "BEAM", "COBBLE", "MASONRY", "BRICK", "SHALE", "TEAL",
+            "IVORY", "OXIDE", "SAIL", "STRIPE", "BOOKS", "LEAVES"}
+SOLID = STRUCTURAL | CLADDING | {"LIGHT", "OBSERVER", "POWER", "PISTON", "STICKY", "POST", "HAY"}
 CONTAINER = {"CHEST", "HOPPER"}
 SIDE = re.compile(r"(潜行)?点([东西南北])侧(方块|容器)的([东西南北])面。")
 PROP = re.compile(r"在([东西南北])侧相邻格临时垫块，点它的([东西南北])面，放好拆垫块。")
@@ -115,7 +117,7 @@ def verify(html):
                     continue
                 for _ in range(turns):
                     x, z = -z, x
-                if tile in STRUCTURAL or tile == "CHEST":
+                if tile in STRUCTURAL or tile in CLADDING or tile == "CHEST":
                     note = data["instructions"][action]["note"][turns]
                     target = supports(note, placed, x, y, z)
                     if not target:
@@ -128,9 +130,9 @@ def verify(html):
                 else:
                     placed[x, y, z] = tile
     total = sum(counts.values())
-    if len(data["drawings"]) != 30 or total != 9076 * 4 or counts["side prop"] != 8:
+    if len(data["drawings"]) != 36 or total != 11001 * 4 or counts["side prop"] != 8:
         raise ValueError(f"Check plan coverage after changing instructions: {counts}")
-    print(f"PASS {total} click targets and clear sight lines in 30 plans, four headings, including {counts['side prop']} side props")
+    print(f"PASS {total} click targets and clear sight lines in 36 plans, four headings, including {counts['side prop']} side props")
 
 
 if __name__ == "__main__":

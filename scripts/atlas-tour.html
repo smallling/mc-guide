@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data:;frame-src blob:">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>松湾村 · 实景建筑手册</title>
+<style>
+:root{color-scheme:light;--pine:#133b34;--ink:#133b34;--faint:#567169;--shell:#f7f5ec;--line:#d2d8c8;--orange:#ae582d}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--shell);font:15px/1.7 "Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif}
+body.freeze{overflow:hidden}button{cursor:pointer;background:none;font:inherit;color:inherit;border:0;padding:0;min-height:36px}button:focus-visible{outline:3px solid #d8833a;outline-offset:2px}button:not(.photo):hover{text-decoration:underline;text-underline-offset:4px}button[hidden],[hidden]{display:none!important}
+.wrap{max-width:1500px;padding-inline:clamp(14px,3.2vw,58px);margin:auto}
+header{background:var(--pine);color:white}
+header .wrap,.brand,nav,.row,footer,.navKey,.caption,.series,#tourTop{display:flex;align-items:center}
+header .wrap{height:72px;gap:20px}
+.brand{gap:12px;white-space:nowrap;font-size:18px;font-weight:700;letter-spacing:.3px}.brand svg{width:36px;height:36px}
+.edition{font-size:12px;color:#cce1d4;border-left:1px solid #7e9285;padding-left:18px}
+.atlas{margin-left:auto;color:#ffe1a5;border:1px solid #608a71;border-radius:6px;padding:3px 15px;letter-spacing:.4px;font-size:14px}
+nav{gap:4px;flex-wrap:wrap;margin:18px 0 21px}
+nav button{flex:auto;border-radius:7px;color:#426155;font-weight:550;white-space:nowrap;letter-spacing:.2px;font-size:14px;padding:4px 11px;min-height:39px}
+nav span{font:12px "DejaVu Sans Mono",monospace;opacity:.71;margin-right:7px}
+nav [aria-pressed=true]{background:#dae7d7;color:#153e36;font-weight:bold;box-shadow:inset 0 0 0 1px #c7d8c5}
+nav button:hover{background:#e2eddd}
+article{display:grid;background:#fffefb;border-radius:15px;overflow:hidden;grid-template-columns:minmax(0,2.34fr) minmax(314px,1fr);border:1px solid #cdd8c8;box-shadow:0 3px 1px #21362c07}
+figure,h1,h2,p{margin:0}
+figure{align-self:start;min-width:0}
+.photo{position:relative;width:100%;display:block;background:#172f2d;aspect-ratio:20/13;cursor:zoom-in}
+#picture{display:block;width:100%;height:100%;object-fit:contain}
+.photo span{display:flex;position:absolute;top:14px;right:14px;padding:5px 11px;gap:6px;align-items:center;background:#0b2524ac;color:#fff;font-size:12px;line-height:1.8;border-radius:6px}
+.caption{padding:12px 19px;background:#143a32;gap:10px;justify-content:space-between;min-height:65px}
+.series{gap:6px;flex-wrap:wrap}
+.series button{font-size:14px;min-height:34px;border-radius:6px;color:#e8f1dd;padding:2px 12px;white-space:nowrap}
+.series [aria-pressed=true]{color:#163a35;background:#f6d090;font-weight:bold}
+.row{gap:12px;justify-content:space-between}
+.navKey{color:#e6ecdd;gap:10px;white-space:nowrap}
+#count{color:#e2e9d9;font:13px monospace;letter-spacing:1px}
+.navKey button{display:grid;place-content:center;border:1px solid #7d9f8b;border-radius:6px;min-width:36px;min-height:34px;font-size:20px;line-height:1}
+.navKey button:hover{background:#2a5748}
+aside{display:flex;flex-direction:column;padding:clamp(21px,2.35vw,40px);gap:16px;align-self:stretch}
+.kicker{font-size:12px;letter-spacing:2.4px;color:#946034;font-weight:bold;display:flex;align-items:center;gap:10px}
+.kicker:before{content:"";display:inline-block;width:25px;height:2px;background:#c7955a}
+h1{font:850 clamp(29px,2.6vw,42px)/1.35 "Noto Serif CJK SC","STSong","SimSun",serif;letter-spacing:2px;margin-top:5px}
+#spec{color:#61766e;font-size:13px;margin-top:5px}
+h2{font-size:18px;letter-spacing:.3px;line-height:1.47;margin-bottom:7px}
+p{font-size:14px;color:#395c52;line-height:1.95}
+.tip{padding:13px 16px;background:#f5f1df;border-radius:6px;color:#644c27;font-size:14px;line-height:1.82}
+.tip b{color:#98582e;font-size:12px;letter-spacing:1.4px;display:block;margin-bottom:4px}
+.anchor{margin-top:auto;padding-top:4px}
+#location{font-size:12px;line-height:1.8;color:#597368;display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;align-items:center}
+#location strong{color:var(--ink);font-family:monospace;font-size:13px;letter-spacing:.6px}
+#go{display:flex;width:100%;align-items:center;justify-content:space-between;background:#1b5946;color:white;padding:9px 16px;font-size:15px;border-radius:7px;font-weight:630;margin-top:11px;gap:4px}
+#go:hover{background:#154035}#go::after{content:"→";color:#ffdb9e;font-size:19px;line-height:1}
+footer{gap:12px 20px;justify-content:space-between;flex-wrap:wrap;color:var(--faint);font-size:12px;padding:18px 0 24px}
+footer kbd{font:12px monospace;border:1px solid #c4cbb9;border-bottom-width:2px;padding:2px 6px;border-radius:4px;background:#fffef6}
+dialog{border:0;padding:0;max-width:none;max-height:none;width:100%;height:100%;background:#0c201ef7;color:white;margin:0;overscroll-behavior:contain}
+dialog::backdrop{background:#0c201eeb}dialog[open]{display:flex;align-items:center;justify-content:center;flex-direction:column}
+#zoom img{width:100%;height:calc(100% - 60px);object-fit:contain;cursor:zoom-out}
+#zoom .row{justify-content:space-between;width:100%;padding-inline:5vw;min-height:60px}
+.close{padding:3px 13px;border-radius:6px;font-size:14px;border:1px solid #a0c5b6}
+#tourTop{height:48px;justify-content:space-between;padding-inline:3vw;width:100%;gap:10px;background:#0e2d27}
+#tourTop strong{font-size:14px;color:#e6eede;font-weight:540}
+iframe{width:100%;height:calc(100% - 48px);border:0;background:var(--shell)}
+@media(max-width:1180px){.wrap{padding-inline:23px}article{grid-template-columns:minmax(0,2fr) minmax(310px,1fr)}aside{padding:18px;gap:12px}nav{margin:14px 0}nav button{font-size:13px;padding-inline:8px}nav span{display:none}figure{align-self:stretch;display:flex;flex-direction:column;background:#12352e}.photo{margin:auto}.caption{flex-wrap:wrap}.series button{padding:3px 9px}.tip{font-size:13px}}
+@media(max-width:920px){.wrap{padding-inline:16px}header .wrap{height:60px}.brand{font-size:16px;gap:8px}.edition{display:none}article{display:flex;flex-direction:column}nav{display:grid;grid-template-columns:repeat(4,1fr);margin:10px 0 14px}nav button{min-height:35px}aside{display:grid;grid-template-columns:1fr 1fr;gap:16px 22px;padding:20px}.caption{min-height:54px;padding:10px 14px}aside>div:first-child{grid-column:1/-1}.anchor{align-self:center;width:100%}.brand svg{width:30px}.tip{font-size:14px}footer .keys{display:none}}
+@media(max-width:620px){.wrap{padding-inline:11px}.brand{font-size:15px;gap:7px}.brand svg{width:26px}header .wrap{height:53px;gap:6px}.atlas{font-size:12px;padding:2px 9px;min-height:32px}.photo span{font-size:11px;right:7px;top:7px}.caption{padding:7px 10px;justify-content:center;gap:5px 12px}.series{justify-content:center;gap:3px}.series button{font-size:13px;min-height:32px;padding-inline:8px}.navKey button{min-width:34px}.navKey{gap:6px}.navKey #count{font-size:12px}nav{gap:3px}nav button{font-size:13px;letter-spacing:0;min-height:34px;padding:4px 2px}article{border-radius:11px}aside{padding:18px 16px;display:flex;gap:14px}h1{font-size:28px}.tip{padding:11px 13px}#zoom .row{padding:7px 13px}#zoomTitle{font-size:13px}.close{white-space:nowrap;font-size:13px}footer{padding:12px 4px 24px}#tourTop strong{font-size:12px}}
+@media(prefers-reduced-motion:no-preference){button{transition:background-color .18s}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+ <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="M6 24V15L17 6L28 15V24M13 24V17H20V24M24 4V10" stroke="#ffdc96"/><path d="M3 29l7-2 6 2 7-2 7 2 7-2M3 35l7-2 6 2 7-2 7 2 7-2" stroke="#9edfc5"/><circle fill="#fbd38e" cx="34" cy="8" r="3"/></svg>松湾村 · 实景建筑手册</div>
+ <span class="edition">MC Guide　/　Java 版 1.21.1</span>
+ <button class="atlas" id="catalogue">离线图鉴　↗</button>
+</div></header>
+<main class="wrap">
+ <nav aria-label="建筑与施工演示" id="groups"></nav>
+ <article>
+   <figure>
+     <button class="photo" id="enlarge" aria-label="放大游戏截图"><img id="picture" alt=""><span>⛶　放大</span></button>
+     <figcaption class="caption">
+       <div class="series" id="views" aria-label="当前建筑的视角"></div>
+       <div class="navKey"><button id="prev" aria-label="上一张">←</button><span id="count"></span><button id="next" aria-label="下一张">→</button></div>
+     </figcaption>
+   </figure>
+   <aside aria-live="polite">
+      <div><div class="kicker" id="kicker"></div><h1 id="title"></h1><div id="spec"></div></div>
+      <div><h2 id="topic"></h2><p id="body"></p></div>
+      <div class="tip"><b>建造提示</b><span id="tip"></span></div>
+      <div class="anchor"><div id="location"><span id="where"></span><strong id="point"></strong></div><button id="go"></button></div>
+   </aside>
+ </article>
+ <footer><span>画面来自 Java 版游戏测试。坐标仅供参观松湾村示范存档。示范村由测试程序按图布置，日常施工需自己动手。</span><span class="keys"><kbd>←</kbd> <kbd>→</kbd> 换照片　 <kbd>Esc</kbd> 返回</span></footer>
+</main>
+<dialog id="zoom" aria-labelledby="zoomTitle"><img id="large" alt=""><div class="row"><span id="zoomTitle"></span><button class="close" id="closeZoom">关闭 ×</button></div></dialog>
+<dialog id="book" aria-label="施工图册"><div id="tourTop"><button class="close" id="closeBook">← 返回实景</button><strong>MC Guide　·　离线施工图册</strong></div><iframe id="atlas" sandbox="allow-scripts allow-downloads" title="建筑图鉴和逐格清单"></iframe></dialog>
+<script>
+'use strict';
+const chapters=/*DATA*/;
+const photos=/*SHOTS*/;
+const atlas='/*SOURCE*/';
+const items=chapters.flatMap((g,k)=>g.images.map(s=>({...s,k})));
+const $=s=>document.getElementById(s),prefix=n=>('0'+n).slice(-2);
+let current=-1,active=-1,url='';
+function tab(label,fn){
+ const b=document.createElement('button');b.innerText=label;b.onclick=fn;return b;
+}
+for(const [i,g] of chapters.entries()){
+ const b=tab(g.tab,()=>choose(items.findIndex(s=>s.k===i)));
+ if(i>0&&i<7){const n=document.createElement('span');n.innerText=prefix(i);b.prepend(n)}
+ $('groups').append(b);
+}
+function choose(n){
+ const at=(n+items.length)%items.length, s=items[at], g=chapters[s.k];
+ const changing=active!==s.k;
+ if(changing){
+  [...$('groups').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===s.k));
+  $('views').replaceChildren();
+  for(const p of g.images)$('views').append(tab(p.button,()=>choose(items.findIndex(v=>v.id===p.id))));
+ }
+ active=s.k;current=at;
+ [...$('views').children].forEach((b,i)=>b.setAttribute('aria-pressed',g.images[i].id===s.id));
+ $('picture').alt=g.title+' · '+s.topic;
+ $('picture').src=photos[s.id];
+ $('kicker').innerText=active===0?'松湾村　/　海岸全景':active===7?'操作实测　/　客户端':'建筑 '+prefix(active)+'　/　06';
+ $('title').innerText=g.title;
+ $('spec').innerText=g.brief;
+ $('topic').innerText=s.topic;
+ $('body').innerText=s.text;
+ $('tip').innerText=s.tip;
+ $('location').hidden=!g.pos;
+ $('where').innerText=active===0?'出生位置　X Y Z':active===4?'示范村 · 岸边地板':'示范村 · 门槛坐标';
+ $('point').innerText=g.pos;
+ $('go').innerText=active===0?'规划村落布局':active===7?'查看六座建筑':'打开'+g.title+'逐格图';
+ $('count').innerText=prefix(at+1)+' / '+items.length;
+ document.title=g.title+' · '+s.topic+' | 松湾村';
+ if($('zoom').open)zoom();
+}
+function zoom(){
+ $('large').src=$('picture').src;
+ $('large').alt=$('zoomTitle').innerText=$('picture').alt;
+ if(!$('zoom').open){$('zoom').showModal();document.body.classList.add('freeze')}
+}
+function openBook(plan){
+ if(!url)url=URL.createObjectURL(new Blob([Uint8Array.from(atob(atlas),c=>c.charCodeAt(0))],{type:'text/html;charset=utf-8'}));
+ $('atlas').src=url+'#'+plan;
+ $('book').showModal();
+ document.body.classList.add('freeze');
+}
+$('closeBook').onclick=()=>$('book').close();
+$('book').onclose=()=>{$('atlas').src='about:blank';document.body.classList.remove('freeze')};
+$('catalogue').onclick=()=>openBook('homes');
+$('go').onclick=()=>openBook(active===7?'homes':chapters[active].id);
+$('enlarge').onclick=zoom;
+$('closeZoom').onclick=$('large').onclick=()=>$('zoom').close();
+$('zoom').onclose=()=>document.body.classList.remove('freeze');
+$('prev').onclick=()=>choose(current-1);
+$('next').onclick=()=>choose(current+1);
+document.addEventListener('keydown',e=>{
+ if($('book').open||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();choose(current+(e.key==='ArrowLeft'?-1:1))}
+});
+const initial=items.findIndex(s=>s.id===location.hash.slice(1));
+choose(Math.max(0,initial));
+</script>
+</body>
+</html>

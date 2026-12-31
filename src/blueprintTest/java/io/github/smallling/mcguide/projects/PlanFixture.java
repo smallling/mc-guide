@@ -55,11 +55,11 @@ public final class PlanFixture implements PlanHook {
             BlockState state = state(world, p, c, turns);
             int flags = Block.NOTIFY_ALL;
             switch (c.tile()) {
-                case DOOR_LEFT, DOOR_RIGHT -> {
+                case DOOR_LEFT, DOOR_RIGHT, WOOD_DOOR -> {
                     hinge = c.tile() == Tile.DOOR_LEFT ? "left" : "right";
                     flags = Block.FORCE_STATE | Block.NOTIFY_LISTENERS;
                 }
-                case DOOR_TOP -> state = state.with(DOOR_HINGE, hinge.equals("left") ? DoorHinge.LEFT : DoorHinge.RIGHT);
+                case DOOR_TOP, WOOD_TOP -> state = state.with(DOOR_HINGE, hinge.equals("left") ? DoorHinge.LEFT : DoorHinge.RIGHT);
                 case BED -> flags = Block.FORCE_STATE | Block.NOTIFY_LISTENERS;
                 default -> { }
             }
@@ -104,8 +104,10 @@ public final class PlanFixture implements PlanHook {
             case BED -> state.with(BED_PART, BedPart.FOOT);
             case HEAD -> state.with(BED_PART, BedPart.HEAD);
             case DOOR_LEFT -> state.with(DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER).with(DOOR_HINGE, DoorHinge.LEFT);
-            case DOOR_RIGHT -> state.with(DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER).with(DOOR_HINGE, DoorHinge.RIGHT);
-            case DOOR_TOP -> state.with(DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER);
+            case DOOR_RIGHT, WOOD_DOOR -> state.with(DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER).with(DOOR_HINGE, DoorHinge.RIGHT);
+            case DOOR_TOP, WOOD_TOP -> state.with(DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER);
+            case LEAVES -> state.with(PERSISTENT, true);
+            case PENDANT -> state.with(HANGING,true);
             case TOP_SLAB -> state.with(SLAB_TYPE, SlabType.TOP);
             case TRAPDOOR -> state.with(BLOCK_HALF, BlockHalf.TOP);
             case SHUTTER -> {

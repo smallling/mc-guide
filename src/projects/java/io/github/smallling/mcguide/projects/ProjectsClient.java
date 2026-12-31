@@ -16,6 +16,7 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.screen.CrafterScreenHandler;
+import net.minecraft.screen.EnchantmentScreenHandler;
 import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.HopperScreenHandler;
 import net.minecraft.screen.MerchantScreenHandler;
@@ -80,14 +81,25 @@ public final class ProjectsClient implements ClientModInitializer {
                     && (tracking.project.iron() || tracking.project.spawn() && !tracking.project.spawner())
                     && SiteReader.lookingAtChest(mc);
             boolean merchant = tracking.project.village() && handler instanceof MerchantScreenHandler;
-            if (!storage && !merchant && !(handler instanceof CrafterScreenHandler || handler instanceof HopperScreenHandler)) return;
+            boolean library = tracking.project.id().equals("library") && handler instanceof EnchantmentScreenHandler;
+            boolean mill = tracking.project.id().equals("windmill") && screen instanceof GenericContainerScreen;
+            if (!storage && !merchant && !library && !mill
+                    && !(handler instanceof CrafterScreenHandler || handler instanceof HopperScreenHandler)) return;
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
                 if (tracking == null || mc.options.hudHidden || mc.player == null
                         || mc.player.currentScreenHandler != handler || GuideClient.currentHint() != tracking.hint
                         || tracking.hint == null || height < 205) return;
                 try {
                     String note;
-                    if (merchant && tracking.project.village() && handler instanceof MerchantScreenHandler offers) {
+                    if (library && tracking.project.id().equals("library") && handler instanceof EnchantmentScreenHandler table) {
+                        if (mc.currentScreen != screen || height < 210) return;
+                        note = HomeReader.enchanting(table);
+                    } else if (mill && tracking.project.id().equals("windmill")
+                            && handler instanceof GenericContainerScreenHandler container) {
+                        if (mc.currentScreen != screen || height < 210) return;
+                        note = HomeReader.storage(container);
+                        if (note.isEmpty()) return;
+                    } else if (merchant && tracking.project.village() && handler instanceof MerchantScreenHandler offers) {
                         if (mc.currentScreen != screen || height < 210) return;
                         note = RouteReader.offers(offers);
                         if (note.isEmpty()) return;

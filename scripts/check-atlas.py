@@ -190,7 +190,7 @@ def segment_bill(page):
     page.click("#segment")
     assert "发射器" not in items.inner_text()
     total = page.evaluate(CHECK_SEGMENTS)
-    assert total == 12149, total
+    assert total == 14956, total
     page.click("#all")
     return total
 
@@ -288,16 +288,20 @@ def routes(page):
     assert page.locator("#route").is_hidden()
 
 
+def download_file(page, selector, name):
+    with page.expect_download() as result:
+        page.click(selector)
+    file = result.value
+    assert file.suggested_filename == "MC-Guide-" + name + ".txt"
+    raw = file.path().read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbf") and b"\r\n" in raw
+    return raw.decode("utf-8-sig")
+
+
 def work_sheets(page):
     """Test actual offline downloads, including a rotated and customised first booth."""
     def download(name):
-        with page.expect_download() as result:
-            page.click("#saveList")
-        file = result.value
-        assert file.suggested_filename == "MC-Guide-" + name + ".txt"
-        raw = file.path().read_bytes()
-        assert raw.startswith(b"\xef\xbb\xbf") and b"\r\n" in raw
-        return raw.decode("utf-8-sig")
+        return download_file(page, "#saveList", name)
 
     page.select_option("#projects", "trade_hall")
     page.click("#all")
@@ -362,7 +366,7 @@ def work_sheets(page):
 
 
 def exercise(page):
-    assert page.locator("#projects option").count() == 30
+    assert page.locator("#projects option").count() == 36
     page.click("#iso")
     page.evaluate("layer(9)")
     assert page.evaluate("Boolean(isometric && selectedAt)")
@@ -404,9 +408,176 @@ def exercise(page):
     return page.evaluate(CHECK_PLANS)
 
 
+def houses(page, cover=None):
+    """Operate the rendered gallery with the pointer. Do not read renderer hit buffers."""
+    if not page.is_visible("#homesIndex"):
+        page.click("#galleryToggle")
+    ids = page.evaluate("Object.keys(data.homes)")
+    assert ids == ["cottage", "glasshouse", "windmill", "boathouse", "library", "lighthouse"]
+    assert page.locator("#homeCards button").count() == 6
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    if cover:
+        page.mouse.move(1, 1)
+        page.locator("#homeCards").screenshot(path=str(cover))
+    for name in ids:
+        page.click("#open-" + name)
+        page.wait_for_function("() => $('modelFocus').innerText.length > 0 && $('modelBoard').width > 200")
+        assert page.evaluate("drawing.id") == name
+        assert page.locator("#materialsView span").count() == 3
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        assert page.locator("#homeStages details").count() >= 4
+        assert page.locator("#homeFaults details").count() >= 3
+        page.click("#rotate")
+        page.click("#inside")
+        page.click("#orbitR")
+        page.wait_for_function("() => $('cutValue').textContent === 'Y 2'")
+        assert page.evaluate("turns === 1 && step === 0")
+        page.click("#above")
+        page.wait_for_function("() => $('viewInfo').textContent.includes('俯看')")
+        page.focus("#cut")
+        page.keyboard.press("Home")
+        page.wait_for_function("() => $('cutValue').textContent === 'Y 0'")
+        assert page.evaluate("turns === 1 && step === 0")
+        page.click("#exterior")
+        page.wait_for_function("() => $('viewInfo').textContent.includes('完整外观')")
+        canvas = page.locator("#modelBoard")
+        canvas.scroll_into_view_if_needed()
+        point = canvas.evaluate("""el => {
+            const r=el.getBoundingClientRect(), w=el.width, h=el.height;
+            const buf=el.getContext('2d').getImageData(0,0,w,h).data;
+            for(let y=Math.floor(h*.25);y<h*.8;y+=6) for(let x=Math.floor(w*.45);x<w*.65;x+=6){
+                if([0,4,-4,4*w,-4*w].every(k=>buf[(y*w+x+k)*4+3]>240))
+                    return [r.left+(x+.5)*r.width/w,r.top+(y+.5)*r.height/h]
+            }
+        }""")
+        assert point, name
+        page.mouse.move(*point)
+        page.wait_for_function("() => $('modelFocus').textContent.startsWith('第 ')")
+        caption = page.inner_text("#modelFocus")
+        if page.viewport_size["width"] < 500:
+            page.touchscreen.tap(*point)
+        else:
+            page.mouse.click(*point)
+        assert page.evaluate("turns") == 1
+        assert page.input_value("#step") == caption.split()[1], (name, caption)
+        assert page.inner_text("#action") in caption
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        page.click("#review")
+        assert page.evaluate("() => $('homeChecks').getBoundingClientRect().top < innerHeight")
+        page.click("#indexReturn")
+    page.click("#galleryToggle")
+    assert page.is_visible("#plans")
+    page.select_option("#projects", "panic")
+    assert not page.is_visible("#homeDetail") and not page.is_visible("#homeChecks")
+
+
+def village(page, screenshot=None):
+    """Travel from the site layout to each construction plan, including negative world coordinates."""
+    page.click("#galleryToggle")
+    page.click("#planVillage")
+    assert page.locator("#villageMap .siteSpot").count() == 6
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    assert page.inner_text("#siteSize") == "建筑范围　X 61 × Z 42 格"
+    if screenshot:
+        page.mouse.move(1, 1)
+        page.locator("#villagePanel").screenshot(path=str(screenshot))
+    assert page.evaluate("""() => {
+      const c = $('villageMap').querySelector('canvas');
+      return c.getContext('2d').getImageData(580,80,4,4).data[3] === 255;
+    }""")
+    page.locator("#villageMap button").nth(4).click()
+    assert page.evaluate("[drawing.id,origin,turns]") == ["library", [11, -60, -10], 0]
+    page.click("#nextHome")
+    assert page.evaluate("[drawing.id,origin]") == ["lighthouse", [22, -60, 11]]
+    page.click("#indexReturn")
+    for selector, value in [("siteX", "-4321"), ("siteY", "62"), ("siteZ", "9876")]:
+        page.fill("#" + selector, value)
+    # Offsets are independently derived from the six fixed door locations in Harbor.
+    assert page.evaluate("""() => {
+        const expected = {cottage:[-15,-7],glasshouse:[-30,-17],windmill:[-9,-23],
+                          boathouse:[0,0],library:[10,-18],lighthouse:[21,3]};
+        let runs=0;
+        for(let r=0;r<4;r++){
+          $('shore').selectedIndex=r;
+          $('shore').dispatchEvent(new Event('input'));
+          const occupied=new Set();
+          for(const [id,[x,z]] of Object.entries(expected)){
+            const [dx,dz]=[[x,z],[-z,x],[-x,-z],[z,-x]][r];
+            $('plot-'+id).click();
+            const point=[-4321+dx,62,9876+dz];
+            if(origin.join()!==point.join() || turns!==r || drawing.id!==id || step!==0 ||
+               $('includeWorld').checked || !$('origin').open) throw Error('village '+id+' '+r);
+            const cells = new Set();
+            for(let i=0;i<drawing.steps.length;i++){
+              const p=axes(i).join();
+              if(occupied.has(p))throw Error(id+' overlaps '+p);
+              cells.add(p);
+            }
+            for(const pos of cells)occupied.add(pos);
+            $('indexReturn').click();
+            if($('villagePanel').hidden) throw Error('lost layout');
+            runs++;
+          }
+        }
+        return runs;
+    }""") == 24
+    assert page.inner_text("#siteSize") == "建筑范围　X 42 × Z 61 格"
+    assert "图上为西" in page.inner_text("#siteHeading")
+    sheet = download_file(page, "#siteSave", "village-r270")
+    assert "世界 X" not in sheet and "9876" not in sheet and "-4321" not in sheet
+    assert "附魔书阁　相对 X -18  Y 0  Z -10" in sheet and sheet.count("终点　相对") == 9
+    bill = page.evaluate("""() => {
+        const result={};
+        for(const d of data.drawings.filter(d=>d.group==='实用建筑')){
+          for(const s of d.steps){
+            const item=data.parts[s[3]].material;
+            if(item)result[item]=(result[item]||0)+1;
+          }
+        }
+        return result;
+    }""")
+    assert len(bill) > 30
+    rows = [s for s in sheet.splitlines() if s.startswith("[ ] ") and " × " in s]
+    assert sorted(rows) == sorted(f"[ ] {item} × {count}" for item, count in bill.items())
+    page.check("#siteWorld")
+    personal = download_file(page, "#siteSave", "village-r270-world")
+    assert "世界 X -4339  Y 62  Z 9866" in personal and personal.count("世界 X") == 24
+    for axis, bad in (("Y", "298"), ("Y", "-63"), ("X", "-29999983"), ("Z", "29999983"),
+                      ("Z", ""), ("X", "1.1")):
+        page.click("#siteReset")
+        page.fill("#site"+axis, bad)
+        assert page.is_visible("#siteWarning") and page.is_disabled("#siteSave")
+        assert not page.is_checked("#siteWorld") and page.is_disabled("#plot-windmill")
+    page.click("#siteReset")
+    for height in ("-62", "297"):
+        page.fill("#siteY", height)
+        assert page.is_enabled("#siteSave")
+    for back in ("#planVillage", "#galleryToggle"):
+        if not page.is_visible("#villagePanel"):
+            page.click("#galleryToggle")
+            page.click("#planVillage")
+        assert not page.is_checked("#siteWorld")
+        page.fill("#siteY", "62")
+        page.select_option("#shore", index=1)
+        page.check("#siteWorld")
+        page.click("#plot-cottage")
+        assert page.evaluate("turns===1 && origin[1]===62")
+        page.check("#includeWorld")
+        page.click("#indexReturn")
+        page.click(back)
+        if back == "#planVillage":
+            page.click("#open-cottage")
+        assert page.evaluate("drawing.id==='cottage' && origin===null && turns===0 && !$('includeWorld').checked")
+        assert "世界 X" not in page.evaluate("workList().text")
+    page.select_option("#projects", "panic")
+    assert page.evaluate("origin===null && turns===0 && $('homeDetail').hidden")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chromium", help="Use an existing Chromium executable")
+    parser.add_argument("--cover", type=Path, help="Save a desktop gallery screenshot for the building guide")
+    parser.add_argument("--layout", type=Path, help="Save the interactive village layout for the building guide")
     parser.add_argument("guide", nargs="?", type=Path, default=GUIDE)
     args = parser.parse_args()
     html = args.guide.read_text(encoding="utf-8")
@@ -415,21 +586,25 @@ def main():
         for width, height, scale in SCREENS:
             errors = []
             page = browser.new_page(viewport={"width": width, "height": height},
-                                    device_scale_factor=scale, offline=True)
+                                    device_scale_factor=scale, offline=True, has_touch=width < 500)
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.on("request", lambda request: errors.append(request.url))
             page.set_default_timeout(120_000)
             page.set_content(html, wait_until="load")
+            if page.is_visible("#homesIndex"):
+                page.click("#galleryToggle")
             count, failures = exercise(page)
             routes(page)
             work_sheets(page)
             bills = segment_bill(page)
             links = page.evaluate(CHECK_LINKS)
             booths = page.evaluate(CHECK_BOOTHS)
+            houses(page, args.cover if width == 1340 else None)
+            village(page, args.layout if width == 1340 else None)
             assert (links, booths) == (36, 2744)
-            assert count == 360 and not failures and not errors, (width, count, failures, errors)
+            assert count == 432 and not failures and not errors, (width, count, failures, errors)
             print(f"PASS {width}x{height} scale={scale} checks={count} segment-bills={bills} "
-                  f"routes={links} halls={booths} downloads=4 requests=0", flush=True)
+                  f"routes={links} halls={booths} homes=6 village=24 downloads=6 requests=0", flush=True)
             page.close()
         browser.close()
 

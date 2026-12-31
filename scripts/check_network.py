@@ -67,8 +67,9 @@ def check_jars(host, guest, addons, local):
     require(all(re.fullmatch("[0-9a-f]{64}", digest) for digest in guest.values()), "invalid JAR hash")
 
 
-def check_host(lines, addons, local, routes=False):
+def check_host(lines, addons, local, routes=False, homes=False):
     worlds, visits, samples, corners = [], [[], [], []], [], []
+    books = []
     expected = {"eyes": 16, "stored": 0, "retrieved": 16, "other-player": 16, "placed": 14,
                 "death-pad": 14, "death": 0, "recover-drops": 0, "recovered": 14}
     for line in lines:
@@ -86,6 +87,12 @@ def check_host(lines, addons, local, routes=False):
                 require(int(match[4]) == expected[task], f"{task}: wrong synchronized inventory")
         if line.startswith("LOCAL "):
             (corners if " corner=" in line else samples).append(line)
+        if line.startswith("BOOK "):
+            match = re.fullmatch(r"BOOK visit=(\d) eyes=(\d+) hint=eyes.trace hud=(idle|visible) age=(\d+)", line)
+            require(match and int(match[1]) == len(worlds) - 1 < 3 and visits[int(match[1])][-1:] == ["leave"],
+                    "host book outside exit check")
+            require(match[3] == "visible" or int(match[4]) > 1900, "unexpectedly hidden host HUD")
+            books.append((int(match[1]), int(match[2])))
     require(len(worlds) == 3 and worlds[0] == worlds[2] != worlds[1], "expected A, B, original A")
     require(visits == tasks(addons, routes), "missing or out-of-order server interactions")
     require(lines[-1:] == ["HOST PASS"], "host did not complete")
@@ -102,12 +109,15 @@ def check_host(lines, addons, local, routes=False):
     require(samples == expected_samples, "local guide inventory or hint changed with guest")
     expected_corners = [f"LOCAL visit={i} corner={c}" for i, c in enumerate(("左上", "左上", "右上"))]
     require(corners == (expected_corners if local else []), "local preference across worlds")
+    require(books == ([(0, 15), (1, 16), (2, 16)] if local and homes else []), "host book inventory or hint")
     return len(samples)
 
 
-def check_routes(lines, index, names):
+def check_routes(lines, index, names, homes=False):
     order = ["portal-memory", "village-tools", "village-track", "village-active", "village-stop",
              "rail-track", "rail-start", "rail-active", "rail-stop", "resume-route-goal", "no-stale-site"]
+    if homes:
+        order = ["house-preview", "house-track", "house-active", "house-stop", "resume-house-goal"] + order
     if index == 1:
         order += ["open-pair", "private-pair", "relative-site", "resume-personal-goal",
                   "server-brake-pad", "aim-brake", "mark-brake", "server-brake-feed", "place-brake",
@@ -119,6 +129,9 @@ def check_routes(lines, index, names):
     expected = {"village-tools": "build.plan", "village-active": "work.librarian.stage",
                 "rail-track": "build.plan", "rail-active": "work.rail_switch.stage",
                 "resume-route-goal": "build.plan"}
+    if homes:
+        expected.update({"house-track": "build.plan", "house-active": "work.cottage.stage",
+                         "resume-house-goal": "build.plan"})
     if index == 1:
         expected.update({"place-brake": "work.rail_station.block.73 铺制动动力铁轨",
                          "powered-brake": "work.rail_station.block.73 停车轨应熄灭，等脉冲结束再查",
@@ -132,11 +145,18 @@ def check_routes(lines, index, names):
                         f"visit {index}: wrong HUD at {step}")
 
 
-def check_guest(lines, addons, delay, routes=False):
+def check_guest(lines, addons, delay, routes=False, homes=False):
     probes = [[], [], []]
+    clocks = []
     tick = -1
     visit = 0
     for line in lines:
+        if line.startswith("MENU "):
+            marker = re.fullmatch(r"MENU visit=(\d) before=(\d+) after=(\d+) ticks=(\d+)", line)
+            require(marker and int(marker[1]) == visit < 3 and int(marker[3]) > int(marker[2])
+                    and 13 <= int(marker[4]) <= 200 and probes[visit][-1:] == ["default-preferences"],
+                    "online handbook clock")
+            clocks.append(visit)
         if not line.startswith("GUEST visit="):
             continue
         match = re.fullmatch(r"GUEST visit=(\d) tick=(\d+) pass=([a-z0-9-]+)", line)
@@ -149,6 +169,7 @@ def check_guest(lines, addons, delay, routes=False):
             probes[visit].append(match[3])
         require(int(match[1]) == visit, "guest visit mismatch")
     require(visit == 3 and lines[-1:] == [f"GUEST PASS projects={str(addons).lower()}"], "guest did not finish")
+    require(clocks == ([0, 1, 2] if homes else []), "missing online handbook clock")
     for index, (names, actions) in enumerate(zip(probes, tasks(addons, routes))):
         actual = [p for p in names if p.startswith(("send-", "server-"))]
         require(actual == [prefix + a for a in actions for prefix in ("send-", "server-")],
@@ -157,7 +178,7 @@ def check_guest(lines, addons, delay, routes=False):
         if addons:
             required += ["project-isolation", "no-stale-site"]
             if routes:
-                check_routes(lines, index, names)
+                check_routes(lines, index, names, homes)
         required += [["recipe-unknown", "recipe-restored", "eyes-recheck", "search-resumed",
                       "hide-death", "no-old-death"],
                      ["first-mark", "second-mark", "read-trail", "reduced-debug", "restored-debug", "no-old-trail"],
@@ -194,8 +215,9 @@ def verify(record, addons, local, delay):
         events = [e for e in role["events"] if e.startswith("incoming delay")]
         require(events == ([f"incoming delay_ms={delay}"] * 3 if delay else []), "delay at each connection")
     expanded = "mc-guide-0.4.0-beta.5.jar" not in guest["mods"]
-    samples = check_host(host["events"], addons, local, expanded)
-    count, ack = check_guest(guest["events"], addons, delay, expanded)
+    homes = expanded and "mc-guide-0.4.0-beta.6.jar" not in guest["mods"]
+    samples = check_host(host["events"], addons, local, expanded, homes)
+    count, ack = check_guest(guest["events"], addons, delay, expanded, homes)
     require(record["guest_stats_a"] == {"used_eyes": 2, "deaths": 1, "picked_up_eyes": 14},
             "guest vanilla statistics on original world A")
     return dict(connections=3, host_checks=sum(map(len, tasks(addons, expanded))), guest_steps=count,
@@ -230,6 +252,8 @@ if __name__ == "__main__":
         verify_bundled(evidence)
         print("Beta.6 network results")
         verify_bundled(evidence / "beta.6")
+        print("Beta.7 network results")
+        verify_bundled(evidence / "beta.7")
     else:
         if not args.directory:
             parser.error("supply a loopback directory")

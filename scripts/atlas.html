@@ -134,12 +134,15 @@ footer{color:var(--muted);font-size:13px;margin:15px 0 27px;line-height:1.8}
 <body>
 <header><div class="wrap">
 <svg class="mark" viewBox="0 0 30 30" aria-hidden="true"><path fill="none" stroke="#88cbab" stroke-width="2" d="M10 2H20L28 10V20L20 28H10L2 20V10Z"/><path fill="#fcc875" d="M23 7L18 18L12 12Z"/><path fill="#c3e9ce" d="M7 23L18 18L12 12Z"/></svg>
-<span class="brand">MC Guide</span><span class="kicker">逐格建造图册</span><span class="meta">Java 版 1.21.1</span>
+<span class="brand">MC Guide</span><span class="kicker">逐格建造图册</span><span class="meta">Java 版 1.21.1</span><button id="galleryToggle">建筑图鉴</button>
 </div></header>
 <main class="wrap">
+<!--HOMES-->
+<div id="plans">
 <div class="bar"><div><h1 id="heading"></h1><div class="sub" id="geometry"></div></div>
 <div class="tools"><a href="#route" id="jump" hidden></a><select aria-label="选择工程" id="projects"></select><button id="rotate" title="顺时针旋转图纸与方向">↻ 右转 90°</button><button id="reset">从头看</button></div></div>
-<div class="workspace">
+<div id="homeDetail" hidden></div>
+<div class="workspace" id="work">
 <section class="drawing" aria-label="逐层图纸">
 <div class="row">
 <div class="tabs"><button id="flat" aria-pressed="true">俯视</button><button id="iso" aria-pressed="false">立体</button></div>
@@ -163,7 +166,7 @@ footer{color:var(--muted);font-size:13px;margin:15px 0 27px;line-height:1.8}
 <p id="coordNote"></p></details>
 </section>
 </div>
-<section class="materials" aria-label="材料清单">
+<section class="materials" id="supplies" aria-label="材料清单">
 <div class="row"><h2>材料清单</h2><div class="tabs"><button id="all" aria-pressed="true">整份图纸</button><button id="rest" aria-pressed="false">从本步起</button><button id="segment" aria-pressed="false">本段剩余</button></div></div>
 <div id="booths" hidden aria-label="分配交易大厅工位">
 <label>第 1 间<select id="booth0"></select></label>
@@ -217,6 +220,7 @@ footer{color:var(--muted);font-size:13px;margin:15px 0 27px;line-height:1.8}
 <div class="help"><section><h2>操作与验收</h2><div id="stages"></div></section><section><h2>现场排错</h2><div id="faults"></div></section></div>
 </div>
 <footer>游戏内按 B 选择工程，再点「逐格建造」。本页离线使用，不读取存档。黄色表示当前步骤，电脑上可按左右方向键切换。逐格相符后，还需在游戏里试机。</footer>
+</div>
 </main>
 <script>
 'use strict';
@@ -259,6 +263,14 @@ palettes('TRACK JUNCTION STOP','#73614c','#fff3c8');
 palettes('BOOST DETECTOR DELAY','#af542d','#fff1c4');
 palettes('BLUE_ICE','#2475a5','#d5f6ff');
 palettes('GLOWSTONE','#896b2b','#fff6b4');
+palettes('OAK FIR BEAM POST HAY ROOF RIDGE BARREL WOOD_DOOR WOOD_TOP LADDER FENCE TABLE','#81552f','#fff3ce');
+palettes('MASONRY COBBLE STOOP SHALE EAVE CAP STONECUTTER SMITHING SMOKER ANVIL GRINDSTONE','#505969','#f3f4ee');
+palettes('PANE TEAL STRIPE','#216270','#bdebe6');
+palettes('SAIL IVORY','#a59881','#fffdf4');
+palettes('LEAVES POPPY YELLOW COMPOSTER','#547646','#f7ffdf');
+palettes('LAMP PENDANT HEARTH','#985823','#ffe497');
+palettes('BOOKS MAGIC','#5e5274','#fff1d4');
+palettes('OXIDE BRICK FLUE','#954943','#ffead8');
 palettes('GATE FLETCHING JOB LECTERN STONECUTTER COMPOSTER CARTOGRAPHY BREWING BLAST SMITHING GRINDSTONE LOOM BARREL SMOKER CAULDRON','#945b40','#ffe6c7');
 function rotate(x,y,z,rotation=turns){
   switch(rotation){
@@ -304,6 +316,7 @@ function load(id,fromLink=false){
   $('includeWorld').checked=false;
   origin=null;
   routeTools(fromLink);
+  homes.show(drawing,false,fromLink);
   changedGeometry();
   refresh();
 }
@@ -400,14 +413,14 @@ function workList(){
   const filename='MC-Guide-'+drawing.id+'-r'+turns*90+'-'+(from+1)+'-'+until+(world?'-world':'')+'.txt';
   return {filename,text:rows.join('\r\n')+'\r\n'};
 }
-$('saveList').onclick=()=>{
-  const {filename,text}=workList();
+function saveText({filename,text}){
   const file=new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'});
   const link=document.createElement('a');
   link.href=URL.createObjectURL(file);link.download=filename;
   document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-};
+}
+$('saveList').onclick=()=>saveText(workList());
 function coordinates(){
   const labels=['X','Y','Z'];
   const box=$('position');
@@ -596,6 +609,7 @@ function readOrigin(){
 $('clear').onclick=()=>{for(const i of ['ox','oy','oz'])$(i).value='';readOrigin()};
 for(const i of ['ox','oy','oz'])$(i).oninput=readOrigin;
 document.addEventListener('keydown',e=>{
+  if($('plans').hidden)return;
   if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
     e.preventDefault();navigate(step+(e.key==='ArrowRight'?1:-1));
@@ -745,7 +759,12 @@ for(const j of data.jobs)$('career').append(new Option(j.name+' · '+j.station,j
 for(const id of ['portalX','portalZ','fromRealm'])$(id).oninput=portalCalc;
 for(const id of ['blocks','lineType','baseX','baseY','baseZ','outbound','whichLine','endKind'])$(id).oninput=lineCalc;
 $('career').onchange=careerInfo;
-load(data.routes.some(p=>p.id===location.hash.slice(1))?location.hash.slice(1):'panic');
+const homes=homeGallery();
+const requested=location.hash.slice(1);
+const initial=data.drawings.some(d=>d.id===requested)?requested:null;
+load(initial||'panic');
+if(requested==='village')homes.index(true);
+else if(requested==='homes'||(!initial&&document.body.dataset.start==='homes'))homes.index();
 let bounds='';
 new ResizeObserver(()=>{
   const next=board.clientWidth+'x'+board.clientHeight;

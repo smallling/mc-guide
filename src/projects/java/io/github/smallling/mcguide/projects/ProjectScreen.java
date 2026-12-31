@@ -90,7 +90,9 @@ final class ProjectScreen extends Screen {
             return;
         }
         row(5, 0, 28, "步骤", page == Page.GUIDE, () -> show(Page.GUIDE));
-        if (project.transport() || project.village()) {
+        if (project.home()) {
+            row(5, 1, 28, "看成品", false, () -> client.setScreen(new HomeScreen(owner, this, project, number)));
+        } else if (project.transport() || project.village()) {
             row(5, 1, 28, project.transport() ? "坐标工具" : "职业手册", false,
                     () -> client.setScreen(new RouteScreen(owner, this, project, number)));
         } else row(5, 1, 28, project.smelter() ? "分层图纸" : project.iron() || project.spawn() ? "现场" : "读数与图纸",
@@ -135,16 +137,25 @@ final class ProjectScreen extends Screen {
         }
     }
 
+    private boolean wrapGroups() {
+        int budget = (w - 16) / groups.size() - 10;
+        return groups.stream().anyMatch(title -> textRenderer.getWidth(title) > budget);
+    }
+
     private void directory() {
+        boolean wrap = wrapGroups();
+        int columns = wrap ? (groups.size() + 1) / 2 : groups.size();
         for (int i = 0; i < groups.size(); i++) {
             int index = i;
-            row(groups.size(), i, 28, groups.get(i), i == group, () -> { group = index; show(Page.LIST); });
+            row(columns, i % columns, 28 + (i / columns) * 21, groups.get(i), i == group,
+                    () -> { group = index; show(Page.LIST); });
         }
-        int row = (h - 108) / 3, len = (w - 16) / 2, i = 0;
+        int top = wrap ? 74 : 63;
+        int row = (h - top - 45) / 3, len = (w - 16) / 2, i = 0;
         for (Project entry : owner.catalog) {
             if (!entry.group().equals(groups.get(group))) continue;
             boolean selected = owner.tracking != null && owner.tracking.project == entry;
-            Button b = button(10 + (i % 2) * len, 63 + (i / 2) * row, len - 4, row - 6, entry.name(), selected, () -> {
+            Button b = button(10 + (i % 2) * len, top + (i / 2) * row, len - 4, row - 6, entry.name(), selected, () -> {
                 select(entry, selected && owner.tracking != null ? owner.tracking.number : 0);
                 show(Page.GUIDE);
             });
@@ -305,7 +316,7 @@ final class ProjectScreen extends Screen {
         right(ctx, status, page == Page.LIST ? w - 53 : w - 90, 11, MUTED);
         switch (page) {
             case LIST -> {
-                text(ctx, "选择要解决的问题 · 悬停查看用途", 12, 51, w - 24, MUTED);
+                if (!wrapGroups()) text(ctx, "选择要解决的问题 · 悬停查看用途", 12, 51, w - 24, MUTED);
                 if (owner.tracking == null) {
                     text(ctx, "只在选择追踪后切换提示 · 原版 Java 1.21.1", 12, h - 35, w - 24, GREEN);
                     text(ctx, "每项可存三个工地。已有设备可直接进入排错。", 12, h - 19, w - 24, MUTED);
@@ -385,6 +396,7 @@ final class ProjectScreen extends Screen {
         if (!project.smelter() || active() == null || active().bill == null) {
             lines(ctx, project.summary(), 12, top + 10, w - 24, 3, WHITE);
             lines(ctx, project.smelter() ? "追踪后计算缺口。未定原点时按空地估算，设置后仅统计可见部件。" :
+                    project.home() ? "点「看成品」旋转、剖开建筑。逐格建造的材料页按剩余放置量计数，脚手架另备。" :
                     project.transport() || project.village() ? "打开逐格建造的材料页可核对每种方块数量。另备实体、工具和试运行物资。" :
                     "按你的规模备料。水桶和工具可重复使用，已有成品无需重新合成。", 12, top + 53, w - 24, 3, MUTED);
             return;

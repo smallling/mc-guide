@@ -14,6 +14,40 @@ def sample(name):
 
 
 class NetworkTest(unittest.TestCase):
+    def test_each_guest_handbook_must_keep_running_online(self):
+        for run in ("core", "addons"):
+            for marker in ("", "before=480 after=480 ticks=13", "before=480 after=481 ticks=1"):
+                with self.subTest(run=run, marker=marker):
+                    record = json.loads((DATA / "beta.7" / (run + ".json")).read_text(encoding="utf-8"))
+                    events = record["guest"]["events"]
+                    i = next(i for i, e in enumerate(events) if e.startswith("MENU visit=1 "))
+                    events[i] = "MENU visit=1 " + marker if marker else ""
+                    with self.assertRaisesRegex(ValueError, "handbook clock"):
+                        verify(record, *RUNS[run])
+
+    def test_local_book_survives_an_idle_hud_but_cannot_hide_an_early_failure(self):
+        for valid, eyes, age in ((True, 16, 1901), (False, 16, 1900), (False, 0, 2000)):
+            with self.subTest(eyes=eyes, age=age):
+                record = json.loads((DATA / "beta.7/both.json").read_text(encoding="utf-8"))
+                events = record["host"]["events"]
+                i = next(i for i, e in enumerate(events) if e.startswith("BOOK visit=1 "))
+                events[i] = f"BOOK visit=1 eyes={eyes} hint=eyes.trace hud=idle age={age}"
+                if valid:
+                    verify(record, *RUNS["both"])
+                else:
+                    with self.assertRaises(ValueError):
+                        verify(record, *RUNS["both"])
+
+    def test_building_preview_must_not_replace_or_keep_the_personal_goal(self):
+        self.assertIn("mc-guide-projects-0.4.0-beta.7.jar", verify_bundled(DATA / "beta.7"))
+        for action in ("house-preview", "house-track", "house-active", "house-stop", "resume-house-goal"):
+            with self.subTest(action=action):
+                record = json.loads((DATA / "beta.7/addons.json").read_text(encoding="utf-8"))
+                events = record["guest"]["events"]
+                events.remove(next(e for e in events if e.endswith("pass=" + action)))
+                with self.assertRaises(ValueError):
+                    verify(record, *RUNS["addons"])
+
     def test_new_build_requires_both_opt_in_projects_and_private_pairs(self):
         self.assertIn("mc-guide-projects-0.4.0-beta.6.jar", verify_bundled(DATA / "beta.6"))
         for action in ("village-tools", "rail-active", "resume-route-goal", "portal-memory", "private-pair",

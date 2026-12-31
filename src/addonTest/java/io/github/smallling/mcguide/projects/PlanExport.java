@@ -17,11 +17,12 @@ public final class PlanExport {
     record Phase(int start, String title) {}
     record Instruction(List<String> title, List<String> note, List<String> placement) {}
     record Counter(int tile, int instruction) {}
+    record Home(Project guide, List<int[]> boxes) {}
     record Drawing(String id, String group, String name, List<String> anchor, String extras,
                    List<Phase> phases, List<int[]> steps) {}
     record Atlas(List<Part> parts, List<Drawing> drawings, Map<String, Integer> tile,
                  List<Instruction> instructions, List<Project> routes, List<TradeGuide.Job> jobs,
-                 Map<String, Counter> counters) {}
+                 Map<String, Counter> counters, Map<String, Home> homes) {}
 
     private static int instruction(BuildPlan.Cell cell, Map<Instruction, Integer> instructions) {
         var rotations = List.of(0, 1, 2, 3);
@@ -35,11 +36,13 @@ public final class PlanExport {
         for (var tile : Tile.values()) parts.add(new Part(tile.glyph(), tile.material));
         var instructions = new LinkedHashMap<Instruction, Integer>();
         var drawings = new ArrayList<Drawing>();
+        var homes = new LinkedHashMap<String, Home>();
         var rotations = List.of(0, 1, 2, 3);
         var catalog = Project.load();
         for (var p : catalog) {
             for (int v = 0; v < (p.id().equals("natural") ? 2 : 1); v++) {
                 var plan = BuildPlan.create(p, v == 1);
+                if (p.home()) homes.put(p.id(), new Home(p, HomeModel.build(plan)));
                 var steps = new ArrayList<int[]>();
                 var phases = new ArrayList<Phase>();
                 BuildPlan.Section last = null;
@@ -71,14 +74,21 @@ public final class PlanExport {
             counters.put(job.id(), new Counter(cell.tile().ordinal(), instruction(cell, instructions)));
         }
         return new Gson().toJson(new Atlas(parts, drawings, tiles, List.copyOf(instructions.keySet()), routes,
-                TradeGuide.JOBS, counters));
+                TradeGuide.JOBS, counters, homes));
     }
 
     public static void main(String[] args) throws IOException {
         Path output = Path.of(args[1]);
         Files.createDirectories(output.getParent());
         var template = Files.readString(Path.of(args[0]));
-        if (!template.contains("/*PLANS*/")) throw new IOException("Missing plan insertion point");
-        Files.writeString(output, template.replace("/*PLANS*/", export()));
+        if (!template.contains("/*PLANS*/") || !template.contains("<!--HOMES-->"))
+            throw new IOException("Missing plan or gallery insertion point");
+        var gallery = Files.readString(Path.of(args[0]).resolveSibling("atlas-homes.html"))
+                .replace("<!--VILLAGE-->", Files.readString(Path.of(args[0]).resolveSibling("atlas-village.html")));
+        var page = template.replace("<!--HOMES-->", gallery).replace("/*PLANS*/", export());
+        Files.writeString(output, page);
+        Files.writeString(output.resolveSibling("MC-Guide-Homes.html"), page
+                .replace("<body>", "<body data-start=\"homes\">")
+                .replace("<title>MC Guide · 逐格建造图册", "<title>MC Guide · 松湾村建筑图鉴"));
     }
 }

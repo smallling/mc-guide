@@ -53,6 +53,7 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
     private int tick, visit, request, delay, elapsed;
     private boolean connecting, stopping;
     private long opened, chestStart;
+    private int menuTick;
 
     @Override public void accept(MinecraftClient client) {
         if (stopping) return;
@@ -200,9 +201,18 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
             click("偏好设置");
             button("提示位置 · 左上");
             opened = mc.world.getTime();
+            menuTick = tick;
         });
-        after("non-pausing-menu", 12, () -> {
-            require(!mc.isPaused() && mc.world.getTime() > opened, "Online menu paused the game");
+        when("non-pausing-menu", () -> {
+            // The first server clock sync after joining can wind back the client clock.
+            // Fail immediately on a paused screen. Require 13 consecutive ticks ahead
+            // of the opening time instead of relying on a single clock reading.
+            require(!mc.isPaused() && mc.currentScreen instanceof GuideScreen, "Online menu paused or closed");
+            require(elapsed <= 200, "Online clock did not advance: " + opened + " -> " + mc.world.getTime());
+            return mc.world.getTime() > opened;
+        }, 12, () -> {
+            System.out.printf("MCGUIDE NETWORK MENU visit=%d before=%d after=%d ticks=%d%n",
+                    visit, opened, mc.world.getTime(), tick - menuTick);
             save("session");
             click("关闭");
         });
@@ -608,6 +618,21 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
             });
         }
         after("open-project", 9, () -> {
+            expect("build.plan");
+            press(GLFW.GLFW_KEY_B);
+        });
+        after("house-preview", 10, () -> click("实用建筑", "炉边木屋", "看成品", "看室内", "转视角"));
+        after("house-track", 9, () -> {
+            save("house");
+            expect("build.plan");
+            click("返回", "追踪工程");
+        });
+        after("house-active", 16, () -> {
+            expect("work.cottage.stage");
+            guide();
+        });
+        after("house-stop", 9, () -> click("暂停追踪"));
+        after("resume-house-goal", 12, () -> {
             expect("build.plan");
             press(GLFW.GLFW_KEY_B);
         });

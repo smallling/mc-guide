@@ -55,6 +55,14 @@ final class BuildScreen extends Screen {
         loadPlan();
     }
 
+    void preview(int step, boolean materialsOnly) {
+        if (step>=0) index=plan.clamp(step);
+        part=0;
+        page=materialsOnly?Page.MATERIALS:Page.BUILD;
+    }
+
+    int previewTurns() { return turns; }
+
     private void loadPlan() {
         var run = active();
         plan = run != null && run.mark().xp() == xp ? run.plan : BuildPlan.create(project, xp, site);
@@ -102,6 +110,8 @@ final class BuildScreen extends Screen {
         setFocused(null);
         var run = active();
         button(w - 44, 6, 34, 16, "关闭", false, this::close);
+        if (project.home() && page!=Page.CHANGE) button(w-158,6,46,16,"看成品",false,
+                () -> client.setScreen(new HomeScreen(owner,this,project,slot)));
         button(w - 108, 6, 60, 16, run == null ? "工程指南" : "暂停返回", false, () -> {
             if (run != null) owner.stop();
             client.setScreen(new ProjectScreen(owner, project, slot));
@@ -328,7 +338,7 @@ final class BuildScreen extends Screen {
         ctx.fill(x, y, x + w, y + 2, GREEN);
         compass(ctx, x + 11, y + 10, GREEN);
         String suffix = project.id().equals("natural") ? xp ? " · 补刀" : " · 掉落" : "";
-        label(ctx, project.name() + suffix + "   /   工地 " + (slot + 1), 27, 11, w - 141, GREEN);
+        label(ctx, project.name() + suffix + "   /   工地 " + (slot + 1), 27, 11, w - (project.home()?191:141), GREEN);
         switch (page) {
             case BUILD -> drawCell(ctx, mx, my);
             case MATERIALS -> drawParts(ctx);

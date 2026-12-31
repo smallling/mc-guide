@@ -1,4 +1,4 @@
-"""Check the beta.6 player package separately from historical beta.5 survival and farm evidence."""
+"""Check current player artifacts separately from earlier survival, farm and engineering trials."""
 import argparse
 import contextlib
 import hashlib
@@ -16,7 +16,7 @@ from check_production import read_trial
 
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.4.0-beta.6"
+VERSION = "0.4.0-beta.7"
 FARM_CORE = "mc-guide-0.4.0-beta.5.jar"
 FARM_PROJECTS = "mc-guide-projects-0.4.0-beta.5.jar"
 CORE = f"mc-guide-{VERSION}.jar"
@@ -132,21 +132,27 @@ def main():
         print("Historical beta.5 network and farm results")
         network = check_network.verify_bundled(data / "network")
         verify_farms(data, network, launch[1].split()[0])
-        print("Beta.6 network and route results")
-        current = check_network.verify_bundled(data / "network/beta.6")
-        require({CORE, PROJECTS, QUESTIONS} <= current.keys(), "Missing beta.6 network trial")
+        print("Historical beta.6 network and route results")
+        previous = check_network.verify_bundled(data / "network/beta.6")
+        check_routes.verify(check_routes.bundled(data / "routes", previous=True), previous, previous=True)
+        print("Beta.7 network, routes and building results")
+        current = check_network.verify_bundled(data / "network/beta.7")
+        require({CORE, PROJECTS, QUESTIONS} <= current.keys(), "Missing beta.7 network trial")
         atlas = None
         if args.build or not (ROOT / "build.gradle").is_file():
             verify_players(ROOT, current, build=args.build)
             print("PASS all three player JARs match the network records")
             path = ROOT / ("build/generated/guide" if args.build else "docs") / "MC-Guide.html"
             atlas = path.read_text(encoding="utf-8")
+            gallery = path.with_name("MC-Guide-Homes.html").read_text(encoding="utf-8")
+            require(gallery == atlas.replace("<body>", '<body data-start="homes">').replace(
+                "<title>MC Guide · 逐格建造图册", "<title>MC Guide · 松湾村建筑图鉴"), "Mixed atlas versions")
             supports = runpy.run_path(str(Path(__file__).with_name("check-supports.py")))
             supports["verify"](atlas)
         else:
             print("Source tree: recordings only. Add --build to check the local JARs and atlas.")
         check_routes.verify(check_routes.bundled(), current, atlas)
-        print("PASS survival isolation, 120 builds, transit, village, handbook and field checks with/without questions")
+        print("PASS survival isolation, 144 builds, homes, transport, village and field checks with/without questions")
     except (OSError, ValueError, KeyError, IndexError, TypeError, StopIteration, AssertionError) as error:
         parser.error(str(error))
 

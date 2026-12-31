@@ -34,6 +34,7 @@ record Project(String id, String group, String name, String summary, String supp
     static List<Project> load() {
         var entries = new ArrayList<>(List.of(read("projects.json", Project[].class)));
         entries.addAll(List.of(read("routes.json", Project[].class)));
+        entries.addAll(List.of(read("homes.json", Project[].class)));
         var ids = new HashSet<String>();
         for (var entry : entries)
             if (!ids.add(entry.id())) throw new IllegalArgumentException("Duplicate project");
@@ -56,6 +57,7 @@ record Project(String id, String group, String name, String summary, String supp
     boolean iron() { return id.equals("panic") || id.equals("social"); }
     boolean transport() { return group.equals("下界交通"); }
     boolean village() { return group.equals("村民交易"); }
+    boolean home() { return group.equals("实用建筑"); }
     boolean clinic() { return id.equals("cure_clinic"); }
     boolean hostile() { return spawn() || id.equals("panic") || clinic(); }
 }

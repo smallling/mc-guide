@@ -1,6 +1,7 @@
 package io.github.smallling.mcguide.client;
 
 import io.github.smallling.mcguide.guide.Kind;
+import io.github.smallling.mcguide.guide.Step;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.widget.PressableWidget;
 import net.minecraft.client.option.KeyBinding;
@@ -21,6 +22,8 @@ final class LocalGuideChecks {
     private int ticks;
     private int eyes;
     private int sample;
+    private int exitAge;
+    private boolean exitIdle;
 
     // The host can pause its integrated server. Test the real G menu before publishing the port.
     boolean preferences(MinecraftClient mc, int visit) {
@@ -63,9 +66,13 @@ final class LocalGuideChecks {
         };
     }
 
+    private void checkHint(Step hint, String task) {
+        require(hint != null && hint.id().equals("eyes.trace") && hint.count().equals("随身 " + eyes + " 颗"),
+                "Unexpected local guidance on " + task + ": " + hint);
+    }
+
     boolean verify(MinecraftClient mc, int visit, String task) {
         if (++ticks < 24) return false;
-        ticks = 0;
         if (task.equals("other-player")) eyes = 15;
         require(mc.isIntegratedServerRunning() && mc.player != null && mc.world != null
                 && mc.getNetworkHandler().getConnection().isLocal()
@@ -75,10 +82,32 @@ final class LocalGuideChecks {
                 "Guest dimension, inventory or recipe leaked to host");
         require(own.count(Kind.ENDER_EYE) == eyes && mc.player.getInventory().count(Items.ENDER_EYE) == eyes,
                 "Unexpected local eye count on " + task);
-        var hint = GuideClient.currentHint();
-        require(hint != null && hint.id().equals("eyes.trace") && hint.count().equals("随身 " + eyes + " 颗"),
-                "Unexpected local guidance on " + task + ": " + hint);
+        Step hint;
+        if (task.equals("leave")) {
+            // An unchanged HUD intentionally fades after 1,900 client ticks. Check it
+            // before opening G (the host can pause), then always verify the live detail.
+            if (ticks == 24) {
+                require(mc.currentScreen == null, "Blocked host exit check");
+                var hud = GuideClient.currentHint();
+                exitAge = mc.player.age;
+                exitIdle = hud == null;
+                if (!exitIdle || exitAge <= 1900) checkHint(hud, task);
+                KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_G, 0));
+                return false;
+            }
+            if (ticks < 30) return false;
+            require(mc.currentScreen instanceof GuideScreen, "Host could not open G before leaving");
+            hint = ((GuideScreen) mc.currentScreen).currentStep();
+            checkHint(hint, "handbook on " + task);
+            System.out.printf("MCGUIDE NETWORK BOOK visit=%d eyes=%d hint=%s hud=%s age=%d%n",
+                    visit, eyes, hint.id(), exitIdle ? "idle" : "visible", exitAge);
+        } else {
+            hint = GuideClient.currentHint();
+            checkHint(hint, task);
+        }
+        ticks = 0;
         capture(mc, visit + "-" + (++sample) + "-" + task);
+        if (task.equals("leave")) button(mc, "关闭").onPress();
         System.out.printf("MCGUIDE NETWORK LOCAL visit=%d task=%s eyes=%d hint=%s%n", visit, task, eyes, hint.id());
         return true;
     }

@@ -63,6 +63,8 @@ final class Checks {
     }
 
     static String dimension(Project p, boolean overworld, boolean ultrawarm) {
+        if (!overworld && p.home()) return p.id().equals("cottage")
+                ? "请回主世界建屋，异维度使用床有危险" : "本组建筑按主世界的地形和环境设计";
         if (!overworld && p.village())
             return p.id().equals("breeder") ? "请回主世界施工，异维度使用床有危险" : "这套村民工程按主世界设计";
         if (!overworld && p.iron()) return "请回主世界施工，异维度使用床有危险";

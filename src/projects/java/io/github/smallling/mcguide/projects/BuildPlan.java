@@ -53,7 +53,9 @@ record BuildPlan(String id, String anchor, List<Cell> steps, Pos min, Pos max) {
                         "站在" + side.text + "侧，平视向" + side.turn(2).text + "放";
                 case CHEST, FURNACE -> "站在" + side.text + "侧放，正面对着你";
                 case FIRE, BUTTON, SIGN -> "点击支撑块的" + side.text + "面";
-                case BED, DOOR_LEFT, DOOR_RIGHT -> "面向" + side.text + "放在地面上";
+                case BED, DOOR_LEFT, DOOR_RIGHT, WOOD_DOOR -> "面向" + side.text + "放在地面上";
+                case ROOF, EAVE, STOOP -> "面向" + side.text + "，点顶面或侧面下半部，高边在前";
+                case LADDER -> "点背板的" + side.text + "面，另一侧留出攀爬空间";
                 default -> "";
             };
         }
@@ -76,6 +78,7 @@ record BuildPlan(String id, String anchor, List<Cell> steps, Pos min, Pos max) {
         else if (project.spawn()) MobPlans.deck(builder, project.id().equals("creeper"), xp);
         else if (project.transport()) TransitPlans.build(builder, project.id());
         else if (project.village()) VillagePlans.build(builder, project.id(), site);
+        else if (project.home()) HomePlans.build(builder, project.id());
         else Mechanisms.build(builder, project.id());
         return builder.finish();
     }
@@ -119,6 +122,7 @@ record BuildPlan(String id, String anchor, List<Cell> steps, Pos min, Pos max) {
     String extras() {
         if (TransitPlans.EXTRAS.containsKey(id)) return TransitPlans.EXTRAS.get(id);
         if (VillagePlans.EXTRAS.containsKey(id)) return VillagePlans.EXTRAS.get(id);
+        if (HomePlans.EXTRAS.containsKey(id)) return HomePlans.EXTRAS.get(id);
         return switch (id) {
             case "natural" -> "另备 16 个装水的桶、临时照明、护栏和脚手架。";
             case "creeper" -> "另备 11 个装水的桶、临时照明、护栏和脚手架。窄道水冲版不用猫。";
@@ -179,8 +183,10 @@ record BuildPlan(String id, String anchor, List<Cell> steps, Pos min, Pos max) {
             var pos = new Pos(x, y, z);
             if (tile == Tile.STONE || tile == Tile.WALL || tile == Tile.GLASS || tile == Tile.TINTED
                     || tile == Tile.DIRT || tile == Tile.CHEST || tile == Tile.OBSIDIAN
-                    || tile == Tile.BLUE_ICE || tile == Tile.GLOWSTONE) {
+                    || tile == Tile.BLUE_ICE || tile == Tile.GLOWSTONE || tile.facingBlock()) {
                 how = contact(pos) + (how.isEmpty() ? section.instruction : how);
+            } else if (tile.stairs() || tile.trim()) {
+                how = ledge(pos, tile) + (how.isEmpty() ? section.instruction : how);
             }
             cells.add(new Cell(pos, tile, facing, action, how, section));
             if (tile == Tile.AIR) placed.remove(pos);
@@ -219,8 +225,24 @@ record BuildPlan(String id, String anchor, List<Cell> steps, Pos min, Pos max) {
             return "保留下方部件，借侧面临时垫块放好后拆回。";
         }
 
+        // Start a projecting eave on a prop, then extend from the low edge of the previous step.
+        private String ledge(Pos at, Tile tile) {
+            var below = placed.get(at.plus(Face.DOWN.offset));
+            if (fullBlock(below) || at.y() == 0) return contact(at);
+            for (Face side : SIDES) {
+                var t = placed.get(at.plus(side.offset));
+                if (t == tile || fullBlock(t))
+                    return "点@" + side.text + "侧" + (t == tile ? "相邻构件" : "方块")
+                            + "的@" + side.turn(2).text + "面下半部。";
+            }
+            if (below != null) return "点下方构件顶面。";
+            return "若悬空，先在下方垫块。点顶面放好后只拆垫块。";
+        }
+
         private static boolean fullBlock(Tile tile) {
-            return tile != null && switch (tile) {
+            if (tile == null) return false;
+            if (tile.facingBlock() || tile == Tile.POST || tile == Tile.HAY) return true;
+            return switch (tile) {
                 case STONE, WALL, GLASS, TINTED, DIRT, LIGHT, OBSERVER, POWER, PISTON, STICKY,
                         OBSIDIAN, BLUE_ICE, GLOWSTONE -> true;
                 default -> false;

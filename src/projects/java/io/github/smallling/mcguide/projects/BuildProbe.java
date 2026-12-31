@@ -151,6 +151,16 @@ final class BuildProbe {
         if (s.contains(Properties.WATERLOGGED) && s.get(Properties.WATERLOGGED)) return adjust("先排掉这里的水");
         Face facing = cell.direction(turns);
         if (tile.track()) return rail(s, tile, facing);
+        if (tile == Tile.POST || tile == Tile.HAY)
+            return s.get(Properties.AXIS) == Direction.Axis.Y ? MATCH : adjust("点下方顶面，改成竖放");
+        if (tile.stairs() && s.get(Properties.BLOCK_HALF) != BlockHalf.BOTTOM)
+            return adjust("楼梯倒置，点侧面下半部重放");
+        if (tile.trim() && s.get(Properties.SLAB_TYPE) != SlabType.BOTTOM)
+            return adjust("台阶应在下半格");
+        if (tile == Tile.LAMP || tile == Tile.PENDANT)
+            return s.get(Properties.HANGING) == (tile == Tile.PENDANT) ? MATCH
+                    : adjust(tile == Tile.LAMP ? "灯笼立在顶面" : "灯笼挂在梁底");
+        if (tile == Tile.HEARTH && !s.get(Properties.LIT)) return adjust("用打火石点燃营火");
         if (tile == Tile.GATE) {
             if (s.get(Properties.HORIZONTAL_FACING).getAxis() != Direction.valueOf(facing.name()).getAxis())
                 return adjust("栅栏门转九十度");
@@ -190,6 +200,9 @@ final class BuildProbe {
                     : s.get(Properties.DOOR_HINGE) == (tile == Tile.DOOR_LEFT ? DoorHinge.LEFT : DoorHinge.RIGHT)
                     ? MATCH : adjust(tile == Tile.DOOR_LEFT ? "门轴应在左边" : "门轴应在右边");
             case DOOR_TOP -> s.get(Properties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER ? MATCH : adjust("检查门的高度");
+            case WOOD_DOOR, WOOD_TOP -> s.get(Properties.DOUBLE_BLOCK_HALF)
+                    != (tile == Tile.WOOD_DOOR ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER)
+                    ? adjust("核对木门上下两格") : s.get(Properties.OPEN) ? adjust("先把木门关好") : MATCH;
             case CRAFTER -> s.get(Properties.ORIENTATION).getRotation() == Direction.UP ? MATCH : adjust("合成器顶面朝上");
             default -> MATCH;
         };

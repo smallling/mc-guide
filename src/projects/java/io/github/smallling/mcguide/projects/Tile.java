@@ -73,7 +73,45 @@ enum Tile {
     LOOM("loom", "织布机", "放织布机"),
     BARREL("barrel", "木桶", "放木桶"),
     SMOKER("smoker", "烟熏炉", "放烟熏炉"),
-    CAULDRON("cauldron", "炼药锅", "放空炼药锅");
+    CAULDRON("cauldron", "炼药锅", "放空炼药锅"),
+
+    // A visible palette. These are exact blocks, unlike a machine's interchangeable structural stone.
+    OAK("oak_planks", "橡木木板", "铺橡木木板"),
+    FIR("spruce_planks", "云杉木板", "铺云杉木板"),
+    PALE("birch_planks", "白桦木板", "放白桦木板"),
+    BEAM("spruce_wood", "云杉木", "放六面树皮的云杉木"),
+    COBBLE("cobblestone", "圆石", "垒圆石"),
+    MASONRY("stone_bricks", "石砖", "砌石砖"),
+    BRICK("bricks", "红砖块", "砌红砖块"),
+    SHALE("deepslate_tiles", "深板岩瓦", "铺深板岩瓦"),
+    TEAL("warped_planks", "诡异木板", "装诡异木板"),
+    IVORY("white_concrete", "白色混凝土", "砌白色混凝土"),
+    OXIDE("red_terracotta", "红色陶瓦", "砌红色陶瓦"),
+    SAIL("white_wool", "白色羊毛", "铺白色羊毛"),
+    STRIPE("cyan_wool", "青色羊毛", "铺青色羊毛"),
+    BOOKS("bookshelf", "书架", "放普通书架"),
+    LEAVES("oak_leaves", "橡树树叶", "摆橡树树叶"),
+    POST("spruce_log", "云杉原木", "竖放云杉原木"),
+    HAY("hay_block", "干草捆", "竖放干草捆"),
+    ROOF("spruce_stairs", "云杉木楼梯", "正放云杉楼梯", "升向"),
+    EAVE("deepslate_tile_stairs", "深板岩瓦楼梯", "正放瓦楼梯", "升向"),
+    STOOP("cobblestone_stairs", "圆石楼梯", "正放圆石楼梯", "升向"),
+    RIDGE("spruce_slab", "云杉木台阶", "铺下半格云杉台阶"),
+    CAP("deepslate_tile_slab", "深板岩瓦台阶", "铺下半格瓦台阶"),
+    PANE("glass_pane", "玻璃板", "装玻璃板"),
+    FENCE("spruce_fence", "云杉木栅栏", "接云杉栅栏"),
+    WOOD_DOOR("spruce_door", "云杉木门", "装云杉木门", "朝"),
+    WOOD_TOP("spruce_door", "", "查木门上半扇", "朝"),
+    LADDER("ladder", "梯子", "装梯子", "攀爬面朝"),
+    LAMP("lantern", "灯笼", "立放灯笼"),
+    PENDANT("lantern", "灯笼", "倒挂灯笼"),
+    HEARTH("campfire", "营火", "放点燃的营火"),
+    FLUE("brick_wall", "红砖墙", "接红砖墙烟囱"),
+    TABLE("crafting_table", "工作台", "放工作台"),
+    MAGIC("enchanting_table", "附魔台", "放附魔台"),
+    ANVIL("anvil", "铁砧", "放铁砧"),
+    POPPY("poppy", "虞美人", "栽虞美人"),
+    YELLOW("dandelion", "蒲公英", "栽蒲公英");
 
     final String block, material, action;
     private final String arrow;
@@ -90,6 +128,15 @@ enum Tile {
     String arrow() { return directional() ? arrow : "朝"; }
     boolean inverted() { return this == REPEATER || this == DELAY || this == COMPARE || this == SUBTRACT; }
     boolean track() { return this == TRACK || this == BOOST || this == STOP || this == DETECTOR || this == JUNCTION; }
+    boolean stairs() { return this == ROOF || this == EAVE || this == STOOP; }
+    boolean trim() { return this == RIDGE || this == CAP; }
+    boolean facingBlock() {
+        return switch (this) {
+            case OAK, FIR, PALE, BEAM, COBBLE, MASONRY, BRICK, SHALE, TEAL, IVORY, OXIDE, SAIL,
+                    STRIPE, BOOKS, LEAVES -> true;
+            default -> false;
+        };
+    }
 
     String glyph() {
         return switch (this) {
@@ -127,6 +174,16 @@ enum Tile {
             case DELAY -> "延";
             case GATE -> "门";
             case JOB -> "职";
+            case WOOD_DOOR, WOOD_TOP -> "门";
+            case ROOF, EAVE, STOOP -> "阶";
+            case RIDGE, CAP -> "半";
+            case POST -> "柱";
+            case BEAM -> "梁";
+            case PANE -> "窗";
+            case LAMP, PENDANT -> "灯";
+            case HEARTH -> "火";
+            case FENCE -> "栏";
+            case POPPY, YELLOW -> "花";
             default -> material.substring(0, 1);
         };
     }

@@ -119,7 +119,7 @@ public final class PlanHandbook implements Consumer<MinecraftClient> {
             case 16 -> {
                 // At the 320-wide GUI scale the line under the layer map has 284 pixels.
                 for (var entry : owner.catalog) {
-                    if (!entry.transport() && !entry.village()) continue;
+                    if (!entry.transport() && !entry.village() && !entry.home()) continue;
                     String anchor = BuildPlan.create(entry, false).anchor();
                     for (int turn = 0; turn < 4; turn++) {
                         String line = BuildPlan.rotate(anchor, turn);

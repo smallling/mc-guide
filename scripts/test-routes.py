@@ -1,9 +1,39 @@
 """Replay the optional construction trials with remapped JARs in private, disposable worlds."""
 import argparse
 import json
+from pathlib import Path
+from zipfile import ZipFile
 
 from check_routes import CASES, TRACES, capture, verify
 from qa_clients import check, fresh, launch, stop
+
+
+def sample(reopen):
+    """Use a fresh copy of the archive, never the original trial or a player's saves."""
+    folder = fresh("visit" if reopen else "sample") / "guide-smoke"
+    props = {"smoke": "true"}
+    if reopen:
+        with ZipFile(Path(__file__).resolve().parents[1] / "build/distributions/SongwanVillage.zip") as archive:
+            for name in archive.namelist():
+                parts = Path(name).parts
+                if not parts or parts[0] != "SongwanVillage" or ".." in parts:
+                    raise ValueError("Unexpected archive member " + name)
+                archive.extract(name, folder / "saves")
+        props["homevisit"] = "true"
+        marker = "MCGUIDE HOMEVISIT PASS"
+    else:
+        props.update(homes="true", gallery="true")
+        marker = "MCGUIDE HOMES PASS"
+    print(folder, flush=True)
+    process = launch(folder, "GuideVisitor" if reopen else "GuideBuilder", ["core", "smoke", "projects"],
+                     props, (1440, 936))
+    clients = {folder: (process, marker)}
+    try:
+        check(clients, 1800)
+    finally:
+        stop(clients)
+    if not reopen:
+        print(f'./gradlew exportSample "-PguideSample={folder}"')
 
 
 def run(batch, name):
@@ -11,14 +41,15 @@ def run(batch, name):
     components = ["core", "smoke"]
     if name != "bare":
         components.append("projects")
-    if name not in ("bare", "minimal"):
+    if name not in ("bare", "minimal", "homekit"):
         components.append("questions")
-    scenario = "routefield" if name in ("field", "minimal") else name
+    scenario = {"field": "routefield", "minimal": "routefield", "homekit": "homefield"}.get(name, name)
     properties = {"smoke": "true"}
     if name not in ("bare", "idle"):
         properties[scenario] = "true"
-    label = "SMOKE" if name in TRACES else "FIELD" if scenario == "routefield" else name.upper()
-    size = {"order": (700, 480), "handbook": (960, 720)}.get(name, (1100, 720))
+    label = "SMOKE" if name in TRACES else "FIELD" if scenario == "routefield" else scenario.upper()
+    size = {"order": (700, 480), "handbook": (960, 720), "homekit": (960, 720),
+            "homes": (1440, 936), "homefield": (1440, 936)}.get(name, (1100, 720))
     print(name, directory, flush=True)
     process = launch(directory, "GuideTester", components, properties, size)
     clients = {directory: (process, f"MCGUIDE {label} PASS")}
@@ -33,8 +64,12 @@ def run(batch, name):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("case", choices=(*CASES, "all"), help="Select a single trial or run all sequentially")
+    parser.add_argument("case", choices=(*CASES, "all", "sample", "visit"),
+                        help="Select a single trial, run all checks, or create/reopen the sample village")
     args = parser.parse_args()
+    if args.case in ("sample", "visit"):
+        sample(args.case == "visit")
+        return
     batch = fresh("routes")
     print(batch, flush=True)
     if args.case == "all":

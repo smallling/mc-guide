@@ -1,0 +1,270 @@
+<style>
+#homeCards[hidden],#villagePanel[hidden]{display:none}
+#planVillage{background:var(--ink);border-color:var(--ink);color:#fffdf2;padding:7px 16px}
+#planVillage:hover{background:#275949}
+#villagePanel{background:#fffef9;border:1px solid #c5d2c7;overflow:hidden;border-radius:12px}
+.siteGrid{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(325px,1fr);align-items:start}
+.siteLandscape{background:#e7eee0;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+#villageMap{position:relative;aspect-ratio:80/54;isolation:isolate}
+#villageMap canvas{pointer-events:none}
+.siteSpot{position:absolute;transform:translate(-50%,-50%);width:12%;height:18%;display:grid;place-content:center;background:transparent;border:0}
+.siteSpot b,#plotList em{display:grid;place-content:center;border-radius:50%;background:#193e32;color:#fffdf4;font:600 14px/1 monospace}
+.siteSpot b{width:30px;height:30px;box-shadow:0 1px 7px #1b362e77;border:2px solid #fff9e9}
+.siteSpot:hover:enabled,.siteSpot:focus-visible{background:#fffdf027;outline:0}
+.siteSpot:hover:enabled b,.siteSpot.selected b,.siteSpot:focus-visible b{background:#ffcf71;color:#143a30;outline:2px solid var(--ink)}
+#siteHeading{position:absolute;right:3%;top:3%;font-size:13px;letter-spacing:1px;font-weight:650;color:var(--ink);background:#fffff0d9;border-radius:7px;padding:2px 9px}
+#siteCaption{background:#183e34;color:#fffdf2;display:flex;flex-wrap:wrap;gap:5px 12px;font-size:13px;justify-content:space-between;padding:11px 17px}
+#siteCaption small{font-size:13px;color:#cbe5cd}
+#sitePanel{padding:19px 22px 14px}
+#sitePanel h2{font-size:17px}
+#sitePanel p{font-size:13px;margin:5px 0 11px}
+.siteLine{display:flex;justify-content:space-between;gap:9px;flex-wrap:wrap;align-items:center}
+.siteLine button{color:#186248;font-size:13px;min-height:29px;padding:1px 7px}
+.siteLine select{min-height:33px;padding:3px 6px;font-size:13px}
+#sitePanel .siteFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:10px}
+.siteFields label{font:bold 13px monospace;color:#507065}
+.siteFields input{width:100%;padding:4px 7px;min-height:34px;font-size:14px;margin-top:3px;color:var(--ink)}
+#sitePanel #siteWarning{color:#983928;font-weight:560}
+#plotList{display:grid;gap:5px;margin-top:12px}
+#plotList button{display:flex;justify-content:space-between;align-items:center;padding:6px 9px;white-space:normal;font-size:14px;gap:6px;text-align:left;flex-wrap:wrap}
+#plotList button.selected{border-color:#397a5a;background:#e8f2e3}
+#plotList b{display:flex;gap:8px;align-items:center}
+#plotList em{width:21px;height:21px;font-size:12px}
+#plotList span{font:13px/1.5 monospace;color:#3c6054;font-variant-numeric:tabular-nums}
+.siteNotes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;padding:16px 23px 18px;border-top:1px solid var(--rule)}
+.siteNotes h3{font-size:14px;margin:0 0 4px}
+#homesIndex .siteNotes p{font-size:13px}
+.siteDownload{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:12px 22px;border-top:1px solid var(--rule);background:#f4f8ee}
+.siteDownload label{display:flex;align-items:center;gap:5px;font-size:13px}
+.siteDownload input{accent-color:var(--green);min-height:0}
+.siteDownload button{background:#1a5643;color:white;border-color:#1a5643}
+@media(max-width:980px){.siteGrid{grid-template-columns:1fr}.siteNotes{gap:12px}.siteLandscape{align-self:start}#plotList{grid-template-columns:1fr 1fr}}
+@media(max-width:710px){.siteNotes,#plotList{grid-template-columns:1fr}#sitePanel,.siteNotes,.siteDownload{padding:13px}.siteSpot b{font-size:12px;width:25px;height:25px}#siteHeading{font-size:11px;padding:1px 6px}#siteCaption{padding:9px 12px}}
+</style>
+<div id="villagePanel" hidden>
+  <div class="siteGrid">
+    <div class="siteLandscape">
+      <div id="villageMap">
+        <canvas width="1280" height="864" aria-hidden="true"></canvas>
+        <span id="siteHeading"></span>
+      </div>
+      <div id="siteCaption"><span>点编号，从相应的门口开始建造</span><small id="siteSize"></small></div>
+    </div>
+    <div id="sitePanel">
+      <div class="siteLine"><h2>先定船坞岸线</h2><button id="siteReset">还原示范村</button></div>
+      <p>填岸边地板中点的方块坐标，Y 与最上层水方块相同。图上方是陆地，下方是出船方向。</p>
+      <div class="siteFields">
+        <label>X<input id="siteX" type="number" step="1" value="1"></label>
+        <label>Y<input id="siteY" type="number" step="1" value="-60"></label>
+        <label>Z<input id="siteZ" type="number" step="1" value="8"></label>
+      </div>
+      <div class="siteLine">
+        <b id="siteLabel">六座建筑的原点</b>
+        <select id="shore" aria-label="出船方向"><option>朝南出船</option><option>朝西出船</option><option>朝北出船</option><option>朝东出船</option></select>
+      </div>
+      <p id="siteWarning" role="alert" hidden></p>
+      <div id="plotList"></div>
+      <p>坐标顺序为 X、Y、Z。选一栋后，图纸会带上这组原点和朝向。换回图鉴可单独选址。</p>
+    </div>
+  </div>
+  <div class="siteNotes">
+    <div><h3>水岸 · 留足转弯距离</h3><p>船道宽 5 格，至少两格深。先保证船能进出，再沿岸线向右做灯塔的岬角，别让突出的陆地挡住船道。</p></div>
+    <div><h3>道路 · 先铺两条横街</h3><p>从船坞中点往陆地走 5 格定近水街，再走 8 格定麦田街。各铺 3 格宽。连通温室和仓库，搬粮不用穿过田地。</p></div>
+    <div><h3>配景 · 把树留在侧面</h3><p>屋后种高云杉，书阁两侧配樱花，门前留低矮的花池。沿街用同样的石砖墙、云杉栅栏和灯笼连接各家门口。</p></div>
+  </div>
+  <div class="siteDownload">
+    <label><input type="checkbox" id="siteWorld">加入世界坐标（分享前请留意）</label>
+    <button id="siteSave">下载布局和六栋合计用料</button>
+  </div>
+</div>
+<script>
+'use strict';
+function villagePlanner(entries,name){
+  // The sample world's door blocks, in X Z order. Construction positions
+  // are relative to the boathouse, so all doors turn about the same point.
+  const locations={cottage:[-14,1],glasshouse:[-29,-9],windmill:[-8,-15],
+                   boathouse:[1,8],library:[11,-10],lighthouse:[22,11]};
+  const roads=[[-30,3,16,3],[1,3,1,7],[-29,-7,-29,3],[-29,-5,19,-5],[-8,-14,-8,-5],
+               [-2,-5,-2,3],[11,-8,11,3],[16,3,16,14],[16,14,23,14]];
+  const pivot=locations.boathouse;
+  const panel=$('villagePanel'),map=$('villageMap'),fields=['siteX','siteY','siteZ'].map($);
+  const title=$('galleryTitle').textContent,hint=$('galleryHint').textContent;
+  const plots=entries.map((id,i)=>{
+    const plan=data.drawings.find(d=>d.id===id);
+    const [x,z]=locations[id];
+    const bounds=[0,1,2].map(k=>plan.steps.map(s=>s[k]));
+    const low=bounds.map(a=>Math.min(...a)),high=bounds.map(a=>Math.max(...a));
+    return {id,plan,x,z,low,high,n:i+1};
+  });
+  const active=()=>!panel.hidden;
+  let built=false,dir=0,warning='';
+  const facing=()=>'南西北东'[dir];
+  function switchView(site){
+    panel.hidden=!site;
+    if(!site)$('siteWorld').checked=false;
+    $('homeCards').hidden=site;
+    $('galleryTitle').textContent=site?'松湾村 · 村落布局':title;
+    $('galleryHint').textContent=site?'选一个岸边原点，让村庄一起转向。树木、灯柱和岸线仅作参考。':hint;
+    $('planVillage').textContent=site?'← 返回单栋图鉴':'规划整座村庄 →';
+    $('planVillage').setAttribute('aria-expanded',site);
+    if(site&&!built){drawSite();buttons();update();built=true}
+  }
+
+  function drawSite(){
+    // Draw the actual top surfaces of the six models. One block = 16 pixels.
+    const ctx=map.querySelector('canvas').getContext('2d');
+    ctx.translate(42*16,29*16);
+    function rect(x,z,w,d,fill){
+      ctx.fillStyle=fill;ctx.fillRect(16*x,16*z,16*w,16*d);
+    }
+    const coast=x=>x>=-5&&x<=7?8:7+Math.round(12*Math.exp(-(((x-23)/9)**2))
+      +6*Math.exp(-(((x+24)/9)**2))+1.2*Math.sin(x/4));
+    const noise=(x,z)=>Math.abs(Math.sin(x*813.37+z*41.43)*7191)%1;
+    for(let x=-42;x<38;x++)for(let z=-29;z<25;z++){
+      const v=noise(x,z),h=z-coast(x);
+      const color=h>=0?(h<2?'#95cebf':v>.5?'#75b9b7':'#72b7b6')
+        :h===-1?'#f6e0a7':v>.68?'#b8cf98':v>.26?'#bdd59d':'#bcd299';
+      rect(x,z,1,1,color);
+      if(h>0&&v<.1)rect(x,z+.33,.72,.1,'#f7fff856');
+      if(h< -2&&v<.03)rect(x+.4,z+.25,.24,.31,'#fffae7');
+    }
+    for(const [x,z,u,v] of roads){
+      const rise=x===u;
+      rect(x-(rise?1:0),z-(rise?0:1),u-x+(rise?3:1),v-z+(rise?1:3),'#eed8ac');
+      for(let a=x;a<=u;a++)for(let b=z;b<=v;b++){
+        rect(a+noise(a,b),b+noise(b,a),.47,.34,'#bf885d42');
+      }
+    }
+    for(const x of [-18,-3]){
+      rect(x,-14,6,7,'#ab8541');
+      for(let r=0;r<6;r++)rect(x+r+.12,-14,.81,6.92,r%2?'#eed068':'#f7d662');
+      rect(x+2,-11,1,1,'#69babe');
+    }
+    const trees=[[-35,-6],[-38,-17],[-24,-23],[-33,-23],[-11,-28],[-6,-25],[4,-25],
+                 [22,-20],[25,-16],[25,-7],[29,-8],[33,5],[36,1],[29,1],[-35,0],[-38,4],[-39,7],[-36,5]];
+    for(const [x,z] of trees.concat([[3,-15],[19,-14],[15,-24],[-21,-16]])){
+      const pink=!trees.some(([a,b])=>x===a&&z===b);
+      for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){
+        const r=Math.hypot(dx,dz);
+        if(r>2.7+noise(x+dx,z+dz)*.58)continue;
+        const k=r>2.25?0:r>1.4?1:2;
+        rect(x+dx+.52,z+dz+.52,1,1,'#2a583b44');
+        rect(x+dx,z+dz,1,1,(pink?['#c58584','#eca6a2','#ffd3c8']:['#39735b','#498565','#609970'])[k]);
+      }
+    }
+    for(const {id,x,z} of plots){
+      const blocks=[...data.homes[id].boxes].sort((a,b)=>a[2]+a[5]-b[2]-b[5]);
+      for(const b of blocks){
+        const l=x+b[1]/16,t=z+b[3]/16,w=b[4]/16,d=b[6]/16;
+        rect(l+.25,t+.34,w,d,'#294c4242');
+        rect(l,t,w,d,'#'+b[7].toString(16).padStart(6,'0'));
+        rect(l,t,w,.07,'#fff7d843');
+        rect(l,t,.06,d,'#11251f2d');
+      }
+    }
+    for(const [x,z] of [[-27,1],[-19,5],[-7,5],[-4,-7],[-13,-7],[-19,-3],[5,-3],[13,1],
+                         [3,5],[14,8],[19,12],[26,14],[-31,-7]]){
+      rect(x+.04,z+.04,.92,.92,'#886537');
+      rect(x+.2,z+.2,.6,.6,'#ffdf84');
+    }
+  }
+
+  function buttons(){
+    for(const p of plots){
+      const spot=document.createElement('button'),line=document.createElement('button');
+      spot.className='siteSpot';
+      spot.style.left=(42.5+p.x+(p.low[0]+p.high[0])/2)/80*100+'%';
+      spot.style.top=(29.5+p.z+(p.low[2]+p.high[2])/2)/54*100+'%';
+      spot.innerHTML='<b>'+p.n+'</b>';
+      line.innerHTML='<b><em>'+p.n+'</em>'+name(p.id)+'</b><span></span>';
+      line.id='plot-'+p.id;
+      for(const b of [spot,line]){
+        b.onclick=()=>open(p.id);
+        for(const event of ['pointerenter','pointerleave','focus','blur'])b.addEventListener(event,()=>{
+          for(const twin of [spot,line])twin.classList.toggle('selected',event==='pointerenter'||event==='focus');
+        });
+      }
+      p.spot=spot;p.line=line;
+      map.append(spot);$('plotList').append(line);
+    }
+  }
+  function update(){
+    $('siteWorld').checked=false;
+    const coords=fields.map(el=>el.valueAsNumber);
+    const valid=coords.every(Number.isSafeInteger);
+    dir=$('shore').selectedIndex;
+    const sample=dir===0&&coords.join(',')==='1,-60,8';
+    $('siteLabel').textContent=sample?'示范村 · 原点':'自选村址 · 原点';
+    $('siteHeading').textContent='图上为'+'北东南西'[dir];
+    warning=valid?'':'请填完三个整数坐标。';
+    const lo=[Infinity,Infinity,Infinity],hi=lo.map(n=>-n);
+    for(const p of plots){
+      p.offset=rotate(p.x-pivot[0],0,p.z-pivot[1],dir);
+      p.pos=p.offset.map((v,k)=>v+coords[k]);
+      for(const bounds of [p.low,p.high]){
+        rotate(...bounds,dir).forEach((v,k)=>{
+          lo[k]=Math.min(lo[k],p.offset[k]+v);
+          hi[k]=Math.max(hi[k],p.offset[k]+v);
+        });
+      }
+    }
+    if(!warning&&[0,2].some(k=>!insideBorder(lo[k]+coords[k])||!insideBorder(hi[k]+coords[k])))
+      warning='有建筑超出默认世界边界。请将村址移向世界中心。';
+    if(!warning&&(lo[1]+coords[1]-2< -64||hi[1]+coords[1]>319))
+      warning='请为两格水深、河床和灯塔留出高度。船坞 Y 可选 −62 到 297。';
+    $('siteWarning').hidden=!warning;$('siteWarning').textContent=warning;
+    $('siteSize').textContent='建筑范围　X '+(hi[0]-lo[0]+1)+' × Z '+(hi[2]-lo[2]+1)+' 格';
+    for(const p of plots){
+      const coords=warning?'—':p.pos.join('  ');
+      p.line.querySelector('span').textContent=coords;
+      p.spot.disabled=p.line.disabled=!!warning;
+      p.spot.title=name(p.id)+'　'+coords;
+      p.spot.setAttribute('aria-label',p.spot.title);
+    }
+    $('siteWorld').disabled=$('siteSave').disabled=!!warning;
+  }
+  function open(id){
+    if(warning)return;
+    const p=plots.find(v=>v.id===id);
+    load(id,true);
+    turns=dir;origin=p.pos.slice();
+    ['ox','oy','oz'].forEach((el,i)=>$(el).value=origin[i]);
+    $('origin').open=true;
+    changedGeometry();refresh();
+    scrollTo(0,0);
+  }
+  function list(){
+    const world=$('siteWorld').checked;
+    const rows=['松湾村　·　村落布局　·　Java 版 1.21.1',
+      '出船方向朝'+facing()+'，所有单栋图纸顺时针旋转 '+dir*90+'°。',
+      'X 向东增加，Z 向南增加，六处原点的 Y 相同。下列相对坐标以船坞岸边地板中点为零。',
+      '单栋逐格清单各以自己的门槛或岸边地板为零。屋檐外另留脚手架和走道。'];
+    if(world)rows.push('文件含世界坐标，请谨慎分享。');
+    const pos=a=>'X '+a[0]+'  Y '+a[1]+'  Z '+a[2];
+    const add=(label,point)=>rows.push('[ ] '+label+'　相对 '+pos(point)
+      +(world?'　世界 '+pos(point.map((v,k)=>v+fields[k].valueAsNumber)):''));
+    rows.push('','建筑　·　原点');
+    const sum=new Map();
+    for(const p of plots){
+      add(p.n+'　'+name(p.id),p.offset);
+      rows.push('    '+p.plan.anchor[dir]+'　'+p.plan.extras);
+      for(const [part,n] of needsFor(p.plan,0,p.plan.steps.length))sum.set(part,(sum.get(part)||0)+n);
+    }
+    rows.push('','道路　·　放样中心线，向两侧各拓宽一格。Y 为建筑原点所在层，土径铺在其下方。门口让开台阶和花池。');
+    roads.forEach(([x,z,u,v],i)=>{
+      add((i+1)+' 起点',rotate(x-pivot[0],0,z-pivot[1],dir));
+      add('  终点',rotate(u-pivot[0],0,v-pivot[1],dir));
+    });
+    rows.push('','六栋合计用料　·　按图纸放置次数统计。另备物品见各栋说明，未计道路、绿化、地基处理及外脚手架。');
+    for(const [material,n] of [...sum].sort((a,b)=>b[1]-a[1]))rows.push('[ ] '+material+' × '+n);
+    return {filename:'MC-Guide-village-r'+dir*90+(world?'-world':'')+'.txt',text:rows.join('\r\n')+'\r\n'};
+  }
+  $('siteReset').onclick=()=>{
+    fields.forEach(el=>el.value=el.defaultValue);
+    $('shore').selectedIndex=0;update();
+  };
+  for(const el of [...fields,$('shore')])el.oninput=update;
+  $('siteSave').onclick=()=>{if(!warning)saveText(list())};
+  return {active,switchView,open};
+}
+</script>

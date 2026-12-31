@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'io.github.smallling'
-version = '0.4.0-beta.6'
+version = '0.4.0-beta.7'
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -62,7 +62,7 @@ def addonBundle = tasks.register('buildAddons') {
 // Loom adds every registered source set to the remapper. Keep the default project independent.
 def includeAddons = project.hasProperty('addons') || project.hasProperty('guideAddons') ||
         gradle.startParameter.taskNames.any { it.tokenize(':').last() in [
-                'buildAddons', 'playtestZip', 'exportPlans', 'addonTest', 'remapProjectsJar', 'remapQuestionsJar',
+                'buildAddons', 'playtestZip', 'exportPlans', 'exportSample', 'addonTest', 'remapProjectsJar', 'remapQuestionsJar',
                 'compileProjectsJava', 'compileQuestionsJava', 'compileAddonTestJava'
         ] }
 if (includeAddons) {
@@ -110,14 +110,27 @@ if (includeAddons) {
     }
     addonBundle.configure { dependsOn 'addonTest', addons*.remap }
     def atlas = layout.buildDirectory.file('generated/guide/MC-Guide.html')
+    def homeAtlas = layout.buildDirectory.file('generated/guide/MC-Guide-Homes.html')
+    tasks.register('exportSample', JavaExec) {
+        group = 'documentation'
+        description = 'Export the isolated demonstration village, without player data or test code.'
+        dependsOn 'addonTestClasses'
+        classpath = sourceSets.addonTest.runtimeClasspath
+        mainClass = 'io.github.smallling.mcguide.projects.SampleExport'
+        doFirst {
+            if (!project.hasProperty('guideSample')) throw new GradleException('Pass -PguideSample=<gallery trial>/guide-smoke')
+            args file(project.property('guideSample')).absolutePath,
+                    layout.buildDirectory.file('distributions/SongwanVillage.zip').get().asFile.absolutePath
+        }
+    }
     def exportPlans = tasks.register('exportPlans', JavaExec) {
         group = 'documentation'
         description = 'Generate the offline player handbook from the exact same construction plans.'
         dependsOn 'addonTestClasses'
         classpath = sourceSets.addonTest.runtimeClasspath
         mainClass = 'io.github.smallling.mcguide.projects.PlanExport'
-        inputs.file 'scripts/atlas.html'
-        outputs.file atlas
+        inputs.files 'scripts/atlas.html', 'scripts/atlas-homes.html', 'scripts/atlas-village.html'
+        outputs.files atlas, homeAtlas
         args file('scripts/atlas.html').absolutePath, atlas.get().asFile.absolutePath
     }
     // Select the outputs of these exact tasks, never every file left in build/libs after upgrades.
@@ -129,6 +142,9 @@ if (includeAddons) {
         destinationDirectory = layout.buildDirectory.dir('distributions')
         reproducibleFileOrder = true
         preserveFileTimestamps = false
+        // Keep the zip identical across checkouts with different umasks.
+        filePermissions { unix('0644') }
+        dirPermissions { unix('0755') }
         duplicatesStrategy = DuplicatesStrategy.FAIL
         from(tasks.named('remapJar').flatMap { it.archiveFile }) { into 'core' }
         addons.each { addon ->
@@ -136,7 +152,7 @@ if (includeAddons) {
         }
         from('README.md', 'CHANGELOG.md', 'INSTALL.txt')
         from('docs') { into 'docs' }
-        from(atlas) { into 'docs' }
+        from(exportPlans) { into 'docs' }
         if (project.hasProperty('guideReport')) {
             dependsOn productionReport, recoveryReport
             from(reportDir) {
@@ -149,11 +165,11 @@ if (includeAddons) {
             into 'test-data/campaign'
         }
         from('test-data/network') {
-            include '*.json', 'beta.6/*.json'
+            include '*.json', 'beta.6/*.json', 'beta.7/*.json'
             into 'test-data/network'
         }
         from('test-data/routes') {
-            include '*.json'
+            include '*.json', 'beta.7/*.json'
             into 'test-data/routes'
         }
         from('test-data/production') {
@@ -184,13 +200,15 @@ if (includeAddons) {
 if (project.hasProperty('guideSmoke')) {
     def modes = ['Soak', 'Recovery', 'Redstone', 'Iron', 'Mobs', 'Rejoin', 'Uninstall', 'Browse',
                  'Idle', 'Campaign', 'RandomCampaign', 'Placements', 'Production', 'Builds', 'Blueprints', 'Harvest',
-                 'Assembly', 'Facing', 'Order', 'RouteOrder', 'Transit', 'Village', 'Handbook', 'RouteField']
+                 'Assembly', 'Facing', 'Order', 'RouteOrder', 'Transit', 'Village', 'Handbook', 'RouteField',
+                 'HomeOrder', 'Homes', 'HomeField']
             .findAll { project.hasProperty("guide${it}") }
     if (modes.size() > 1) throw new GradleException('Run one smoke scenario at a time.')
     def withAddons = project.hasProperty('guideAddons')
     def scenario = modes ? modes.first().toLowerCase(Locale.ROOT) : withAddons ? 'extended' : 'default'
     if ((scenario in ['browse', 'idle', 'production', 'builds', 'blueprints', 'harvest', 'assembly', 'facing',
-                      'order', 'routeorder', 'transit', 'village', 'handbook', 'routefield']) && !withAddons)
+                      'order', 'routeorder', 'transit', 'village', 'handbook', 'routefield',
+                      'homeorder', 'homes', 'homefield']) && !withAddons)
         throw new GradleException('Use -PguideAddons for this scenario.')
     if (scenario == 'uninstall' && withAddons)
         throw new GradleException('Run the uninstall scenario without -PguideAddons.')
