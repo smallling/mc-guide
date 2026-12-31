@@ -149,7 +149,8 @@ def compare(arms, trial, last):
             start, end = arm["census"][name], last[name]
             ids = set(start["initial_ids"])
             require(all(arm["during_join"].get(uid, {}).get("tower") == name for uid in ids), "Census mismatch")
-            traces = [arm["during_join"][uid] for uid in common if arm["during_join"][uid]["tower"] == name]
+            # The insertion order of species in the exported report must not depend on Python's hash seed.
+            traces = [arm["during_join"][uid] for uid in sorted(common) if arm["during_join"][uid]["tower"] == name]
             for uid in common:
                 require(all(arm["during_join"][uid][k] == first["during_join"][uid][k]
                             for k in ("tower", "species")), "Load traces disagree")
