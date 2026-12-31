@@ -1,9 +1,12 @@
 """Cross-check an isolated campaign trace with the saved vanilla statistics and advancements."""
 import argparse
 import csv
+import gzip
 import hashlib
 import json
+import math
 import re
+import tempfile
 from pathlib import Path
 
 
@@ -161,6 +164,7 @@ def check_settings(lines, name, random_seed, commitment=None):
         check(not reveals, "unexpected seed reveal")
         seed = "seed=3125476"
     check(lines and lines[0] == f"# {name} {seed} {settings}", "world name, seed or initial settings mismatch")
+    return int(match[1]) if random_seed else 3125476
 
 
 def check_resumes(lines, random_seed):
@@ -201,7 +205,7 @@ def pearl_evidence(rows, stats, progress):
 
 def verify(path, require_follow=False, frames=None, random_seed=False, commitment=None):
     lines = path.read_text(encoding="utf-8").splitlines()
-    check_settings(lines, path.stem, random_seed, commitment)
+    world_seed = check_settings(lines, path.stem, random_seed, commitment)
     if commitment is not None:
         print("verified launch SHA-256", commitment)
     check(lines.count("# empty inventory") == 1 and lines.count("# credits") == 1,
@@ -275,11 +279,122 @@ def verify(path, require_follow=False, frames=None, random_seed=False, commitmen
             check(amount > 0, f"missing statistic {category}/{name}")
             print(category, name, amount)
     print("PASS", path.stem, len(rows), "events", rows[-1]["deaths"], "deaths")
+    return world_seed
+
+
+def count_empty_frames(observation):
+    """Count from first-hit block observations, independently of the G menu and the trace."""
+    blocks = {}
+    empty = 0
+    for line in observation.splitlines():
+        match = re.fullmatch(r"(-?\d+) (-?\d+) (-?\d+) Block\{minecraft:end_portal_frame\}"
+                             r"\[eye=(true|false),facing=(north|south|east|west)\]", line)
+        check(match, "expected a visible portal frame")
+        point = tuple(map(int, match.group(1, 2, 3)))
+        check(point not in blocks, "duplicate frame position")
+        blocks[point] = match[5]
+        empty += match[4] == "false"
+    check(len(blocks) == 12, "expected twelve distinct frames")
+    x, y, z = map(min, zip(*blocks))
+    expected = {}
+    for i in (1, 2, 3):
+        expected[x + i, y, z] = "south"
+        expected[x + i, y, z + 4] = "north"
+        expected[x, y, z + i] = "east"
+        expected[x + 4, y, z + i] = "west"
+    check(blocks == expected, "expected four inward-facing sides at the same height")
+    return empty
+
+
+def launch_record(launch, version):
+    # beta.4 kept the test controller hashes alongside the core. beta.5 stored
+    # those separately in protocol.sha256 in the full campaign archive.
+    files = [f"mc-guide-0.4.0-{version}.jar"]
+    if version == "beta.4":
+        files += ["driver-test.jar", "Keys.java", "CampaignAudit.java", "Pilot.java", "launch.py"]
+    check(len(launch) == 1 + len(files), "incomplete launch record")
+    header = re.fullmatch(r"# (mcguide-survival-[0-9a-f-]{36}) random-sha256=([0-9a-f]{64}) "
+                          r"survival easy structures=true cheats=false bonusChest=false", launch[0])
+    check(header, "invalid random launch header")
+    for line, file in zip(launch[1:], files):
+        check(re.fullmatch(r"[0-9a-f]{64}  " + re.escape(file), line), f"incorrect launch entry for {file}")
+    return header.groups()
+
+
+def verify_flights(flights, used, frames):
+    """Reconstruct bearings from the observed positions alone, without the seed or map."""
+    check(len(flights) + frames == used, "eye throws and frame inserts do not balance vanilla uses")
+    seen, rays = set(), []
+    last = 0
+    for flight in flights:
+        batch, entity = flight["batch"], flight["entity"]
+        check(type(batch) is int and batch > last and type(entity) is int and entity not in seen,
+              "reordered throw or duplicate eye")
+        last = batch
+        seen.add(entity)
+        points = flight["samples"]
+        check(points and all(len(v) == 3 and all(type(c) in (int, float) and math.isfinite(c) for c in v)
+                             for v in [flight["origin"], *points]), "bad flight observation")
+        x, _, z = flight["origin"]
+        # An eye may drift back slightly. Use its furthest visible horizontal sample.
+        u, _, v = max(points, key=lambda p: math.hypot(p[0] - x, p[2] - z))
+        dx, dz = u - x, v - z
+        span = math.hypot(dx, dz)
+        yaw = round(math.degrees(math.atan2(-dx, dz)), 2)
+        check(0 < span < 16 and round(span, 2) == flight["span"] and yaw == flight["yaw"],
+              "eye bearing or distance differs from samples")
+        # Keep a brief sighting in the count, but do not extrapolate a very short line.
+        if span >= 8:
+            rays.append((x, z, dx, dz))
+    meetings = []
+    for i, (x, z, dx, dz) in enumerate(rays):
+        for u, v, du, dv in rays[:i]:
+            det = dx * dv - dz * du
+            if abs(det) < 1e-6:
+                continue
+            t = ((u - x) * dv - (v - z) * du) / det
+            s = ((u - x) * dz - (v - z) * dx) / det
+            if t > 0 and s > 0:
+                meetings.append((round(x + t * dx), round(z + t * dz)))
+    check(meetings, "no forward intersection for the two recorded long flights")
+    return meetings
+
+
+def verify_bundled(root):
+    """Re-run the normal verifier on the two compact, post-return evidence sets."""
+    launches = set()
+    seeds = set()
+    for version in ("beta.4", "beta.5"):
+        case = root / version
+        launch = (case / "blind-commitment.txt").read_text(encoding="utf-8").splitlines()
+        name, digest = launch_record(launch, version)
+        check(name not in launches, "duplicate campaign")
+        launches.add(name)
+        frames = count_empty_frames((case / "frames-visible.txt").read_text(encoding="utf-8"))
+        check(frames > 0, "this route requires filling at least one frame")
+        flights = json.loads((case / "flights.json").read_text(encoding="utf-8"))
+        print(version, "recorded core", launch[1].split()[0])
+        # Only the trace and the two vanilla JSON documents are needed. The original
+        # world and player files never enter the plugin or this temporary directory.
+        with tempfile.TemporaryDirectory() as folder:
+            trace = Path(folder) / (name + ".tsv")
+            trace.write_bytes(gzip.decompress((case / "trace.tsv.gz").read_bytes()))
+            for kind in ("stats", "advancements"):
+                here = trace.parent / "saves" / name / kind
+                here.mkdir(parents=True)
+                (here / "trial.json").write_bytes(gzip.decompress((case / (kind + ".json.gz")).read_bytes()))
+            seed = verify(trace, require_follow=True, frames=frames, random_seed=True, commitment=digest)
+            stats = json.loads((trace.parent / "saves" / name / "stats/trial.json").read_bytes())["stats"]
+            estimates = verify_flights(flights, stats["minecraft:used"]["minecraft:ender_eye"], frames)
+            print("verified", len(flights), "throws, horizontal intersections", estimates)
+            check(seed not in seeds, "same world seed in both recordings")
+            seeds.add(seed)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("trace", type=Path, help="build/guide-smoke/mcguide-survival-….tsv")
+    parser.add_argument("--bundled", action="store_true", help="Check both completed random campaigns offline")
+    parser.add_argument("trace", type=Path, nargs="?", help="build/guide-smoke/mcguide-survival-….tsv")
     parser.add_argument("--require-follow", action="store_true",
                         help="Require the post-throw eyes.follow prompt introduced during beta.4")
     parser.add_argument("--frames", type=int, choices=range(1, 13),
@@ -288,4 +403,11 @@ if __name__ == "__main__":
                         help="Require a random campaign header and verify its post-return seed reveal")
     parser.add_argument("--commitment", help="Compare against the random-sha256 saved independently at launch")
     args = parser.parse_args()
-    verify(args.trace, args.require_follow, args.frames, args.random_seed, args.commitment)
+    if args.bundled:
+        if args.trace or args.require_follow or args.frames or args.random_seed or args.commitment is not None:
+            parser.error("--bundled supplies its own traces, settings and frame counts")
+        verify_bundled(Path(__file__).resolve().parents[1] / "test-data" / "campaign")
+    elif args.trace:
+        verify(args.trace, args.require_follow, args.frames, args.random_seed, args.commitment)
+    else:
+        parser.error("supply a trace or --bundled")

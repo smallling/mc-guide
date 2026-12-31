@@ -1,0 +1,2 @@
+# mcguide-survival-1ec2f33e-ef57-4ee9-bc8c-978f985ce2f0 random-sha256=2996c59255a677a23c54997ac4d90d811801327de2cd6a25a2c497302a3d2eda survival easy structures=true cheats=false bonusChest=false
+47f52f0b3b7d71ab02a3f6722f707934fbb9cedffb705277a7a9e4f66f86acf8  mc-guide-0.4.0-beta.5.jar

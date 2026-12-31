@@ -16,6 +16,34 @@ def event(tick, hint="-", eyes=14, dimension="overworld", deaths=0, advancements
                 deaths=str(deaths), advancements=advancements)
 
 
+class FlightTest(unittest.TestCase):
+    def setUp(self):
+        self.check = campaign["verify_flights"]
+        self.south = {"batch": 7, "entity": 6, "origin": [0, 65, 0],
+                      "samples": [[0, 69, 10], [0, 74, 9.7]], "span": 10, "yaw": 0}
+        self.east = {"batch": 9, "entity": 7, "origin": [-25, 73, 50],
+                     "samples": [[-13, 76, 50]], "span": 12, "yaw": -90}
+
+    def test_use_longest_horizontal_sample_and_count_all_throws(self):
+        short = dict(self.south, batch=10, entity=8, samples=[[0, 65, 1]], span=1)
+        self.assertEqual([(0, 50)], self.check([self.south, self.east, short], 14, 11))
+        with self.assertRaises(SystemExit):
+            self.check([self.south, self.east], 14, 11)
+
+    def test_reject_missing_repeated_or_inconsistent_sightings(self):
+        for change in (dict(samples=[]), dict(yaw=90), dict(span=11), dict(entity=6), dict(batch=7),
+                       dict(samples=[[-13, float("nan"), 50]])):
+            with self.subTest(change=change), self.assertRaises(SystemExit):
+                self.check([self.south, dict(self.east, **change)], 14, 12)
+
+    def test_intersection_must_be_ahead_of_both_throws(self):
+        for change in (dict(origin=[25, 73, 50], samples=[[37, 76, 50]]),
+                       dict(origin=[-25, 73, -50], samples=[[-13, 76, -50]]),
+                       dict(samples=[[-25, 76, 62]], yaw=0)):
+            with self.subTest(change=change), self.assertRaises(SystemExit):
+                self.check([self.south, dict(self.east, **change)], 14, 12)
+
+
 class PearlTest(unittest.TestCase):
     def setUp(self):
         self.check = campaign["pearl_evidence"]
@@ -103,7 +131,7 @@ class CampaignSeedTest(unittest.TestCase):
 
     def test_commitment_binds_a_specific_run_even_if_the_whole_trace_is_swapped(self):
         saved = hashlib.sha256(f"{self.name}\n-5".encode()).hexdigest()
-        campaign["check_settings"](self.trace(-5), self.name, True, saved)
+        self.assertEqual(-5, campaign["check_settings"](self.trace(-5), self.name, True, saved))
         with self.assertRaisesRegex(SystemExit, "recorded at launch"):
             campaign["check_settings"](self.trace(7), self.name, True, saved)
         with self.assertRaisesRegex(SystemExit, "requires --random-seed"):
@@ -210,6 +238,49 @@ class LaunchTest(unittest.TestCase):
         self.assertTrue(observed_eye_launch([self.trace, self.drop], False))
         self.assertFalse(observed_eye_launch([self.trace, self.drop], True))
         self.assertFalse(observed_eye_launch([self.trace, self.quiet, self.drop], False))
+
+
+class BundledLaunchTest(unittest.TestCase):
+    def test_accepts_only_the_recorded_manifest_shape_for_each_version(self):
+        name = "mcguide-survival-9c2fd876-078d-4f90-bd84-85aca1c45999"
+        digest = "a" * 64
+        header = (f"# {name} random-sha256={digest} survival easy structures=true "
+                  "cheats=false bonusChest=false")
+        launch = campaign["launch_record"]
+        for version in ("beta.4", "beta.5"):
+            entries = [header, digest + f"  mc-guide-0.4.0-{version}.jar"]
+            if version == "beta.4":
+                entries.extend(digest + "  " + file for file in
+                               ("driver-test.jar", "Keys.java", "CampaignAudit.java", "Pilot.java", "launch.py"))
+            self.assertEqual((name, digest), launch(entries, version))
+            for invalid in (entries[:-1], entries + [""], [header, "x" + entries[1][1:], *entries[2:]],
+                            [header, entries[1].replace("mc-guide-", "other-"), *entries[2:]]):
+                with self.assertRaises(SystemExit):
+                    launch(invalid, version)
+
+
+class VisibleFramesTest(unittest.TestCase):
+    def setUp(self):
+        self.count = campaign["count_empty_frames"]
+        self.frames = []
+        for n in (1, 2, 3):
+            for x, z, face in ((n, 0, "south"), (n, 4, "north"), (0, n, "east"), (4, n, "west")):
+                eye = "true" if n == 1 else "false"
+                self.frames.append(f"{x - 15} -4 {z} Block{{minecraft:end_portal_frame}}[eye={eye},facing={face}]")
+
+    def test_count_from_all_four_sides_in_any_order(self):
+        self.assertEqual(8, self.count("\n".join(reversed(self.frames))))
+
+    def test_rejects_missing_repeated_or_invisible_frames(self):
+        for last in ([], self.frames[:1], ["?"]):
+            with self.assertRaises(SystemExit):
+                self.count("\n".join(self.frames[:-1] + last))
+
+    def test_rejects_an_outward_face_or_a_different_height(self):
+        sample = "\n".join(self.frames)
+        for field, wrong in [("north", "south"), (" -4 ", " -5 "), ("-15", "-16")]:
+            with self.assertRaises(SystemExit):
+                self.count(sample.replace(field, wrong, 1))
 
 
 class FrameTest(unittest.TestCase):
