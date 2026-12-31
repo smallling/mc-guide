@@ -166,6 +166,7 @@ if (includeAddons) {
         }
         from('scripts') {
             include 'check-campaign.py', 'test_check_campaign.py', 'check_network.py', 'test_check_network.py',
+                    'check_recordings.py', 'test_check_recordings.py', 'check-supports.py', 'test_check_supports.py',
                     'check_production.py', 'test_check_production.py',
                     'check_restart.py', 'test_check_restart.py', 'production_report.py', 'production.html',
                     'recovery_report.py', 'test_recovery_report.py', 'recovery.html'

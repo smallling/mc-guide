@@ -59,6 +59,16 @@
 - [生存通关验收](docs/campaign.md)说明如何随机开档、从空背包复跑通关、验证原版统计和单独复测投眼与门框。
 - [进阶工程设计](docs/advanced-projects.md)单独规划刷怪塔、刷铁机和红石教学。只有玩家主动开始追踪才切换屏幕提示。
 
+## 快速复核测试记录
+
+- **生存主线**　两次随机种子通关后，整理了 [25 个现场问题及复查方法](docs/field-cases.md)。同一项改动可以覆盖多个场景。两轮通关分别使用 beta.4 和 beta.5 候选核心，修复后另外进游戏检查提示。
+- **双人联机**　[四种配置](docs/network.md)各完成三次连接。覆盖来访者单装、双方安装、延迟、物品转移和换服后的状态隔离。
+- **工程产量**　[试验条件与实测数据](docs/production.md)区分定时操作、只停止清箱和纯挂机。遇到收集箱停涨，可按顺序查漏斗、落井和生成平台。
+
+在项目根目录或完整解压的试玩包里执行 `python3 scripts/check_recordings.py`。只需 Python 3.10 或更高版本。一次核对两次随机通关、四种联机配置、14 组长期产量、清箱与重载试验，以及三次五天复查。复核时会根据逐分钟记录重新生成表格，与包内 CSV 和随附的交互报告对照。无需启动游戏或重新等待计量周期。
+
+试玩包还会核对三个 JAR 是否与联机时一致，并检查离线图册的放置支点。源码目录默认只核对历史记录。运行过 `./gradlew playtestZip` 后，可以加 `--build` 检查本地构建。修改模组后 JAR 会发生变化，新的行为仍需进游戏验证，参见[分场景复测命令](docs/verification.md)。
+
 ## 开发环境
 
 开发环境使用 Minecraft 1.21.1、Fabric Loader 0.16.14、Fabric API 0.116.5+1.21.1、JDK 21、Gradle Wrapper 8.12.1 和 Fabric Loom 1.9.2。
@@ -68,7 +78,7 @@
 - **调试** 在有图形界面的开发机运行 `./gradlew runClient`，检查 `run/logs/latest.log` 中的初始化消息。
 - **扩展** 执行 `./gradlew build buildAddons` 构建全部三个包。只执行 `build` 时不会编译扩展。IDE 导入扩展源码时可启用 Gradle 项目属性 `-Paddons`。
 - **试玩包** 执行 `./gradlew playtestZip` 运行核心和两个扩展的测试，并在 `build/distributions/` 中生成分开存放三个 JAR 的安装包。不会打入测试模组或旧版 JAR。
-- **含产量报告的试玩包** 这项构建需要 `test-data/production` 和 `test-data/recovery` 两组完整记录。只有生存和联机记录的提交请用上一条命令。在带有完整记录的版本中，安装 Python 3.10 或更高版本后执行 `./gradlew -PguideReport playtestZip`。解压后打开 `docs/production.html` 查看每小时、每天和逐分钟记录，或打开 `docs/recovery.html` 核对清箱、换站位与重载的变化。若本机使用 `python` 启动 Python 3，可加 `-PguidePython=python`。
+- **含产量报告的试玩包** 安装 Python 3.10 或更高版本后执行 `./gradlew -PguideReport playtestZip`。解压后打开 `docs/production.html` 查看每小时、每天和逐分钟记录，或打开 `docs/recovery.html` 核对清箱、换站位与重载的变化。若本机使用 `python` 启动 Python 3，可加 `-PguidePython=python`。
 - **自动测试** 运行 `./gradlew test` 检查规则和本地存档。在有 OpenGL 的图形环境中运行 `./gradlew -PguideSmoke runSmoke`，独立测试模组将在 `build/guide-smoke/` 创建新的单人测试世界、检查提示和 G 键并输出截图。不会使用玩家的游戏目录。
 - **持续运行** 单独执行 `./gradlew -PguideSmoke -PguideSoak runSmoke`。专用测试客户端会在独立目录创建测试世界，在有显示和静默两种模式间切换，持续 30 分钟检查建议、背包转移和帧时间。
 

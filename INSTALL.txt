@@ -26,10 +26,11 @@ MC Guide 试玩包 · Minecraft Java 版 1.21.1 · Fabric 客户端
 在 docs/recovery.html 中可以逐分钟查看清箱、变更站位和重新加载后的变化。
 表格分别为 docs/production.csv 和 docs/recovery.csv。
 
-如需独立复核，在解压目录用 Python 3.10 或更高版本运行以下命令。
-最后两条命令需要含完整产量和恢复记录的版本。
-python3 scripts/check-campaign.py --bundled
-python3 scripts/check_network.py --bundled
+完整解压后，可在解压目录用 Python 3.10 或更高版本一次核对记录、产量表、三个 JAR 和施工支点。
+python3 scripts/check_recordings.py
+不需要联网或启动游戏。这个命令复核已有结果，不会重新游玩。
+
+需要重新生成产量和恢复报告时，分别运行
 python3 scripts/production_report.py --bundled --out report
 python3 scripts/recovery_report.py --out report
 生成的两份报告在 report 文件夹内。scripts 下的 HTML 是生成报告使用的模板。
