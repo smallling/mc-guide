@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'io.github.smallling'
-version = '0.4.0-beta.7'
+version = '0.4.0-beta.8'
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -165,11 +165,11 @@ if (includeAddons) {
             into 'test-data/campaign'
         }
         from('test-data/network') {
-            include '*.json', 'beta.6/*.json', 'beta.7/*.json'
+            include '*.json', 'beta.6/*.json', 'beta.7/*.json', 'beta.8/*.json'
             into 'test-data/network'
         }
         from('test-data/routes') {
-            include '*.json', 'beta.7/*.json'
+            include '*.json', 'beta.7/*.json', 'beta.8/*.json'
             into 'test-data/routes'
         }
         from('test-data/production') {
@@ -201,14 +201,14 @@ if (project.hasProperty('guideSmoke')) {
     def modes = ['Soak', 'Recovery', 'Redstone', 'Iron', 'Mobs', 'Rejoin', 'Uninstall', 'Browse',
                  'Idle', 'Campaign', 'RandomCampaign', 'Placements', 'Production', 'Builds', 'Blueprints', 'Harvest',
                  'Assembly', 'Facing', 'Order', 'RouteOrder', 'Transit', 'Village', 'Handbook', 'RouteField',
-                 'HomeOrder', 'Homes', 'HomeField']
+                 'HomeOrder', 'Homes', 'HomeField', 'Projection', 'Overlays']
             .findAll { project.hasProperty("guide${it}") }
     if (modes.size() > 1) throw new GradleException('Run one smoke scenario at a time.')
     def withAddons = project.hasProperty('guideAddons')
     def scenario = modes ? modes.first().toLowerCase(Locale.ROOT) : withAddons ? 'extended' : 'default'
     if ((scenario in ['browse', 'idle', 'production', 'builds', 'blueprints', 'harvest', 'assembly', 'facing',
                       'order', 'routeorder', 'transit', 'village', 'handbook', 'routefield',
-                      'homeorder', 'homes', 'homefield']) && !withAddons)
+                      'homeorder', 'homes', 'homefield', 'projection', 'overlays']) && !withAddons)
         throw new GradleException('Use -PguideAddons for this scenario.')
     if (scenario == 'uninstall' && withAddons)
         throw new GradleException('Run the uninstall scenario without -PguideAddons.')

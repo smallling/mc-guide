@@ -70,7 +70,7 @@ public final class PlanHomeField implements Consumer<MinecraftClient> {
         int sw=mc.currentScreen.width,sh=mc.currentScreen.height;
         int w=Math.min(sw-12,546),h=Math.min(sh-12,372);
         var plan=BuildPlan.create(homes.getFirst(),false);
-        var frame=new HomeDrawing(HomeModel.build(plan),2*(w-24),2*(h-112),0,plan.max().y(),false);
+        var frame=new HomeDrawing(PlanModel.build(plan),2*(w-24),2*(h-112),0,plan.max().y(),false);
         for(int x=2;x<frame.w-2;x+=2) for(int y=2;y<frame.h-2;y+=2) {
             int i=frame.step(x,y);
             if(i<0 || plan.at(i).tile()!=Tile.ROOF || !plan.at(i).at().equals(new Blueprint.Pos(4,4,-2))) continue;

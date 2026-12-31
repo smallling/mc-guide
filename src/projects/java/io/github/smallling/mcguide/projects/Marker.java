@@ -33,8 +33,9 @@ final class Marker {
         var vertices = context.consumers().getBuffer(RenderLayer.getLines());
         MatrixStack matrices = context.matrixStack();
         boolean adjust = active.build != null && active.build.reading.problem();
+        boolean focus = active.build != null && active.build.projection != null;
         WorldRenderer.drawBox(matrices, vertices, new Box(pos).expand(.006).offset(camera.negate()),
-                adjust ? 1f : .43f, adjust ? .49f : 1f, adjust ? .32f : .76f, 1f);
+                adjust || focus ? 1f : .43f, adjust ? .49f : focus ? .83f : 1f, adjust ? .32f : focus ? .26f : .76f, 1f);
         if (direction == null) return;
         var offset = direction.offset;
         Vec3d dir = new Vec3d(offset.x(), offset.y(), offset.z());

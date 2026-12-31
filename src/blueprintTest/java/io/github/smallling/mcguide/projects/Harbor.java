@@ -193,7 +193,7 @@ final class Harbor {
         }
     }
 
-    void build() {
+    void landscape() {
         var rules=world.getGameRules();
         for (var key:List.of(GameRules.DO_DAYLIGHT_CYCLE,GameRules.DO_MOB_SPAWNING,GameRules.DO_WEATHER_CYCLE,GameRules.DO_FIRE_TICK))
             rules.get(key).set(false,world.getServer());
@@ -202,6 +202,10 @@ final class Harbor {
         world.setWeather(200000,0,false,false);
         terrain();
         garden();
+    }
+
+    void build() {
+        landscape();
         var f=new PlanFixture();
         f.build(world,"cottage",HOUSE);
         // The light engine runs independently. The middle rib shades the beds until

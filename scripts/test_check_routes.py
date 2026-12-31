@@ -6,10 +6,34 @@ import check_routes as routes
 
 class RouteTrialTest(unittest.TestCase):
     def test_historical_batch_is_independent_of_the_new_pack(self):
-        previous = routes.bundled(routes.PREVIOUS, previous=True)
-        routes.verify(previous, previous=True)
+        previous = routes.bundled(routes.PREVIOUS, version="0.4.0-beta.6")
+        routes.verify(previous, version="0.4.0-beta.6")
         with self.assertRaises(ValueError):
             routes.verify(previous)
+
+    def test_previous_homes_are_verified_with_their_original_driver(self):
+        old = routes.bundled(routes.PREVIOUS / "beta.7", version="0.4.0-beta.7")
+        routes.verify(old, version="0.4.0-beta.7")
+        with self.assertRaises(ValueError):
+            routes.verify(old)
+
+    def test_projection_needs_a_real_placement_and_an_unobstructed_view(self):
+        for case in ("projection", "projectionkit"):
+            for change in ("pending=1", "blocked=1", "hudHidden=1", "stock=main+offhand", "restored=1"):
+                with self.subTest(case=case, change=change):
+                    records = routes.bundled()
+                    events = records[case]["events"]
+                    i = next(i for i, line in enumerate(events) if change in line)
+                    events[i] = events[i].replace(change, "missing")
+                    with self.assertRaisesRegex(ValueError, "[Pp]rojection"):
+                        routes.verify(records)
+
+    def test_every_overlay_must_change_the_rendered_view(self):
+        for invalid in ("", "OVERLAYS frame natural turn=0 sampled=0", "OVERLAYS frame unknown turn=0 sampled=700"):
+            records = routes.bundled()
+            records["overlays"]["events"][0] = invalid
+            with self.assertRaisesRegex(ValueError, "overlay"):
+                routes.verify(records)
 
     def test_homes_require_in_world_use_and_a_real_placement(self):
         for case, fragment in (("homes", "hydrated="), ("homes", "accessible="), ("homes", "boatMoves="),

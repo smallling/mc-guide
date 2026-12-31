@@ -3,7 +3,7 @@ package io.github.smallling.mcguide.projects;
 import java.util.Arrays;
 import java.util.List;
 
-import static io.github.smallling.mcguide.projects.HomeModel.*;
+import static io.github.smallling.mcguide.projects.PlanModel.*;
 
 /**
  * Orthographic cutaway. A depth buffer keeps the rear selectable through an open

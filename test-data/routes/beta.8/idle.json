@@ -1,0 +1,25 @@
+{
+  "mods": {
+    "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+    "mc-guide-0.4.0-beta.8.jar": "41743bd3618247bbeb7bd8c27d2cd8c2734a0fcbf6bcf505453ad338650af6f3",
+    "mc-guide-0.4.0-beta.8-test.jar": "83480fb7b8ee0a7e3003fc2d59a80a5e739633804d619a9ba71af5ca68197cfc",
+    "mc-guide-projects-0.4.0-beta.8.jar": "13258a1fe39240cfe6a9a0ca26f4f383e717f1fdb920a460d42a7b6d52a46c13",
+    "mc-guide-questions-0.4.0-beta.8.jar": "9582492e0db3290c0178805392e3f8fe400e88186821fe2756fde91f2d6c07cd"
+  },
+  "events": [
+    "TRACE Step[id=wood.log, title=准备下矿, action=先收集 3 块原木, count=原木 0/3, why=准备木镐还差 3 份原木。, how=靠近树干，按住挖掘键，捡起掉落的原木。背包合成格可以直接把原木做成木板。, next=继续准备木镐。, recipe=null, batches=0, choices=[BASE], tone=NORMAL]",
+    "TRACE Step[id=iron.mine, title=准备下矿, action=采集粗铁，还需 3 块, count=铁锭 0/3, why=可用铁锭还差 3 块。, how=带照明和食物，在山地或矿洞找铁矿，用石镐或更好的适用工具采集。, next=粗铁放进熔炉或高炉就能炼成铁锭。, recipe=null, batches=0, choices=[], tone=NORMAL]",
+    "TRACE Step[id=iron.place, title=准备下矿, action=放下熔炉或高炉, count=铁锭 2/3, why=你带着可以烧炼粗铁的炉子。, how=在安全处放下炉子并打开，烟熏炉不适合炼铁。, next=用燃料烧炼粗铁。, recipe=null, batches=0, choices=[], tone=NORMAL]",
+    "TRACE Step[id=table.place, title=准备下矿, action=放下随身的工作台, count=材料已齐, why=这份配方放不进背包的 2×2 合成格。, how=找一块安全的平地放下工作台，再对准它。, next=按图合成铁镐。, recipe=Formula[output=IRON_PICKAXE, yield=1, width=3, cells=[IRON_INGOT, IRON_INGOT, IRON_INGOT, null, STICK, null, null, STICK, null]], batches=1, choices=[LOOKUP], tone=NORMAL]",
+    "TRACE Step[id=done.MINING, title=优先下矿, action=已有适合采集钻石的镐, count=完成, why=当前目标已经满足。, how=可继续自由游玩，或主动选择下一个目标。, next=选择自动建议可继续规划。, recipe=null, batches=0, choices=[], tone=DONE]",
+    "TRACE Step[id=craft.blaze_powder, title=开启末地门, action=把 2 根烈焰棒分解成烈焰粉, count=材料已齐, why=还空着 6 格，已有 2 颗，还差 4 颗。, how=按右图摆进背包合成格，取出成品。共做 2 次。, next=取得成品后，按背包里的材料继续。, recipe=Formula[output=BLAZE_POWDER, yield=2, width=1, cells=[BLAZE_ROD]], batches=2, choices=[SLOTS, LIT], tone=NORMAL]",
+    "TRACE Step[id=craft.ender_eye, title=开启末地门, action=用背包合成 3 个末影之眼, count=材料已齐, why=还空着 6 格，已有 3 颗，还差 3 颗。, how=按右图摆进背包合成格，取出成品。共做 3 次。, next=末影之眼能指向要塞，也能填入末地门框。, recipe=Formula[output=ENDER_EYE, yield=1, width=2, cells=[ENDER_PEARL, BLAZE_POWDER]], batches=3, choices=[SLOTS, LIT], tone=NORMAL]",
+    "TRACE Step[id=nether.land, title=挑战末影龙, action=在安全处记下返程门的位置, count=, why=刚进入下界，先确保能回去。, how=跨熔岩前先给桥加侧墙和顶盖，防止被击退落入熔岩。有条件可穿一件金甲。不要用床或依赖放水。, next=准备好后再寻找下界要塞。, recipe=null, batches=0, choices=[READY, FORTRESS, RETURN], tone=NORMAL]",
+    "TRACE Step[id=dragon.land, title=挑战末影龙, action=先检查落脚点与虚空边缘, count=末地, why=初始平台与主岛可能隔开。, how=远离边缘。平台上方若是末地石，先在脚下垫高，向上挖通。需要搭桥时潜行并留足方块。别直视末影人，别用床。, next=到达安全位置后观察末影龙。, recipe=null, batches=0, choices=[READY, DRAGON], tone=NORMAL]",
+    "TRACE Step[id=dragon.crystal, title=挑战末影龙, action=观察哪些末地水晶在为龙回血, count=, why=连线的水晶能为龙回血，近距离引爆很危险。, how=用弓远射外露水晶。铁笼挡箭时，先在塔旁铺水防摔。错开射击方向搭高，用镐拆一列铁栏杆。退回地面，拉开距离瞄准缺口再射。, next=确认水晶处理完再专注攻击末影龙。, recipe=null, batches=0, choices=[NEXT, DRAGON], tone=NORMAL]",
+    "TRACE Step[id=dragon.fight, title=挑战末影龙, action=避开龙息，等龙落在中央时攻击, count=, why=紫色龙息区域会持续造成伤害。, how=移出紫雾再进食。龙在空中时可用弓，停在中央时避开两翼，近战攻击头部。起飞时立刻远离，别站在翼下吃东西。可提前铺水防摔。, next=击败后可从中央传送门返回主世界。, recipe=null, batches=0, choices=[DRAGON], tone=NORMAL]",
+    "TRACE Step[id=done.DRAGON, title=挑战末影龙, action=确认中央传送门已开启再返回, count=已击败龙, why=已记录击败末影龙。, how=收好物品，避开残留龙息。确认中央基岩池内出现传送门再踏入，别走进虚空。, next=返回后可自由探索，也可以主动选择末地城。, recipe=null, batches=0, choices=[], tone=DONE]",
+    "TRACE Step[id=build.plan, title=修建小屋, action=用方块标出小屋的四个角, count=, why=先确认占地，避免搭到一半才发现空间不足。, how=可从外框 5×5 的小屋开始。先决定门朝哪边，按地形调整大小。, next=沿边填好地基，留出门洞。, recipe=null, batches=0, choices=[NEXT, FINISH], tone=NORMAL]",
+    "SMOKE PASS"
+  ]
+}

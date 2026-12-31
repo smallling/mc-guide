@@ -8,6 +8,11 @@ final class Progress {
     boolean xp;
     Pos origin, far, exit;
     BuildMark construction;
+    // Absent in older saves. Never serialize sampled blocks or a player's inventory.
+    private ProjectionView view;
+    ProjectionView view() { return view == null ? ProjectionView.DEFAULT : view; }
+    void view(ProjectionView next) { view = next; }
+
     // Only an explicit choice in the trading hall writes this field. Older sites stay unassigned.
     private String[] counters;
 
@@ -33,7 +38,7 @@ final class Progress {
                 && checked >= 0 && checked < limit && alternative >= 0 && alternative < limit
                 && (checked & alternative) == 0 && (origin == null || origin.valid())
                 && (far == null || far.valid()) && (exit == null || exit.valid())
-                && validCounters(project) && (construction == null || construction.valid(project));
+                && (view == null || view.valid()) && validCounters(project) && (construction == null || construction.valid(project));
     }
 
     boolean complete(Project project) { return count() == project.stages().size(); }

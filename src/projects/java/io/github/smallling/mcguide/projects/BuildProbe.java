@@ -22,7 +22,9 @@ import static io.github.smallling.mcguide.projects.Blueprint.Pos;
 /** A bounded, client-side sight check of one requested position. Never searches adjacent chunks or containers. */
 final class BuildProbe {
     enum State { HIDDEN, FAR, EMPTY, BLOCKED, ADJUST, PENDING, FIT, MANUAL }
-    record Reading(State state, String note) {
+    enum Detail { NORMAL, TILL, FLOW, PORTAL }
+    record Reading(State state, String note, Detail detail) {
+        Reading(State state, String note) { this(state, note, Detail.NORMAL); }
         boolean outlined() { return state != State.HIDDEN && state != State.FAR; }
         boolean problem() { return state == State.BLOCKED || state == State.ADJUST; }
     }
@@ -140,10 +142,13 @@ final class BuildProbe {
         Tile tile = cell.tile();
         // A source can be replaceable, but cannot count as a clear shaft or the opposite fluid.
         if (s.isOf(Blocks.LAVA) && tile != Tile.LAVA) return adjust("先退开，隔离熔岩");
-        if (s.isOf(Blocks.WATER) && (tile == Tile.AIR || tile == Tile.LAVA)) return adjust("先截水并排干此格");
+        if (s.isOf(Blocks.WATER) && (tile == Tile.AIR || tile == Tile.LAVA))
+            return new Reading(State.ADJUST, "先截水并排干此格", s.getFluidState().isStill() ? Detail.NORMAL : Detail.FLOW);
+        if (tile == Tile.AIR && s.isOf(Blocks.NETHER_PORTAL))
+            return new Reading(State.BLOCKED, "门已点燃，先核对门框", Detail.PORTAL);
         if (!sameMaterial(world, pos, s, tile)) {
             if (tile == Tile.FARMLAND && (s.isOf(Blocks.DIRT) || s.isOf(Blocks.GRASS_BLOCK)))
-                return adjust("用锄头耕地");
+                return new Reading(State.ADJUST, "用锄头耕地", Detail.TILL);
             if (tile == Tile.AIR) return new Reading(State.BLOCKED, "先核对这里能否清空");
             if (s.isReplaceable()) return EMPTY;
             return new Reading(State.BLOCKED, "此处已有" + s.getBlock().getName().getString());

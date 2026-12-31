@@ -137,3 +137,16 @@ class NetworkTest(unittest.TestCase):
         record["host"]["mods"].update(sample("core")["guest"]["mods"])
         with self.assertRaises(ValueError):
             verify(record, *RUNS["addons"])
+
+
+class ProjectionNetworkTest(unittest.TestCase):
+    def test_projection_requires_all_three_fresh_sites_and_pause_returns(self):
+        for run in ("addons", "long-delay", "both"):
+            for marker in ("projection-open", "projection-all", "projection-layer", "projection-pause",
+                           "projection-return"):
+                with self.subTest(run=run, marker=marker):
+                    record = json.loads((DATA / "beta.8" / (run + ".json")).read_text(encoding="utf-8"))
+                    events = record["guest"]["events"]
+                    events.remove(next(line for line in events if line.endswith("pass=" + marker)))
+                    with self.assertRaises(ValueError):
+                        verify(record, *RUNS[run])

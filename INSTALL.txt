@@ -10,6 +10,9 @@ MC Guide 试玩包 · Minecraft Java 版 1.21.1 · Fabric 客户端
    两者各自可选，需要与核心版本完全一致。服务和密钥不包含在内。
 6. 进入单人生存或允许本模组的多人服。按 G 看做法、目标和偏好设置，按 Esc 或 G 返回。
    安装工程包后按 B，选择工程，点“逐格建造”。对准地面上表面后点“标记并追踪”。
+   想预览整栋建筑，先对准门槛下地基的顶面，按 B → 实用建筑 → 炉边木屋 →
+   逐格建造 → 全息投影 → 试摆位置。按 G 微调或旋转，选好再点“确认开工”。
+   逐格追踪时按 H 开关投影，用 [ 和 ] 切层。按 G 看材料缺口。详见 docs/hologram.md。
    在施工时按 G 看当前格、方向和试机步骤。点“暂停追踪”恢复生存目标。
    按 B 进“下界交通”可查坐标和门对。进“村民交易”的“模块化交易大厅”，
    点“职业手册”再点“分配工位”，即可为三间摊位选职业。拼接方法见 docs/routes.md。
@@ -28,7 +31,7 @@ MC Guide 试玩包 · Minecraft Java 版 1.21.1 · Fabric 客户端
 查看测试结果（安装游戏时可以跳过）
 
 生存和双人联机记录见 docs/campaign.md、docs/network.md。
-本版建筑、交通、村民和主线隔离的记录也可用 python3 scripts/check_routes.py 单独核对。
+本版投影、建筑、交通、村民和主线隔离的记录也可用 python3 scripts/check_routes.py 单独核对。
 含报告的试玩包可离线打开 docs/production.html，按天比较刷怪塔和刷铁机的到货量。
 在 docs/recovery.html 中可以逐分钟查看清箱、变更站位和重新加载后的变化。
 表格分别为 docs/production.csv 和 docs/recovery.csv。

@@ -30,7 +30,7 @@ public final class SampleExport {
 
     private static byte[] icon() throws IOException {
         var cottage = Project.load().stream().filter(p -> p.id().equals("cottage")).findFirst().orElseThrow();
-        var frame = new HomeDrawing(HomeModel.build(BuildPlan.create(cottage,false)), 64, 64, 0, 8, false);
+        var frame = new HomeDrawing(PlanModel.build(BuildPlan.create(cottage,false)), 64, 64, 0, 8, false);
         var icon = new BufferedImage(64,64,BufferedImage.TYPE_INT_RGB);
         for(int y=0;y<64;y++) for(int x=0;x<64;x++) {
             int c=frame.pixels[y*64+x];

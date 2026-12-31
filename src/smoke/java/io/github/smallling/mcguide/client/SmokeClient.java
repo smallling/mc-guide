@@ -91,6 +91,10 @@ public final class SmokeClient implements ClientModInitializer {
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanHomes");
         if (visit)
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanVisit");
+        if (Boolean.getBoolean("mcguide.overlays"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanOverlays");
+        if (Boolean.getBoolean("mcguide.projection"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanProjection");
         if (Boolean.getBoolean("mcguide.homefield"))
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanHomeField");
         if (Boolean.getBoolean("mcguide.transit"))
@@ -134,7 +138,7 @@ public final class SmokeClient implements ClientModInitializer {
             if (!(mc.currentScreen instanceof TitleScreen) || mc.getOverlay() != null) return;
             launched = true;
             mc.options.pauseOnLostFocus = false;
-            mc.options.getViewDistance().setValue(Boolean.getBoolean("mcguide.homes") ? 6 : production ? 5 : 3);
+            mc.options.getViewDistance().setValue(Boolean.getBoolean("mcguide.homes") || Boolean.getBoolean("mcguide.overlays") ? 6 : production ? 5 : 3);
             mc.options.getSimulationDistance().setValue(production ? 6 : 5);
             mc.options.getMaxFps().setValue(production ? 10 : 30);
             mc.options.getGuiScale().setValue(2);

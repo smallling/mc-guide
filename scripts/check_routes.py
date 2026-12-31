@@ -8,15 +8,16 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 PREVIOUS = BASE / "test-data/routes"
-DATA = PREVIOUS / "beta.7"
-VERSION = "0.4.0-beta.7"
+DATA = PREVIOUS / "beta.8"
+VERSION = "0.4.0-beta.8"
 CORE = f"mc-guide-{VERSION}.jar"
 DRIVER = f"mc-guide-{VERSION}-test.jar"
 PROJECTS = f"mc-guide-projects-{VERSION}.jar"
 QUESTIONS = f"mc-guide-questions-{VERSION}.jar"
 TRACES = ("bare", "idle", "browse")
 PREVIOUS_CASES = (*TRACES, "order", "transit", "village", "handbook", "field", "minimal")
-CASES = (*PREVIOUS_CASES, "homes", "homefield", "homekit")
+HOME_CASES = (*PREVIOUS_CASES, "homes", "homefield", "homekit")
+CASES = (*HOME_CASES, "projection", "projectionkit", "overlays")
 HOMES = ("cottage", "glasshouse", "windmill", "boathouse", "library", "lighthouse")
 ROUTES = {"portal_hub", "rail_line", "rail_station", "rail_switch", "ice_line", "ice_junction",
           "breeder", "villager_transport", "trade_hall", "emerald_exchange", "librarian", "cure_clinic"}
@@ -32,7 +33,7 @@ def capture(name, path):
     mods = json.loads((path / "mods.json").read_text(encoding="utf-8"))
     actual = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (path / "mods").glob("*.jar")}
     require(actual == mods, "JARs differ from the launch manifest")
-    scenario = {"minimal": "field", "homekit": "homefield"}.get(name, name)
+    scenario = {"minimal": "field", "homekit": "homefield", "projectionkit": "projection"}.get(name, name)
     prefixes = ("TRACE ", "BROWSE ", "SMOKE PASS ") if name in TRACES else (scenario.upper() + " ",)
     if name == "homes":
         prefixes += ("HOME ",)
@@ -148,8 +149,33 @@ def check_homes(events):
     require(events["homekit"] == field, "Home guidance changed without questions")
 
 
-def verify(records, network=None, atlas=None, previous=False):
-    require(set(records) == set(PREVIOUS_CASES if previous else CASES), "Incomplete route trials")
+def check_projection(events):
+    required = ["PROJECTION trial=move+turn cancel=clean restore=1 commit=1",
+                "PROJECTION layer=0 correct=1 wrong=1 missing=visible",
+                "PROJECTION keys=3 filters=3 stock=main+offhand pending=1 confirmed=1",
+                "PROJECTION aim=material+error blocked=1 hudHidden=1 labelsOff=1",
+                "PROJECTION PASS modes=4 controls=3 restored=1"]
+    require(events["projection"] == required, "Incomplete projection trial")
+    require(events["projectionkit"] == required, "Projection changed without questions")
+    shots = events["overlays"]
+    require(len(shots) == 37 and shots[-1] == "OVERLAYS PASS drawings=36 pairs=36 homes=6",
+            "Missing overlay frames")
+    plans = {s.split()[2] for s in events["order"] if s.startswith("ORDER BUILD ")}
+    for i, line in enumerate(shots[:-1]):
+        frame = re.fullmatch(r"OVERLAYS frame (\w+) turn=([0-3]) sampled=(\d+)", line)
+        require(frame and frame[1] in plans and int(frame[2]) == (0 if frame[1] in HOMES else i % 4)
+                and 674 <= int(frame[3]) <= 52000, "Missing or unchanged overlay")
+        plans.remove(frame[1])
+    require(not plans, "Missing projected plans")
+
+
+def cases(version):
+    return {"0.4.0-beta.6": PREVIOUS_CASES, "0.4.0-beta.7": HOME_CASES, VERSION: CASES}[version]
+
+
+def verify(records, network=None, atlas=None, version=VERSION):
+    previous = version == "0.4.0-beta.6"
+    require(set(records) == set(cases(version)), "Incomplete route trials")
     hashes = {} if network is None else network.copy()
     events = {}
     for name, record in records.items():
@@ -158,10 +184,9 @@ def verify(records, network=None, atlas=None, previous=False):
         expected = {fabric, CORE, DRIVER}
         if name != "bare":
             expected.add(PROJECTS)
-        if name not in ("bare", "minimal", "homekit"):
+        if name not in ("bare", "minimal", "homekit", "projectionkit"):
             expected.add(QUESTIONS)
-        if previous:
-            expected = {jar.replace(VERSION, "0.4.0-beta.6") for jar in expected}
+        expected = {jar.replace(VERSION, version) for jar in expected}
         require(set(mods) == expected, name + ": components")
         for jar, digest in mods.items():
             require(re.fullmatch("[0-9a-f]{64}", digest), "Invalid SHA-256")
@@ -182,11 +207,13 @@ def verify(records, network=None, atlas=None, previous=False):
     check_tasks(events)
     if not previous:
         check_homes(events)
+    if version == VERSION:
+        check_projection(events)
 
 
-def bundled(folder=DATA, previous=False):
+def bundled(folder=DATA, version=VERSION):
     return {name: json.loads((folder / (name + ".json")).read_text(encoding="utf-8"))
-            for name in (PREVIOUS_CASES if previous else CASES)}
+            for name in cases(version)}
 
 
 def main():
@@ -201,7 +228,7 @@ def main():
         print(json.dumps(capture(args.capture, args.directory), ensure_ascii=False, indent=2))
     else:
         verify(bundled(args.directory or DATA), atlas=args.atlas.read_text(encoding="utf-8") if args.atlas else None)
-        print("PASS survival isolation, 144 builds, transit, villagers, homes, handbook and placement feedback")
+        print("PASS survival isolation, 144 builds, transit, villagers, homes, holograms, handbook and placement feedback")
 
 
 if __name__ == "__main__":

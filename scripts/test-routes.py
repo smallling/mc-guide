@@ -41,15 +41,17 @@ def run(batch, name):
     components = ["core", "smoke"]
     if name != "bare":
         components.append("projects")
-    if name not in ("bare", "minimal", "homekit"):
+    if name not in ("bare", "minimal", "homekit", "projectionkit"):
         components.append("questions")
-    scenario = {"field": "routefield", "minimal": "routefield", "homekit": "homefield"}.get(name, name)
+    scenario = {"field": "routefield", "minimal": "routefield", "homekit": "homefield",
+                "projectionkit": "projection"}.get(name, name)
     properties = {"smoke": "true"}
     if name not in ("bare", "idle"):
         properties[scenario] = "true"
     label = "SMOKE" if name in TRACES else "FIELD" if scenario == "routefield" else scenario.upper()
     size = {"order": (700, 480), "handbook": (960, 720), "homekit": (960, 720),
-            "homes": (1440, 936), "homefield": (1440, 936)}.get(name, (1100, 720))
+            "homes": (1440, 936), "homefield": (1440, 936),
+            "projection": (1440, 936), "projectionkit": (960, 720), "overlays": (1440, 936)}.get(name, (1100, 720))
     print(name, directory, flush=True)
     process = launch(directory, "GuideTester", components, properties, size)
     clients = {directory: (process, f"MCGUIDE {label} PASS")}

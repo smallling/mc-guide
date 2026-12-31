@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -39,7 +40,7 @@ public final class ProjectsClient implements ClientModInitializer {
     private Layouts layouts;
     private BlockHitResult entryTarget;
     private Vec3d entryPosition;
-    KeyBinding key;
+    KeyBinding key, hologram, lower, higher;
     List<Project> catalog;
     Tracking tracking;
     SiteBook book;
@@ -47,6 +48,9 @@ public final class ProjectsClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
         key = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.mcguide_projects.open",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.mcguide"));
+        hologram = shortcut("hologram", GLFW.GLFW_KEY_H);
+        lower = shortcut("lower", GLFW.GLFW_KEY_LEFT_BRACKET);
+        higher = shortcut("higher", GLFW.GLFW_KEY_RIGHT_BRACKET);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             stop();
             books.clear();
@@ -65,13 +69,46 @@ public final class ProjectsClient implements ClientModInitializer {
             if (links.recorded() && mc.player != null && mc.hasReducedDebugInfo()) links.clear();
             boolean open = false;
             while (key.wasPressed()) open = true;
+            boolean toggle = drain(hologram);
+            int delta = (drain(higher) ? 1 : 0) - (drain(lower) ? 1 : 0);
+            if (tracking != null && tracking.build != null && GuideClient.showing(tracking)) {
+                try {
+                    BuildRun run = tracking.build;
+                    if (toggle || delta != 0) {
+                        var settings = run.view();
+                        if (toggle) settings = settings.enabled(!settings.enabled());
+                        else if (settings.enabled()) settings = settings.shift(run.plan, run.mark().index(), delta);
+                        if (!settings.equals(run.view())) {
+                            run.view(settings);
+                            String label = settings.enabled() ? settings.label(settings.height(run.plan, run.mark().index()))
+                                    : run.trialStart != null ? "试摆已隐藏 · 打开详情继续" : "已关闭投影 · 继续逐格建造";
+                            mc.player.sendMessage(Text.literal(label), true);
+                        }
+                    }
+                    run.survey(mc);
+                } catch (RuntimeException | LinkageError ex) { failed(ex); }
+            } else if (tracking != null && tracking.build != null && tracking.build.projection != null
+                    && mc.currentScreen == null) tracking.build.projection.invalidate();
             if (open && mc.currentScreen == null && mc.world != null && mc.player != null && mc.player.isAlive()
                     && mc.interactionManager != null && mc.interactionManager.getCurrentGameMode() == GameMode.SURVIVAL)
                 open(tracking);
         });
+        HudRenderCallback.EVENT.register((context, delta) -> {
+            if (tracking == null || tracking.build == null || tracking.build.aim == null
+                    || !GuideClient.showing(tracking)) return;
+            tracking.build.aim.draw(context, MinecraftClient.getInstance());
+        });
         WorldRenderEvents.BEFORE_DEBUG_RENDER.register(context -> {
-            if (tracking == null || tracking.marker < 0 || !GuideClient.showing(tracking)) return;
-            try { Marker.draw(context, tracking); }
+            if (tracking == null || !GuideClient.showing(tracking)) return;
+            try {
+                var build = tracking.build;
+                if (build != null && build.projection != null) {
+                    ProjectionRenderer.draw(context, build.projection);
+                    if (!build.projection.includes(build.cell().at().y())
+                            || build.view().filter()==ProjectionView.Filter.ERRORS && !build.reading.problem()) return;
+                }
+                if (tracking.marker >= 0) Marker.draw(context, tracking);
+            }
             catch (RuntimeException | LinkageError ex) { failed(ex); }
         });
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
@@ -120,6 +157,17 @@ public final class ProjectsClient implements ClientModInitializer {
                 } catch (RuntimeException | LinkageError ex) { failed(ex); }
             });
         });
+    }
+
+    private static KeyBinding shortcut(String id, int code) {
+        return KeyBindingHelper.registerKeyBinding(new KeyBinding("key.mcguide_projects." + id,
+                InputUtil.Type.KEYSYM, code, "category.mcguide"));
+    }
+
+    private static boolean drain(KeyBinding binding) {
+        boolean pressed = false;
+        while (binding.wasPressed()) pressed = true;
+        return pressed;
     }
 
     // Opening a screen releases sneak. On a paused world the new eye height can shift

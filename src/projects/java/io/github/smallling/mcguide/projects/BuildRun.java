@@ -13,14 +13,63 @@ final class BuildRun {
     final BuildPlan plan;
     private final Progress site;
     private final SiteBook book;
+    final BuildMark trialStart;
     private int saved;
     Reading reading = UNKNOWN;
+    Projection projection;
+    ProjectionAim aim;
 
     BuildRun(BuildPlan plan, Progress site, SiteBook book) {
+        this(plan, site, book, null);
+    }
+
+    private BuildRun(BuildPlan plan, Progress site, SiteBook book, BuildMark trialStart) {
         this.plan = plan;
+        this.trialStart = trialStart;
         this.site = site;
         this.book = book;
         saved = mark().index();
+        syncView();
+    }
+
+    // Trial placement uses a separate cursor and a memory-only book. Neither automatic
+    // detachment nor closing a menu can accidentally commit the temporary origin.
+    static BuildRun trial(BuildPlan plan, BuildMark start, ProjectionView view) {
+        var scratch = new Progress();
+        scratch.construction = start;
+        scratch.view(view.enabled(true).filter(ProjectionView.Filter.PLAN));
+        return new BuildRun(plan, scratch, new SiteBook(null, java.util.List.of()), start);
+    }
+
+    void moveTrial(Pos point, int turns) {
+        if (trialStart == null) throw new IllegalStateException("Not a trial");
+        site.construction = BuildMark.at(point, turns, trialStart.index(), trialStart.xp());
+        projection = null;
+        view(view().enabled(true));
+    }
+
+    ProjectionView view() { return site.view(); }
+
+    void view(ProjectionView settings) {
+        aim = null;
+        site.view(settings);
+        syncView();
+        book.save();
+    }
+
+    private void syncView() {
+        if (!view().enabled()) { projection = null; return; }
+        if (projection == null) projection = new Projection(plan, mark());
+        projection.select(view(), mark().index());
+    }
+
+    void survey(MinecraftClient mc) {
+        if (projection == null || mc.player == null) return;
+        var eye = mc.player.getEyePos();
+        var target = ProjectionAim.pick(mc, projection);
+        projection.sample(eye.x, eye.y, eye.z, mark().index(), target,
+                (i, at) -> BuildProbe.inspect(mc, plan.at(i), at, mark().turns()));
+        aim = ProjectionAim.describe(mc, this, target);
     }
 
     BuildMark mark() { return site.construction; }
@@ -37,6 +86,7 @@ final class BuildRun {
 
     // Keep work bounded even when a large, already-built floor comes into view.
     void inspect(IntFunction<Reading> probe, boolean advancing) {
+        if (trialStart != null) return;
         int start = mark().index();
         int i = start;
         while (true) {
@@ -59,10 +109,17 @@ final class BuildRun {
 
     Step update(MinecraftClient mc, Project project, String restriction) {
         int turns = mark().turns();
+        if (trialStart != null) {
+            String view = projection == null ? "已隐藏" : projection.view().label(projection.height());
+            return Step.of("work." + project.id() + ".preview", "试摆 · " + project.name(),
+                    plan.size(turns) + "  ·  打开详情微调或开工", view,
+                    "尚未保存工地", "绕一圈检查出入口和高度。", "确认开工后才保存位置。");
+        }
         inspect(i -> {
             var c = plan.at(i);
             return BuildProbe.inspect(mc, c, c.position(mark().origin(), turns), turns);
         }, mc.currentScreen == null);
+        syncView();
         var c = cell();
         var pos = position();
         String count = (mark().index() + 1) + "/" + plan.length();
@@ -83,6 +140,7 @@ final class BuildRun {
             var feet = mc.player.getBlockPos();
             heading = offset(pos, feet.getX(), feet.getY(), feet.getZ());
         }
+        if (projection != null) heading = projection.view().label(projection.height()) + "  " + heading;
         return Step.of("work." + project.id() + ".block." + mark().index(), heading,
                 action, count, title, help, "目标 " + target + " · " + reading.note());
     }

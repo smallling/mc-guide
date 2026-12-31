@@ -11,25 +11,35 @@ import static io.github.smallling.mcguide.projects.Tile.*;
 /**
  * Small diagram primitives derived from final, non-air steps. Sixteenth-block coordinates
  * retain stair direction, headroom, entries and window depth. No texture or world access.
- * The game and offline drawing use the same cuboids, including the source step of each.
+ * The handbook, offline drawing and world hologram share the same geometry and step IDs.
  */
-final class HomeModel {
+final class PlanModel {
     static final int PLAIN=0, WOOD=1, LOG=2, ROCK=3, WINDOW=4, LIT=5, GREEN=6, FABRIC=7, POOL=8;
     private final List<int[]> boxes = new ArrayList<>();
     private final Map<Pos, Tile> tiles = new HashMap<>();
     private int index, facing;
     private Pos at;
 
-    static List<int[]> build(BuildPlan plan) {
-        var result = new HomeModel();
-        for (var cell : plan.steps()) {
-            if (cell.tile()==CHECK) continue;
-            if (cell.tile()==AIR) result.tiles.remove(cell.at());
-            else result.tiles.put(cell.at(),cell.tile());
+    // Keep the final action for every position, including explicit clearance.
+    static Map<Pos, Integer> lastSteps(BuildPlan plan) {
+        var result = new HashMap<Pos, Integer>();
+        for (int i = 0; i < plan.length(); i++) {
+            var cell = plan.at(i);
+            if (cell.tile() != CHECK) result.put(cell.at(), i);
         }
+        return result;
+    }
+
+    static List<int[]> build(BuildPlan plan) { return build(plan, lastSteps(plan)); }
+
+    static List<int[]> build(BuildPlan plan, Map<Pos, Integer> last) {
+        var result = new PlanModel();
+        last.forEach((pos, step) -> {
+            if (plan.at(step).tile() != AIR) result.tiles.put(pos, plan.at(step).tile());
+        });
         for (int i=0;i<plan.length();i++) {
             var cell=plan.at(i);
-            if (result.tiles.get(cell.at())!=cell.tile()) continue;
+            if (cell.tile()==CHECK || cell.tile()==AIR || last.get(cell.at())!=i) continue;
             result.index=i;
             result.at=cell.at();
             result.facing=cell.facing()==null?0:cell.facing().ordinal();
@@ -164,7 +174,7 @@ final class HomeModel {
                 cube(0xb47e4c,LOG);
                 for (int y:new int[]{3,12}) box(0,y,0,16,2,16,0x594537);
             }
-            case FURNACE, SMOKER -> {
+            case FURNACE, SMOKER, BLAST -> {
                 cube(t==FURNACE?0x949089:0x73675a,ROCK);
                 box(2,3,15,12,7,1,0x312724);
             }
@@ -172,11 +182,86 @@ final class HomeModel {
                 cube(0xa97442,WOOD);
                 box(2,15,2,12,1,12,0x492c1d);
             }
-            case TABLE, SMITHING, STONECUTTER -> {
+            case TABLE, SMITHING, STONECUTTER, FLETCHING, CARTOGRAPHY, LOOM -> {
                 cube(t==SMITHING?0x513637:0xad6836,WOOD);
                 box(0,13,0,16,3,16,t==TABLE?0xe78e43:0x696166,ROCK);
             }
-            default -> throw new IllegalArgumentException("No diagram for " + t);
+            case STONE -> cube(0x888b8a,ROCK);
+            case WALL -> cube(0x99938e,ROCK);
+            case TINTED -> cube(0x78559d,WINDOW);
+            case SLAB, TOP_SLAB -> box(0,t==SLAB?0:8,0,16,8,16,0x999999,ROCK);
+            case LAVA -> box(0,0,0,16,14,16,0xff641c,LIT);
+            case OBSIDIAN -> cube(0x473662,ROCK);
+            case BLUE_ICE -> cube(0x4b8fee,WINDOW);
+            case CARPET -> box(0,0,0,16,1,16,0x9699a4,FABRIC);
+            case SIGN -> box(0,4,0,16,8,2,0xd0965e,WOOD);
+            case TRAPDOOR, SHUTTER -> box(0,t==TRAPDOOR?13:0,0,16,3,16,t==TRAPDOOR?0xac743c:0xdfdfdd);
+            case GATE -> {
+                for(int x:new int[]{0,14}) box(x,5,7,2,11,2,0x966334);
+                for(int y:new int[]{6,12}) box(2,y,7,12,2,2,0xcba070);
+            }
+            case DOOR_LEFT, DOOR_RIGHT, DOOR_TOP -> box(0,0,0,16,16,3,0xdedbdb);
+            case HOPPER -> {
+                box(0,10,0,16,6,16,0x595965);
+                box(4,4,4,8,6,8,0x393e46);
+                if (facing==Face.DOWN.ordinal()) box(6,0,6,4,4,4,0x797982);
+                else box(6,4,12,4,4,4,0x797982);
+            }
+            case RAIL, TRACK, BOOST, STOP, DETECTOR, JUNCTION -> {
+                int metal=t==BOOST || t==STOP?0xffc14a:0xc1c6cd;
+                for (int z:new int[]{2,7,12}) box(0,0,z,16,1,2,0x985836);
+                for (int x:new int[]{2,12}) box(x,1,0,2,1,16,metal);
+                if (t==BOOST || t==STOP || t==DETECTOR) box(6,1,2,4,1,12,0xcb4139);
+                if (t==JUNCTION) box(0,1,7,16,1,2,metal);
+            }
+            case WIRE -> {
+                box(6,0,0,4,1,16,0xdd2828);
+                box(0,0,6,16,1,4,0xdd2828);
+            }
+            case REPEATER, DELAY, COMPARE, SUBTRACT -> {
+                box(0,0,0,16,2,16,0xb5aaa4);
+                box(7,2,11,2,5,2,0xee4031);
+                if (t==COMPARE || t==SUBTRACT) {
+                    for(int x:new int[]{4,10}) box(x,2,3,2,5,2,0xc22121);
+                } else box(7,2,t==DELAY?1:6,2,5,2,0xc22121);
+            }
+            case RED_TORCH, TORCH, FIRE -> box(7,t==FIRE?4:0,t==FIRE?0:7,2,10,2,t==TORCH?0xffcc5b:0xeb4233,LIT);
+            case BUTTON -> box(5,6,0,6,4,2,0x9b9289);
+            case FLOOR_BUTTON -> box(5,0,6,6,2,4,0x9b9289);
+            case PLATE -> box(1,0,1,14,1,14,0x9b9289);
+            case LEVER -> {
+                box(5,0,4,6,3,8,0x999999);
+                box(7,3,7,2,9,2,0xa87541);
+            }
+            case PISTON, STICKY, CRAFTER, OBSERVER, DROPPER, DISPENSER -> {
+                cube(0x787c81,ROCK);
+                int color=t==PISTON?0xe1ac63:t==STICKY?0x78bf56:t==CRAFTER?0xab6448:0x373943;
+                if (facing==Face.DOWN.ordinal()) box(1,0,1,14,1,14,color);
+                else box(1,1,15,14,14,1,color);
+            }
+            case POWER -> cube(0xce363d,LIT);
+            case LIGHT -> cube(0xb27c38,LIT);
+            case DAY -> box(0,0,0,16,6,16,0xf3e6d0);
+            case BELL -> {
+                for(int x:new int[]{0,14}) box(x,0,6,2,16,4,0x584c43);
+                box(4,3,4,8,10,8,0xffcb28);
+                box(0,13,6,16,3,4,0x78573e);
+            }
+            case CANE -> {
+                for(int x:new int[]{4,8,11}) box(x,0,x,2,16,2,0x86bd3f,GREEN);
+            }
+            case JOB -> cube(0xcc9361,WOOD);
+            case LECTERN -> {
+                box(0,0,0,16,2,16,0x845334);
+                box(5,2,5,6,11,6,0xd0a060);
+                box(0,12,0,16,4,16,0xa67c49);
+            }
+            case BREWING -> {
+                box(1,0,1,14,2,14,0x737479);
+                box(7,2,7,2,13,2,0xedb831);
+            }
+            case CAULDRON -> box(0,3,0,16,13,16,0x4b4c50);
+            case CHECK, AIR -> throw new IllegalArgumentException("Not a solid part " + t);
         }
     }
 }

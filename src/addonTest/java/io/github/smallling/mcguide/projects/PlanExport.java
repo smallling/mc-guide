@@ -42,7 +42,7 @@ public final class PlanExport {
         for (var p : catalog) {
             for (int v = 0; v < (p.id().equals("natural") ? 2 : 1); v++) {
                 var plan = BuildPlan.create(p, v == 1);
-                if (p.home()) homes.put(p.id(), new Home(p, HomeModel.build(plan)));
+                if (p.home()) homes.put(p.id(), new Home(p, PlanModel.build(plan)));
                 var steps = new ArrayList<int[]>();
                 var phases = new ArrayList<Phase>();
                 BuildPlan.Section last = null;

@@ -22,7 +22,7 @@ def encoded(raw):
 
 
 def screenshot(folder, name):
-    require(re.fullmatch(r"[a-z0-9-]+", name), "Unexpected capture name")
+    require(re.fullmatch(r"[a-z0-9_-]+", name), "Unexpected capture name")
     file = folder / "captures" / (name + ".png")
     require(file.resolve().parent == folder.resolve() / "captures", "Use the isolated trial captures")
     raw = file.read_bytes()

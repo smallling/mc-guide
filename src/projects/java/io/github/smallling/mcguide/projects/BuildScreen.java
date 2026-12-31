@@ -8,14 +8,15 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import static io.github.smallling.mcguide.projects.ProjectionView.*;
 
 import static io.github.smallling.mcguide.client.GuideUi.*;
 import static io.github.smallling.mcguide.projects.Blueprint.Pos;
 
 /** North-up, rotatable plan viewer. Browsing moves a preview, never the active game cursor. */
 final class BuildScreen extends Screen {
-    private enum Page { BUILD, MATERIALS, SECTIONS, CHANGE }
+    private enum Page { BUILD, MATERIALS, SECTIONS, PROJECTION, TRIAL, CHANGE }
+    private enum Scope { FROM, TOTAL, LAYER }
 
     private final ProjectsClient owner;
     private final Project project;
@@ -30,7 +31,12 @@ final class BuildScreen extends Screen {
     private boolean xp;
     private BuildMark pending;
     private String note = "";
-    private List<Map.Entry<String, Integer>> materials;
+    private List<PackList.Row> materials;
+    private Scope scope = Scope.FROM;
+    private boolean shortOnly;
+    private int materialLayer;
+    private ProjectionView draft;
+    private Projection.Counts survey;
     private BuildProbe.Reading reading;
     private Grid grid;
 
@@ -40,6 +46,7 @@ final class BuildScreen extends Screen {
         this.project = project;
         this.slot = slot;
         site = owner.book.get(project, slot);
+        draft = site.view();
         var saved = site.construction;
         xp = project.id().equals("natural") && site.xp;
         if (saved != null) {
@@ -53,11 +60,19 @@ final class BuildScreen extends Screen {
             }
         }
         loadPlan();
+        if (active()!=null && active().trialStart!=null) {
+            var temporary=active().mark();
+            origin=temporary.origin();
+            turns=temporary.turns();
+            index=temporary.index();
+            page=Page.TRIAL;
+        }
     }
 
     void preview(int step, boolean materialsOnly) {
         if (step>=0) index=plan.clamp(step);
         part=0;
+        materialLayer=billLayer();
         page=materialsOnly?Page.MATERIALS:Page.BUILD;
     }
 
@@ -88,7 +103,9 @@ final class BuildScreen extends Screen {
     }
 
     @Override public void tick() {
-        if (!connected()) close();
+        if (!connected()) { close(); return; }
+        if (page == Page.MATERIALS && client.getServer() == null && client.player.age % 10 == 0
+                && !materials.equals(bill())) show(page);
     }
 
     private Button button(int left, int top, int len, int height, String text, boolean selected, Runnable action) {
@@ -110,6 +127,11 @@ final class BuildScreen extends Screen {
         setFocused(null);
         var run = active();
         button(w - 44, 6, 34, 16, "关闭", false, this::close);
+        if (page==Page.TRIAL) {
+            if (run==null || run.trialStart==null) { close(); return; }
+            trialButtons(run);
+            return;
+        }
         if (project.home() && page!=Page.CHANGE) button(w-158,6,46,16,"看成品",false,
                 () -> client.setScreen(new HomeScreen(owner,this,project,slot)));
         button(w - 108, 6, 60, 16, run == null ? "工程指南" : "暂停返回", false, () -> {
@@ -124,18 +146,37 @@ final class BuildScreen extends Screen {
             row(2, 1, h - 28, "确认调整", true, () -> set(pending));
             return;
         }
-        row(4, 0, 28, origin == null ? "标记原点" : "重设原点", false, () -> anchor(false));
-        row(4, 1, 28, "右转 90°", false, () -> {
+        row(5, 0, 28, origin == null ? "标记原点" : "重设原点", false, () -> anchor(false));
+        row(5, 1, 28, "右转 90°", false, () -> {
             int next = (turns + 1) % 4;
             if (origin == null) {
                 turns = next;
                 go(index);
             } else propose(BuildMark.at(origin, next, 0, xp));
         });
-        row(4, 2, 28, "材料清单", page == Page.MATERIALS, () -> toggle(Page.MATERIALS));
-        row(4, 3, 28, "施工段落", page == Page.SECTIONS, () -> toggle(Page.SECTIONS));
+        row(5, 2, 28, "全息投影", page == Page.PROJECTION, () -> {
+            draft = site.view();
+            toggle(Page.PROJECTION);
+        });
+        row(5, 3, 28, "材料清单", page == Page.MATERIALS, () -> {
+            scope = Scope.FROM;
+            shortOnly = false;
+            materialLayer = page == Page.PROJECTION ? draft.height(plan, cursor()) : billLayer();
+            toggle(Page.MATERIALS);
+        });
+        row(5, 4, 28, "施工段落", page == Page.SECTIONS, () -> toggle(Page.SECTIONS));
+        if (page == Page.PROJECTION) {
+            projectionButtons();
+            return;
+        }
         if (page == Page.SECTIONS || page == Page.MATERIALS) {
-            materials = List.copyOf(plan.materials(index).entrySet());
+            if (page == Page.MATERIALS) {
+                materials = bill();
+                row(4, 0, 50, "从此步起", scope==Scope.FROM, () -> scope(Scope.FROM));
+                row(4, 1, 50, "图纸总量", scope==Scope.TOTAL, () -> scope(Scope.TOTAL));
+                row(4, 2, 50, "单层 Y"+materialLayer, scope==Scope.LAYER, () -> scope(Scope.LAYER));
+                row(4, 3, 50, "只看缺口", shortOnly, () -> { shortOnly=!shortOnly; scope(scope); });
+            }
             int perPage = perPage();
             int size = page == Page.MATERIALS ? materials.size() : sections.size();
             part = Math.clamp(part, 0, Math.max(0, (size - 1) / perPage));
@@ -184,7 +225,161 @@ final class BuildScreen extends Screen {
     }
 
     private int perPage() {
-        return 2 * Math.max(1, page == Page.MATERIALS ? (h - 146) / 15 : (h - 104) / 21);
+        return page==Page.MATERIALS ? Math.max(1,(h-157)/15) : 2 * Math.max(1,(h-104)/21);
+    }
+
+    private int cursor() {
+        return site.construction == null ? index : site.construction.index();
+    }
+
+    private int billLayer() {
+        return site.view().enabled() && (site.view().mode()==Mode.SINGLE || site.view().mode()==Mode.BELOW)
+                ? site.view().height(plan,cursor()) : cell().at().y();
+    }
+
+    private Projection scan() { return active()==null ? null : active().projection; }
+
+    private void scope(Scope next) {
+        scope=next;
+        part=0;
+        show(Page.MATERIALS);
+    }
+
+    private List<PackList.Row> bill() {
+        var rows=PackList.calculate(plan,scope==Scope.FROM?index:0,scope==Scope.LAYER?materialLayer:null,
+                scope==Scope.TOTAL?null:scan(),PackList.read(client.player.getInventory()));
+        return shortOnly?rows.stream().filter(row->row.shortfall()>0).toList():rows;
+    }
+
+    private void edit(ProjectionView next) {
+        draft=next;
+        note="";
+        show(Page.PROJECTION);
+    }
+
+    private void projectionButtons() {
+        int y=draft.height(plan,cursor());
+        survey=scan()==null?null:scan().counts(draft,cursor());
+        row(4,0,66,"整座投影",draft.mode()==Mode.ALL,()->edit(draft.mode(Mode.ALL,y)));
+        row(4,1,66,"跟随步骤",draft.mode()==Mode.FOLLOW,()->edit(draft.mode(Mode.FOLLOW,y)));
+        row(4,2,66,"单层投影",draft.mode()==Mode.SINGLE,()->edit(draft.mode(Mode.SINGLE,y)));
+        row(4,3,66,"逐层累积",draft.mode()==Mode.BELOW,()->edit(draft.mode(Mode.BELOW,y)));
+        row(3,0,88,"降低一层",false,()->edit(draft.shift(plan,cursor(),-1))).active=y>plan.min().y();
+        row(3,1,88,"回到施工层",false,()->edit(draft.mode(Mode.SINGLE,plan.at(cursor()).at().y())));
+        row(3,2,88,"升高一层",false,()->edit(draft.shift(plan,cursor(),1))).active=y<plan.max().y();
+        row(3,0,110,"显示图纸",draft.filter()==Filter.PLAN,()->edit(draft.filter(Filter.PLAN)));
+        row(3,1,110,"只看缺错",draft.filter()==Filter.DIFFERENCES,()->edit(draft.filter(Filter.DIFFERENCES)));
+        row(3,2,110,"只看错误",draft.filter()==Filter.ERRORS,()->edit(draft.filter(Filter.ERRORS)));
+        row(4,0,132,"淡显",draft.intensity()==0,()->edit(draft.intensity(0)));
+        row(4,1,132,"标准",draft.intensity()==1,()->edit(draft.intensity(1)));
+        row(4,2,132,"高亮",draft.intensity()==2,()->edit(draft.intensity(2)));
+        row(4,3,132,"准星提示",draft.labels(),()->edit(draft.labels(!draft.labels())));
+        int end=w-10;
+        if (survey!=null && survey.firstError()>=0) {
+            button(end-56,48,56,16,"查看错格",false,()->go(survey.firstError()));
+            end-=60;
+        }
+        var aim=active()==null?null:active().aim;
+        if (aim!=null) button(end-56,48,56,16,"查看准星",false,()->go(aim.index()));
+        row(3,0,h-27,"返回逐格",false,()->go(index));
+        if (origin==null && !project.spawner()) row(3,1,h-27,"试摆位置",false,this::tryPosition);
+        else row(3,1,h-27,"关闭投影",false,()-> {
+            if (active()!=null) {
+                active().view(site.view().enabled(false));
+                close();
+            } else {
+                site.view(site.view().enabled(false));
+                owner.book.save();
+                go(index);
+            }
+        }).active=site.view().enabled();
+        String label=origin==null?"标记并投影":scan()==null?"开启投影":"应用投影";
+        row(3,2,h-27,label,true,this::applyProjection);
+    }
+
+    private void tryPosition() {
+        String warning=dimension();
+        if (!warning.isEmpty()) { note=warning; return; }
+        var target=BuildProbe.anchor(client,project,owner.target(client));
+        if (target==null) { note=BuildPlan.rotate(plan.anchor(),turns); return; }
+        if (!fits(target,turns)) return;
+        var next=new Tracking(owner,project,slot,site,null);
+        next.build=BuildRun.trial(plan,BuildMark.at(target,turns,index,xp),draft);
+        if (owner.start(next)) close();
+        else note="请等世界同步后再试摆";
+    }
+
+    private void trialButtons(BuildRun run) {
+        row(3,0,57,"升高一格",false,()->nudge(0,1,0));
+        row(3,1,57,"向北一格",false,()->nudge(0,0,-1));
+        row(3,2,57,"右转 90°",false,()->moveTrial(origin,(turns+1)%4));
+        row(3,0,79,"向西一格",false,()->nudge(-1,0,0));
+        row(3,1,79,"恢复原位",false,()->moveTrial(run.trialStart.origin(),run.trialStart.turns()));
+        row(3,2,79,"向东一格",false,()->nudge(1,0,0));
+        row(3,0,101,"降低一格",false,()->nudge(0,-1,0));
+        row(3,1,101,"向南一格",false,()->nudge(0,0,1));
+        row(3,2,101,"重瞄地面",false,()->{
+            var target=BuildProbe.anchor(client,project,owner.target(client));
+            if (target!=null) moveTrial(target,turns);
+            else note=BuildPlan.rotate(plan.anchor(),turns);
+        });
+        row(3,0,h-27,"取消试摆",false,()->{ owner.stop(); close(); });
+        row(3,1,h-27,"继续试摆",false,()->{ run.view(run.view().enabled(true)); close(); });
+        row(3,2,h-27,"确认开工",true,()->{
+            if (site.construction!=null) { note="工地已标记，请先取消试摆"; return; }
+            String warning=dimension();
+            if (!warning.isEmpty()) { note=warning; return; }
+            site.view(run.view().enabled(true));
+            start(index);
+        });
+    }
+
+    private void nudge(int dx,int dy,int dz) {
+        moveTrial(origin.plus(new Pos(dx,dy,dz)),turns);
+    }
+
+    private void moveTrial(Pos point,int facing) {
+        if (!plan.fits(point,facing,client.world.getBottomY(),client.world.getTopY())) {
+            note="这次移动会超出可建造范围";
+            return;
+        }
+        active().moveTrial(point,facing);
+        origin=point;
+        turns=facing;
+        note="";
+    }
+
+    private void drawTrial(DrawContext ctx) {
+        var run=active();
+        if (run==null || run.trialStart==null) return;
+        var base=run.trialStart.origin();
+        String moved=BuildRun.offset(origin,base.x(),base.y(),base.z());
+        label(ctx,"临时试摆    /    "+plan.size(turns)+"    /    旋转 "+turns*90+"°",12,32,w-24,GOLD);
+        label(ctx,"从初始位置   "+(moved.isEmpty()?"未移动":moved),12,132,w-24,GREEN);
+        label(ctx,client.hasReducedDebugInfo()? "相对定位 · 不显示绝对坐标":"图纸原点   "+origin.display(),12,148,w-24,WHITE);
+        label(ctx,note.isEmpty()?BuildPlan.rotate(plan.anchor(),turns):note,12,164,w-24,note.isEmpty()?MUTED:RED);
+        label(ctx,"确认开工才会保存位置。试摆不改变世界方块。",12,180,w-24,MUTED);
+        if (h>=254) label(ctx,"点「继续试摆」回到现场检查，按详情键再次微调。",12,198,w-24,GREEN);
+        if (h>=270) label(ctx,"开工时从第 "+(index+1)+" 步开始，保留选定的投影层。",12,214,w-24,MUTED);
+    }
+
+    private void applyProjection() {
+        String warning=dimension();
+        if (!warning.isEmpty()) { note=warning; return; }
+        if (origin==null) {
+            var target=BuildProbe.anchor(client,project,owner.target(client));
+            if (target==null) { note=BuildPlan.rotate(plan.anchor(),turns); return; }
+            if (!fits(target,turns)) return;
+            set(BuildMark.at(target,turns,index,xp));
+        }
+        var next=draft.enabled(true);
+        if (active()!=null) {
+            active().view(next);
+            close();
+        } else {
+            site.view(next);
+            start(cursor());
+        }
     }
 
     private void toggle(Page target) {
@@ -342,6 +537,8 @@ final class BuildScreen extends Screen {
         switch (page) {
             case BUILD -> drawCell(ctx, mx, my);
             case MATERIALS -> drawParts(ctx);
+            case PROJECTION -> drawProjection(ctx);
+            case TRIAL -> drawTrial(ctx);
             case SECTIONS -> label(ctx, "跳到段首预览   ·   " + (part + 1) + " / " +
                     ((sections.size() + perPage() - 1) / perPage()) + " 页", 12, 53, w - 24, GOLD);
             case CHANGE -> {
@@ -359,22 +556,63 @@ final class BuildScreen extends Screen {
         }
     }
 
-    private void drawParts(DrawContext ctx) {
-        int per = perPage();
-        String pageText = (part + 1) + " / " + Math.max(1, (materials.size() + per - 1) / per);
-        label(ctx, "从第 " + (index + 1) + " 步起的放置次数 · 含垫块    " + pageText, 12, 55, w - 24, GOLD);
-        if (materials.isEmpty()) label(ctx, "后面只剩操作与试机", 12, 75, w - 24, WHITE);
-        for (int i = part * per; i < Math.min(materials.size(), (part + 1) * per); i++) {
-            var entry = materials.get(i);
-            int dx = 12 + (i % 2) * (w - 16) / 2;
-            int dy = 74 + (i % per) / 2 * 15;
-            int col = (w - 32) / 2;
-            ctx.fill(x + dx - 1, y + dy - 2, x + dx + col, y + dy + 10, 0xff18352f);
-            label(ctx, entry.getKey(), dx + 2, dy, col - 41, WHITE);
-            String qty = "× " + entry.getValue();
-            label(ctx, qty, dx + col - 4 - textRenderer.getWidth(qty), dy, 40, GREEN);
+    private void drawProjection(DrawContext ctx) {
+        int layer=draft.height(plan,cursor());
+        String bounds="相对高度 "+plan.min().y()+" 至 "+plan.max().y();
+        label(ctx,draft.label(layer)+"   /   "+bounds,12,54,w-146,GOLD);
+        int column=(w-24)/3;
+        label(ctx,"浅蓝  待核对",12,157,column,0xffa7ceff);
+        label(ctx,"薄荷  缺方块",12+column,157,column,GREEN);
+        label(ctx,"红叉  查错格",12+2*column,157,column,RED);
+        String info=survey==null ? origin==null ? BuildPlan.rotate(plan.anchor(),turns) :
+                "沿用工地书签 · 第 "+(cursor()+1)+" 步。切层不改变进度。" :
+                "最近核对   相符 "+survey.matching()+"   缺 "+survey.missing()+"   错 "+survey.wrong()+"   待核 "+survey.unknown();
+        label(ctx,note.isEmpty()?info:note,12,172,w-24,note.isEmpty()?WHITE:RED);
+        String keys=owner.hologram.getBoundKeyLocalizedText().getString()+" 开关   "+
+                owner.lower.getBoundKeyLocalizedText().getString()+" 降一层   "+
+                owner.higher.getBoundKeyLocalizedText().getString()+" 升一层";
+        label(ctx,keys+"   ·   材料清单可查背包",12,187,w-24,MUTED);
+        if (h>=251) {
+            String tip=draft.filter()==Filter.PLAN?"只检查 10 格内视线可达处，已对齐的投影自动隐去。":
+                    "只显示近期核对的格子。若无标记，请靠近并检查遮挡。";
+            label(ctx,tip,12,204,w-24,MUTED);
         }
-        paragraph(ctx, plan.extras(), 12, h - 69, w - 24, h - 30, MUTED);
+        if (h>=269) label(ctx,"金框标出当前施工格。手动放置，先核对占用再返工。",12,220,w-24,MUTED);
+        if (h>=285) label(ctx,"施工书签   第 "+(cursor()+1)+" 步   /   "+plan.at(cursor()).section().title()
+                +"   ·   "+owner.book.status(),12,236,w-24,GREEN);
+    }
+
+    private void right(DrawContext ctx, String text, int end, int dy, int color) {
+        label(ctx,text,end-textRenderer.getWidth(text),dy,49,color);
+    }
+
+    private void drawParts(DrawContext ctx) {
+        int per=perPage();
+        int unit=(w-24)/7;
+        String pageText=(part+1)+"/"+Math.max(1,(materials.size()+per-1)/per);
+        label(ctx,"建材   "+pageText,12,76,unit*3-5,GOLD);
+        String[] names={"相符","需备","随身","还缺"};
+        for(int j=0;j<4;j++) right(ctx,names[j],w-14-(3-j)*unit,76,GOLD);
+        if (materials.isEmpty())
+            label(ctx,shortOnly?"所选范围没有材料缺口":"所选范围没有放置用料",12,95,w-24,GREEN);
+        for (int i=part*per; i<Math.min(materials.size(),(part+1)*per); i++) {
+            var row=materials.get(i);
+            int dy=92+i%per*15;
+            ctx.fill(x+11,y+dy-2,x+w-11,y+dy+11,i%2==0?0xff18352f:0xff132e29);
+            label(ctx,row.tile().material,14,dy,unit*3-4,WHITE);
+            right(ctx,scan()==null || scope==Scope.TOTAL?"–":""+row.matched(),w-14-unit*3,dy,MUTED);
+            right(ctx,""+row.need(),w-14-unit*2,dy,WHITE);
+            right(ctx,""+row.carried(),w-14-unit,dy,GREEN);
+            right(ctx,""+row.shortfall(),w-14,dy,row.shortfall()==0?GREEN:RED);
+        }
+        String text=switch(scope) {
+            case FROM -> "从第 "+(index+1)+" 步起";
+            case TOTAL -> "整份图纸";
+            case LAYER -> "相对 Y"+materialLayer+" 全层";
+        };
+        text+=scope==Scope.TOTAL || scan()==null?" · 按放置次数含垫块":" · 仅减近期相符，未核按需备";
+        label(ctx,text+" · 含副手",12,h-63,w-24,GREEN);
+        paragraph(ctx,plan.extras(),12,h-49,w-24,h-29,MUTED);
     }
 
     private void drawCell(DrawContext ctx, int mx, int my) {

@@ -168,7 +168,7 @@ final class HomePlanTest {
     @Test void previewContainsOnlyFinalStepsAndPicksWhicheverCellsAreVisible() {
         for (var p:HOMES) {
             var blocks=finish(p,0);
-            var model=HomeModel.build(p);
+            var model=PlanModel.build(p);
             var shown=new HashSet<Pos>();
             for(var box:model) {
                 var c=p.at(box[0]);

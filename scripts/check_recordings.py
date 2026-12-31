@@ -16,7 +16,7 @@ from check_production import read_trial
 
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.4.0-beta.7"
+VERSION = check_routes.VERSION
 FARM_CORE = "mc-guide-0.4.0-beta.5.jar"
 FARM_PROJECTS = "mc-guide-projects-0.4.0-beta.5.jar"
 CORE = f"mc-guide-{VERSION}.jar"
@@ -134,10 +134,14 @@ def main():
         verify_farms(data, network, launch[1].split()[0])
         print("Historical beta.6 network and route results")
         previous = check_network.verify_bundled(data / "network/beta.6")
-        check_routes.verify(check_routes.bundled(data / "routes", previous=True), previous, previous=True)
-        print("Beta.7 network, routes and building results")
-        current = check_network.verify_bundled(data / "network/beta.7")
-        require({CORE, PROJECTS, QUESTIONS} <= current.keys(), "Missing beta.7 network trial")
+        check_routes.verify(check_routes.bundled(data / "routes", version="0.4.0-beta.6"), previous, version="0.4.0-beta.6")
+        print("Historical beta.7 network, routes and building results")
+        homes = check_network.verify_bundled(data / "network/beta.7")
+        old = check_routes.bundled(data / "routes/beta.7", version="0.4.0-beta.7")
+        check_routes.verify(old, homes, version="0.4.0-beta.7")
+        print("Beta.8 network, holograms and engineering results")
+        current = check_network.verify_bundled(data / "network/beta.8")
+        require({CORE, PROJECTS, QUESTIONS} <= current.keys(), "Missing beta.8 network trial")
         atlas = None
         if args.build or not (ROOT / "build.gradle").is_file():
             verify_players(ROOT, current, build=args.build)
@@ -152,7 +156,7 @@ def main():
         else:
             print("Source tree: recordings only. Add --build to check the local JARs and atlas.")
         check_routes.verify(check_routes.bundled(), current, atlas)
-        print("PASS survival isolation, 144 builds, homes, transport, village and field checks with/without questions")
+        print("PASS survival isolation, 144 builds, homes, holograms, transport, village and field checks with/without questions")
     except (OSError, ValueError, KeyError, IndexError, TypeError, StopIteration, AssertionError) as error:
         parser.error(str(error))
 

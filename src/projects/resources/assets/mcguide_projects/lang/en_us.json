@@ -1,3 +1,6 @@
 {
-  "key.mcguide_projects.open": "Open project guide"
+  "key.mcguide_projects.open": "Open project guide",
+  "key.mcguide_projects.hologram": "Toggle hologram",
+  "key.mcguide_projects.lower": "Lower projection layer",
+  "key.mcguide_projects.higher": "Raise projection layer"
 }

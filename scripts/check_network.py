@@ -113,11 +113,14 @@ def check_host(lines, addons, local, routes=False, homes=False):
     return len(samples)
 
 
-def check_routes(lines, index, names, homes=False):
+def check_routes(lines, index, names, homes=False, projection=False):
     order = ["portal-memory", "village-tools", "village-track", "village-active", "village-stop",
-             "rail-track", "rail-start", "rail-active", "rail-stop", "resume-route-goal", "no-stale-site"]
+             "rail-track", "rail-start", "rail-active", "rail-stop", "resume-route-goal"]
     if homes:
         order = ["house-preview", "house-track", "house-active", "house-stop", "resume-house-goal"] + order
+    if projection:
+        order += ["projection-open", "projection-all", "projection-layer", "projection-pause", "projection-return"]
+    order.append("no-stale-site")
     if index == 1:
         order += ["open-pair", "private-pair", "relative-site", "resume-personal-goal",
                   "server-brake-pad", "aim-brake", "mark-brake", "server-brake-feed", "place-brake",
@@ -132,6 +135,9 @@ def check_routes(lines, index, names, homes=False):
     if homes:
         expected.update({"house-track": "build.plan", "house-active": "work.cottage.stage",
                          "resume-house-goal": "build.plan"})
+    if projection:
+        expected.update({"projection-all": "work.cottage.block.0 垒圆石",
+                         "projection-layer": "work.cottage.block.0 垒圆石", "projection-return": "build.plan"})
     if index == 1:
         expected.update({"place-brake": "work.rail_station.block.73 铺制动动力铁轨",
                          "powered-brake": "work.rail_station.block.73 停车轨应熄灭，等脉冲结束再查",
@@ -145,7 +151,7 @@ def check_routes(lines, index, names, homes=False):
                         f"visit {index}: wrong HUD at {step}")
 
 
-def check_guest(lines, addons, delay, routes=False, homes=False):
+def check_guest(lines, addons, delay, routes=False, homes=False, projection=False):
     probes = [[], [], []]
     clocks = []
     tick = -1
@@ -178,7 +184,7 @@ def check_guest(lines, addons, delay, routes=False, homes=False):
         if addons:
             required += ["project-isolation", "no-stale-site"]
             if routes:
-                check_routes(lines, index, names, homes)
+                check_routes(lines, index, names, homes, projection)
         required += [["recipe-unknown", "recipe-restored", "eyes-recheck", "search-resumed",
                       "hide-death", "no-old-death"],
                      ["first-mark", "second-mark", "read-trail", "reduced-debug", "restored-debug", "no-old-trail"],
@@ -217,7 +223,8 @@ def verify(record, addons, local, delay):
     expanded = "mc-guide-0.4.0-beta.5.jar" not in guest["mods"]
     homes = expanded and "mc-guide-0.4.0-beta.6.jar" not in guest["mods"]
     samples = check_host(host["events"], addons, local, expanded, homes)
-    count, ack = check_guest(guest["events"], addons, delay, expanded, homes)
+    projection = homes and "mc-guide-0.4.0-beta.7.jar" not in guest["mods"]
+    count, ack = check_guest(guest["events"], addons, delay, expanded, homes, projection)
     require(record["guest_stats_a"] == {"used_eyes": 2, "deaths": 1, "picked_up_eyes": 14},
             "guest vanilla statistics on original world A")
     return dict(connections=3, host_checks=sum(map(len, tasks(addons, expanded))), guest_steps=count,
@@ -254,6 +261,8 @@ if __name__ == "__main__":
         verify_bundled(evidence / "beta.6")
         print("Beta.7 network results")
         verify_bundled(evidence / "beta.7")
+        print("Beta.8 network results")
+        verify_bundled(evidence / "beta.8")
     else:
         if not args.directory:
             parser.error("supply a loopback directory")

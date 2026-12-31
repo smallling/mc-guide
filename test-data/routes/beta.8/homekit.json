@@ -1,0 +1,22 @@
+{
+  "mods": {
+    "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+    "mc-guide-0.4.0-beta.8.jar": "41743bd3618247bbeb7bd8c27d2cd8c2734a0fcbf6bcf505453ad338650af6f3",
+    "mc-guide-0.4.0-beta.8-test.jar": "83480fb7b8ee0a7e3003fc2d59a80a5e739633804d619a9ba71af5ca68197cfc",
+    "mc-guide-projects-0.4.0-beta.8.jar": "13258a1fe39240cfe6a9a0ca26f4f383e717f1fdb920a460d42a7b6d52a46c13"
+  },
+  "events": [
+    "HOMEFIELD preview cottage views=4 interior=1 unchanged=1",
+    "HOMEFIELD preview glasshouse views=4 interior=1 unchanged=1",
+    "HOMEFIELD preview windmill views=4 interior=1 unchanged=1",
+    "HOMEFIELD preview boathouse views=4 interior=1 unchanged=1",
+    "HOMEFIELD preview library views=4 interior=1 unchanged=1",
+    "HOMEFIELD preview lighthouse views=4 interior=1 unchanged=1",
+    "HOMEFIELD picked roof turns=1 step=214",
+    "HOMEFIELD upside-down",
+    "HOMEFIELD wrong-direction",
+    "HOMEFIELD pending",
+    "HOMEFIELD advanced step=215",
+    "HOMEFIELD PASS previews=6 angles=24 interiors=6 picked=1 corrections=2 placed=1 restored=1"
+  ]
+}

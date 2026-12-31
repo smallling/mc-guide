@@ -453,7 +453,7 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
         server("brake-pad");
         when("aim-brake", () -> lookingDownAt(BRAKE.down()), 5, () -> press(GLFW.GLFW_KEY_B));
         after("mark-brake", 10, () -> click("下界交通", "矿车站与自动发车", "逐格建造",
-                "下一段", "下一段", "标记并追踪"));
+                "下一段", "下一段", "全息投影", "标记并投影"));
         server("brake-feed");
         when("place-brake", () -> mc.world.getBlockState(BRAKE).isOf(Blocks.REDSTONE_BLOCK)
                 && mc.player.getInventory().getStack(0).isOf(Items.POWERED_RAIL)
@@ -465,7 +465,9 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
         });
         server("brake-check");
         when("powered-brake", () -> brakePower(true), 16, () -> {
-            require(expect(brake).action().contains("停车轨应熄灭"), "Skipped predicted brake");
+            var hint=expect(brake);
+            require(hint.action().contains("停车轨应熄灭") && hint.title().contains("全息"),
+                    "Skipped predicted brake or lost projection");
             save("brake-powered");
         });
         server("brake-off");
@@ -670,6 +672,28 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
             expect("build.plan");
             press(GLFW.GLFW_KEY_B);
         });
+        // Each connection starts clean, including A after a trip through B. Deliberately leave
+        // the saved view enabled when pausing so a leaked view cannot pass the next visit.
+        after("projection-open", 12, () -> {
+            click("实用建筑", "炉边木屋", "逐格建造", "全息投影");
+            require(!active("关闭投影"), "Projection preference leaked from another server");
+            click("标记并投影");
+        });
+        after("projection-all", 18, () -> {
+            require(expect("work.cottage.block.0").title().contains("全图"), "Missing whole projection");
+            save("whole");
+            press(GLFW.GLFW_KEY_RIGHT_BRACKET);
+        });
+        after("projection-layer", 18, () -> {
+            require(expect("work.cottage.block.0").title().contains("单层 Y1"), "Layer moved construction cursor");
+            save("layer");
+            guide();
+        });
+        after("projection-pause", 10, () -> click("暂停追踪"));
+        after("projection-return", 18, () -> {
+            expect("build.plan");
+            press(GLFW.GLFW_KEY_B);
+        });
         after("no-stale-site", 12, () -> {
             click("红石入门", "自动路灯", "逐格建造");
             button("标记原点");
@@ -690,10 +714,12 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
             });
             when("relative-site", mc::hasReducedDebugInfo, 10, () -> {
                 save("relative-site");
-                click("继续建造");
+                click("全息投影", "跟随步骤", "开启投影");
             });
             after("relative-block", 16, () -> {
-                require(expect("work.lamp.block.1").action().contains("相对 0 1 0"), "Absolute target under reduced debug");
+                var hint = expect("work.lamp.block.1");
+                require(hint.action().contains("相对 0 1 0") && hint.title().contains("跟随 Y1"),
+                        "Wrong layer or absolute target under reduced debug");
                 save("relative-block");
             });
             server("show-coords");

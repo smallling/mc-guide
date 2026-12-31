@@ -29,7 +29,7 @@ final class HomeScreen extends Screen {
         super(Text.literal("建筑预览 · "+project.name()));
         this.owner=owner; this.parent=parent; this.project=project; this.slot=slot;
         plan=BuildPlan.create(project,false);
-        boxes=HomeModel.build(plan);
+        boxes=PlanModel.build(plan);
         layer=plan.max().y();
     }
 

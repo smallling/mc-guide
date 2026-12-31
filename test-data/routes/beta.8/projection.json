@@ -1,0 +1,16 @@
+{
+  "mods": {
+    "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+    "mc-guide-0.4.0-beta.8.jar": "41743bd3618247bbeb7bd8c27d2cd8c2734a0fcbf6bcf505453ad338650af6f3",
+    "mc-guide-0.4.0-beta.8-test.jar": "83480fb7b8ee0a7e3003fc2d59a80a5e739633804d619a9ba71af5ca68197cfc",
+    "mc-guide-projects-0.4.0-beta.8.jar": "13258a1fe39240cfe6a9a0ca26f4f383e717f1fdb920a460d42a7b6d52a46c13",
+    "mc-guide-questions-0.4.0-beta.8.jar": "9582492e0db3290c0178805392e3f8fe400e88186821fe2756fde91f2d6c07cd"
+  },
+  "events": [
+    "PROJECTION trial=move+turn cancel=clean restore=1 commit=1",
+    "PROJECTION layer=0 correct=1 wrong=1 missing=visible",
+    "PROJECTION keys=3 filters=3 stock=main+offhand pending=1 confirmed=1",
+    "PROJECTION aim=material+error blocked=1 hudHidden=1 labelsOff=1",
+    "PROJECTION PASS modes=4 controls=3 restored=1"
+  ]
+}
