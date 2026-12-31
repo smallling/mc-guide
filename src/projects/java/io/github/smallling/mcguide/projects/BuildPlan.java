@@ -42,6 +42,12 @@ record BuildPlan(String id, String anchor, List<Cell> steps, Pos min, Pos max) {
                         "潜行点" + side.text + "边目标的" + side.turn(2).text + "面";
                 case COMPARE, SUBTRACT -> "面向" + side.text + "放，单火把端向前";
                 case REPEATER -> "面向" + side.text + "放，箭头指向" + side.text;
+                case DELAY -> "面向" + side.text + "放，再右击三次到四档";
+                case TRACK, BOOST, STOP, DETECTOR -> "面向" + side.text + "点地面，铺成"
+                        + side.text + side.turn(2).text + "直线";
+                case JUNCTION -> "接好三臂再放，弯轨应连" + side.text + "侧和一条支线";
+                case GATE -> "面向" + side.text + "放，关闭后再引入村民";
+                case LECTERN -> "站在" + side.text + "侧，面向工位放空讲台";
                 case OBSERVER -> "面向" + side.text + "放，红点朝向自己";
                 case PISTON, STICKY, DISPENSER, DROPPER, CRAFTER ->
                         "站在" + side.text + "侧，平视向" + side.turn(2).text + "放";
@@ -60,10 +66,16 @@ record BuildPlan(String id, String anchor, List<Cell> steps, Pos min, Pos max) {
     }
 
     static BuildPlan create(Project project, boolean xp) {
+        return create(project, xp, null);
+    }
+
+    static BuildPlan create(Project project, boolean xp, Progress site) {
         var builder = new Builder(project.id());
         if (project.iron()) IronPlans.build(builder, project.id().equals("panic"));
         else if (project.spawner()) MobPlans.spawner(builder);
         else if (project.spawn()) MobPlans.deck(builder, project.id().equals("creeper"), xp);
+        else if (project.transport()) TransitPlans.build(builder, project.id());
+        else if (project.village()) VillagePlans.build(builder, project.id(), site);
         else Mechanisms.build(builder, project.id());
         return builder.finish();
     }
@@ -105,6 +117,8 @@ record BuildPlan(String id, String anchor, List<Cell> steps, Pos min, Pos max) {
     }
 
     String extras() {
+        if (TransitPlans.EXTRAS.containsKey(id)) return TransitPlans.EXTRAS.get(id);
+        if (VillagePlans.EXTRAS.containsKey(id)) return VillagePlans.EXTRAS.get(id);
         return switch (id) {
             case "natural" -> "另备 16 个装水的桶、临时照明、护栏和脚手架。";
             case "creeper" -> "另备 11 个装水的桶、临时照明、护栏和脚手架。窄道水冲版不用猫。";
@@ -164,7 +178,8 @@ record BuildPlan(String id, String anchor, List<Cell> steps, Pos min, Pos max) {
             z0 = Math.min(z0, z); z1 = Math.max(z1, z);
             var pos = new Pos(x, y, z);
             if (tile == Tile.STONE || tile == Tile.WALL || tile == Tile.GLASS || tile == Tile.TINTED
-                    || tile == Tile.DIRT || tile == Tile.CHEST) {
+                    || tile == Tile.DIRT || tile == Tile.CHEST || tile == Tile.OBSIDIAN
+                    || tile == Tile.BLUE_ICE || tile == Tile.GLOWSTONE) {
                 how = contact(pos) + (how.isEmpty() ? section.instruction : how);
             }
             cells.add(new Cell(pos, tile, facing, action, how, section));
@@ -206,7 +221,8 @@ record BuildPlan(String id, String anchor, List<Cell> steps, Pos min, Pos max) {
 
         private static boolean fullBlock(Tile tile) {
             return tile != null && switch (tile) {
-                case STONE, WALL, GLASS, TINTED, DIRT, LIGHT, OBSERVER, POWER, PISTON, STICKY -> true;
+                case STONE, WALL, GLASS, TINTED, DIRT, LIGHT, OBSERVER, POWER, PISTON, STICKY,
+                        OBSIDIAN, BLUE_ICE, GLOWSTONE -> true;
                 default -> false;
             };
         }

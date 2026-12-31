@@ -12,6 +12,7 @@ import net.minecraft.block.enums.ComparatorMode;
 import net.minecraft.block.enums.DoorHinge;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.block.enums.Orientation;
+import net.minecraft.block.enums.RailShape;
 import net.minecraft.block.enums.SlabType;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
@@ -83,7 +84,10 @@ public final class PlanFixture implements PlanHook {
         if (face != null) {
             var direction = Direction.valueOf(face.name());
             if (tile.inverted()) direction = direction.getOpposite();
-            if (tile == Tile.HOPPER) state = state.with(HopperBlock.FACING, direction);
+            if (tile.track()) {
+                var shape = direction.getAxis() == Direction.Axis.X ? RailShape.EAST_WEST : RailShape.NORTH_SOUTH;
+                state = state.with(state.contains(RAIL_SHAPE) ? RAIL_SHAPE : STRAIGHT_RAIL_SHAPE, shape);
+            } else if (tile == Tile.HOPPER) state = state.with(HopperBlock.FACING, direction);
             else if (tile == Tile.CRAFTER) state = state.with(ORIENTATION, Orientation.valueOf(face.name() + "_UP"));
             else if (state.contains(HORIZONTAL_FACING)) state = state.with(HORIZONTAL_FACING, direction);
             else state = state.with(FACING, direction);
@@ -111,6 +115,7 @@ public final class PlanFixture implements PlanHook {
             }
             case DAY -> state.with(INVERTED, true);
             case SUBTRACT -> state.with(COMPARATOR_MODE, ComparatorMode.SUBTRACT);
+            case DELAY -> state.with(DELAY, 4);
             case FARMLAND -> state.with(MOISTURE, 7);
             case RED_TORCH -> state.with(LIT, !world.isReceivingRedstonePower(p.down()));
             default -> state;

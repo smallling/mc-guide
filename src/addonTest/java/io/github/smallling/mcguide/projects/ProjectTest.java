@@ -20,8 +20,8 @@ class ProjectTest {
     private Project project(String id) { return catalog.stream().filter(p -> p.id().equals(id)).findFirst().orElseThrow(); }
 
     @Test void allPlansAreCompleteAndEachCheckpointCanBeRevisited() {
-        assertEquals(17, catalog.size());
-        assertEquals(3, catalog.stream().map(Project::group).distinct().count());
+        assertEquals(29, catalog.size());
+        assertEquals(5, catalog.stream().map(Project::group).distinct().count());
         for (var group : catalog.stream().map(Project::group).distinct().toList())
             assertTrue(catalog.stream().filter(p -> p.group().equals(group)).count() <= 6);
         for (var p : catalog) {
@@ -59,7 +59,7 @@ class ProjectTest {
         assertEquals(11, layouts.examples().size());
         int layers = 0;
         for (var p : catalog) {
-            if (p.spawn() || p.iron() || p.smelter()) continue;
+            if (p.spawn() || p.iron() || p.smelter() || p.transport() || p.village()) continue;
             var lab = layouts.get(p);
             assertEquals(p.id(), lab.id());
             layers += lab.layers().size();

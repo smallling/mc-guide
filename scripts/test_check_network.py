@@ -14,6 +14,35 @@ def sample(name):
 
 
 class NetworkTest(unittest.TestCase):
+    def test_new_build_requires_both_opt_in_projects_and_private_pairs(self):
+        self.assertIn("mc-guide-projects-0.4.0-beta.6.jar", verify_bundled(DATA / "beta.6"))
+        for action in ("village-tools", "rail-active", "resume-route-goal", "portal-memory", "private-pair",
+                       "place-brake", "powered-brake", "unpowered-brake", "resume-after-brake"):
+            with self.subTest(action=action):
+                record = json.loads((DATA / "beta.6/addons.json").read_text(encoding="utf-8"))
+                events = record["guest"]["events"]
+                events.remove(next(e for e in events if e.endswith("pass=" + action)))
+                with self.assertRaises(ValueError):
+                    verify(record, *RUNS["addons"])
+
+    def test_new_projects_must_release_the_hud_after_each_pause(self):
+        for action in ("rail-track", "resume-route-goal", "resume-after-brake"):
+            with self.subTest(action=action):
+                record = json.loads((DATA / "beta.6/addons.json").read_text(encoding="utf-8"))
+                events = record["guest"]["events"]
+                i = next(i for i, e in enumerate(events) if e.endswith("pass=" + action))
+                events[i-1] = events[i-1].replace("build.plan", "work.rail_switch.stage")
+                with self.assertRaisesRegex(ValueError, "wrong HUD"):
+                    verify(record, *RUNS["addons"])
+
+    def test_client_cannot_advance_before_host_removes_brake_power(self):
+        record = json.loads((DATA / "beta.6/long-delay.json").read_text(encoding="utf-8"))
+        events = record["guest"]["events"]
+        i = next(i for i, e in enumerate(events) if e.endswith("pass=powered-brake"))
+        events[i-1] = events[i-1].replace("block.73", "block.74")
+        with self.assertRaisesRegex(ValueError, "wrong HUD"):
+            verify(record, *RUNS["long-delay"])
+
     def test_all_profiles_use_same_build_and_complete_the_return_visit(self):
         self.assertEqual(5, len(verify_bundled(DATA)))
         for name, args in RUNS.items():

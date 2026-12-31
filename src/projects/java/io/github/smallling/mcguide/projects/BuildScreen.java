@@ -25,6 +25,7 @@ final class BuildScreen extends Screen {
     private BuildPlan plan;
     private Page page = Page.BUILD;
     private int x, y, w, h, index, turns, part;
+    private int mouseX, mouseY;
     private Pos origin;
     private boolean xp;
     private BuildMark pending;
@@ -56,7 +57,7 @@ final class BuildScreen extends Screen {
 
     private void loadPlan() {
         var run = active();
-        plan = run != null && run.mark().xp() == xp ? run.plan : BuildPlan.create(project, xp);
+        plan = run != null && run.mark().xp() == xp ? run.plan : BuildPlan.create(project, xp, site);
         sections.clear();
         for (int i = 0; i >= 0; i = plan.section(i, 1)) sections.add(i);
     }
@@ -190,8 +191,8 @@ final class BuildScreen extends Screen {
     }
 
     private String dimension() {
-        return Checks.dimension(project, client.world.getRegistryKey().equals(net.minecraft.world.World.OVERWORLD),
-                client.world.getDimension().ultrawarm());
+        return Checks.site(project, client.world.getRegistryKey().equals(net.minecraft.world.World.OVERWORLD),
+                client.world.getRegistryKey().equals(net.minecraft.world.World.NETHER), client.world.getDimension().ultrawarm());
     }
 
     private void anchor(boolean track) {
@@ -284,10 +285,19 @@ final class BuildScreen extends Screen {
     @Override public boolean shouldPause() { return true; }
 
     private void label(DrawContext ctx, String text, int dx, int dy, int max, int color) {
-        ctx.drawText(textRenderer, fit(textRenderer, text, max), x + dx, y + dy, color, false);
+        String shown = fit(textRenderer, text, max);
+        ctx.drawText(textRenderer, shown, x + dx, y + dy, color, false);
+        if (!shown.equals(text)) reveal(text, dx, dy, max, 11);
+    }
+
+    private void reveal(String text, int dx, int dy, int width, int height) {
+        if (mouseX >= dx && mouseX < dx + width && mouseY >= dy && mouseY < dy + height)
+            setTooltip(Text.literal(text));
     }
 
     private void paragraph(DrawContext ctx, String text, int dx, int dy, int len, int bottom, int color) {
+        String full = text;
+        int top = dy;
         while (!text.isEmpty() && dy + 9 <= bottom) {
             int length = textRenderer.trimToWidth(text, len).length();
             if (length == 0) return;
@@ -298,8 +308,10 @@ final class BuildScreen extends Screen {
                 else if (text.length() - length < 3 && length > 4) length -= 3;
                 length = wrapEnd(text, length);
             }
-            String line = dy + 21 > bottom ? fit(textRenderer, text, len) : text.substring(0, length);
+            boolean last = dy + 21 > bottom;
+            String line = last ? fit(textRenderer, text, len) : text.substring(0, length);
             ctx.drawText(textRenderer, line, x + dx, y + dy, color, false);
+            if (last && !line.equals(text)) reveal(full, dx, top, len, bottom - top);
             text = text.substring(length).stripLeading();
             dy += 12;
         }
@@ -307,6 +319,8 @@ final class BuildScreen extends Screen {
 
     @Override public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
         if (!connected()) return;
+        mouseX = mx - x;
+        mouseY = my - y;
         ctx.fill(0, 0, width, height, 0x8906110f);
         ctx.fill(x + 3, y + 4, x + w + 3, y + h + 4, 0x60000000);
         ctx.fill(x, y, x + w, y + h, 0xfc102925);
@@ -369,7 +383,7 @@ final class BuildScreen extends Screen {
         boolean extra = h >= 254;
         String placement = cell.placement(turns);
         int bottom = end - (extra ? 16 : 0);
-        boolean advice = !placement.isEmpty() && textRenderer.getWidth(cell.how(turns)) <= body * ((bottom - 120) / 12);
+        boolean advice = !placement.isEmpty() && bottom >= 139;
         paragraph(ctx, cell.how(turns), split + 9, 104, body, bottom - (advice ? 14 : 0), WHITE);
         if (advice) label(ctx, placement, split + 9, bottom - 10, body, GREEN);
         if (extra) {
@@ -450,10 +464,16 @@ final class BuildScreen extends Screen {
                 var part = step < 0 ? null : plan.at(step);
                 boolean selected = step == index;
                 int bg = selected ? GOLD : step == -1 ? 0xff14332e : switch (part.tile()) {
-                    case WATER -> 0xff27577c;
+                    case WATER, BLUE_ICE -> 0xff27577c;
+                    case OBSIDIAN -> 0xff524275;
+                    case GLOWSTONE -> 0xff856329;
+                    case TRACK, STOP, JUNCTION -> 0xff72614c;
+                    case BOOST, DETECTOR -> 0xffb35c29;
+                    case FLETCHING, COMPOSTER, STONECUTTER, JOB, LECTERN, GATE, BREWING, CARTOGRAPHY,
+                            BLAST, SMITHING, GRINDSTONE, LOOM, BARREL, SMOKER, CAULDRON -> 0xff955941;
                     case LAVA, FIRE, RED_TORCH, POWER -> 0xff944931;
                     case HOPPER, CHEST, FURNACE, CRAFTER -> 0xff735131;
-                    case WIRE, COMPARE, REPEATER, SUBTRACT -> 0xff813b45;
+                    case WIRE, COMPARE, REPEATER, DELAY, SUBTRACT -> 0xff813b45;
                     case AIR -> 0xff21312e;
                     default -> 0xff336359;
                 };

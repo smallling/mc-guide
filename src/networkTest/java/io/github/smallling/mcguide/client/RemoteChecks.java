@@ -22,6 +22,7 @@ import net.minecraft.client.util.ScreenshotRecorder;
 import net.minecraft.item.Items;
 import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.state.property.Properties;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
@@ -263,7 +264,10 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
             });
         }
         preferences();
-        if (visit == 1 && projects) towerMarkers();
+        if (visit == 1 && projects) {
+            towerMarkers();
+            stationBrake();
+        }
         server("leave");
         after("disconnect", 5, () -> {
             leave(mc);
@@ -432,6 +436,43 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
         after("resume-personal-goal", 22, () -> expect("build.plan"));
     }
 
+    // Place a real rail over a deliberately wrong power source. The client initially predicts
+    // an unpowered rail. A delayed reply must not allow the construction cursor to skip the fault.
+    private void stationBrake() {
+        String brake = "work.rail_station.block.73";
+        server("brake-pad");
+        when("aim-brake", () -> lookingDownAt(BRAKE.down()), 5, () -> press(GLFW.GLFW_KEY_B));
+        after("mark-brake", 10, () -> click("下界交通", "矿车站与自动发车", "逐格建造",
+                "下一段", "下一段", "标记并追踪"));
+        server("brake-feed");
+        when("place-brake", () -> mc.world.getBlockState(BRAKE).isOf(Blocks.REDSTONE_BLOCK)
+                && mc.player.getInventory().getStack(0).isOf(Items.POWERED_RAIL)
+                && mc.crosshairTarget instanceof BlockHitResult hit && hit.getBlockPos().equals(BRAKE)
+                && hit.getSide() == Direction.UP, 20, () -> {
+            require(expect(brake).action().contains("铺制动"), "Incorrect station cursor");
+            mc.player.getInventory().selectedSlot = 0;
+            use(BRAKE);
+        });
+        server("brake-check");
+        when("powered-brake", () -> brakePower(true), 16, () -> {
+            require(expect(brake).action().contains("停车轨应熄灭"), "Skipped predicted brake");
+            save("brake-powered");
+        });
+        server("brake-off");
+        when("unpowered-brake", () -> brakePower(false), 16, () -> {
+            require(expect("work.rail_station.block.74").action().contains("铺直轨"), "Brake did not advance");
+            save("brake-ready");
+            guide();
+        });
+        after("pause-brake", 10, () -> click("暂停追踪"));
+        after("resume-after-brake", 20, () -> expect("build.plan"));
+    }
+
+    private boolean brakePower(boolean expected) {
+        var state = mc.world.getBlockState(BRAKE.up());
+        return state.isOf(Blocks.POWERED_RAIL) && state.get(Properties.POWERED) == expected;
+    }
+
     private void collectionChest() {
         server("stock-near");
         when("aim-at-chest", () -> mc.player.getBlockPos().equals(HOME)
@@ -570,6 +611,40 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
             expect("build.plan");
             press(GLFW.GLFW_KEY_B);
         });
+        after("portal-memory", 10, () -> {
+            click("下界交通", "地狱门与交通枢纽", "坐标工具", "门对核查");
+            require(!active("清空这一对"), "Portal pair from an earlier connection");
+            click("记录当前门口");
+            button("清空这一对");
+        });
+        after("village-tools", 8, () -> {
+            save("portal-memory");
+            click("返回工程", "目录", "村民交易", "图书管理员与修补", "职业手册", "选书补货");
+            expect("build.plan");
+        });
+        after("village-track", 8, () -> {
+            save("village-reference");
+            click("返回工程", "追踪工程");
+        });
+        after("village-active", 18, () -> {
+            expect("work.librarian.stage");
+            guide();
+        });
+        after("village-stop", 9, () -> click("暂停追踪"));
+        after("rail-track", 12, () -> {
+            expect("build.plan");
+            press(GLFW.GLFW_KEY_B);
+        });
+        after("rail-start", 10, () -> click("下界交通", "三向铁路道岔", "追踪工程"));
+        after("rail-active", 18, () -> {
+            expect("work.rail_switch.stage");
+            guide();
+        });
+        after("rail-stop", 9, () -> click("暂停追踪"));
+        after("resume-route-goal", 10, () -> {
+            expect("build.plan");
+            press(GLFW.GLFW_KEY_B);
+        });
         after("no-stale-site", 12, () -> {
             click("红石入门", "自动路灯", "逐格建造");
             button("标记原点");
@@ -578,7 +653,16 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
         });
         after("site", 9, () -> save("site"));
         if (visit == 1) {
+            after("open-pair", 6, () -> {
+                click("工程指南", "目录", "下界交通", "地狱门与交通枢纽", "坐标工具", "门对核查");
+                button("清空这一对");
+            });
             server("hide-coords");
+            when("private-pair", mc::hasReducedDebugInfo, 10, () -> {
+                require(!active("记录当前门口") && !active("清空这一对"), "Restricted pair still visible");
+                save("private-pair");
+                click("返回工程", "目录", "红石入门", "自动路灯", "逐格建造");
+            });
             when("relative-site", mc::hasReducedDebugInfo, 10, () -> {
                 save("relative-site");
                 click("继续建造");

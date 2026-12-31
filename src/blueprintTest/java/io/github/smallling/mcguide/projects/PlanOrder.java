@@ -36,6 +36,7 @@ import static net.minecraft.util.math.Direction.*;
 public final class PlanOrder implements Consumer<MinecraftClient> {
     private static final double[] AIMS = {0, -.39, .39};
     private final List<BuildPlan> plans = new ArrayList<>();
+    private final boolean routesOnly = Boolean.getBoolean("mcguide.routeorder");
     private final List<BlockPos> offsets = new ArrayList<>();
     private final List<String> errors = new ArrayList<>();
     private volatile MinecraftServer server;
@@ -49,10 +50,11 @@ public final class PlanOrder implements Consumer<MinecraftClient> {
 
     public PlanOrder() {
         for (var project : Project.load()) {
+            if (routesOnly && !project.transport() && !project.village()) continue;
             plans.add(BuildPlan.create(project, false));
             if (project.id().equals("natural")) plans.add(BuildPlan.create(project, true));
         }
-        if (plans.size() != 18) throw new AssertionError("Unexpected plan count");
+        if (plans.size() != (routesOnly ? 12 : 30)) throw new AssertionError("Unexpected plan count");
         for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++)
             for (int y = -2; y <= 3; y++) offsets.add(new BlockPos(x, y, z));
         offsets.sort(Comparator.comparingDouble(p -> p.getSquaredDistance(BlockPos.ORIGIN)));
@@ -64,9 +66,16 @@ public final class PlanOrder implements Consumer<MinecraftClient> {
         if (!finished || reported) return;
         reported = true;
         if (!errors.isEmpty()) throw new AssertionError("Placement trials " + errors);
+        if (routesOnly) {
+            if (run != 48 || placed != 9864 || wetRuns != 0 || sources != 0 || tilled != 0)
+                throw new AssertionError("Review route coverage " + run + "/" + placed);
+            System.out.println("MCGUIDE ROUTE ORDER PASS builds=" + run + " placements=" + placed);
+            mc.scheduleStop();
+            return;
+        }
         if (wetRuns != 20 || checkedSources != 260)
             throw new AssertionError("Fluid coverage " + wetRuns + "/" + checkedSources);
-        if (run != 72 || placed != 32388 || sources != 260 || tilled != 16)
+        if (run != 120 || placed != 42252 || sources != 260 || tilled != 16)
             throw new AssertionError("Review placement coverage " + run + "/" + placed + "/" + sources + "/" + tilled);
         System.out.println("MCGUIDE ORDER FLUID PASS builds=" + wetRuns + " sources=" + checkedSources);
         System.out.println("MCGUIDE ORDER PASS builds=" + run + " placements=" + placed
@@ -90,7 +99,10 @@ public final class PlanOrder implements Consumer<MinecraftClient> {
             int turn = run % 4;
             var plan = plans.get(run / 4);
             // Rotate the origin with the plan to keep the four builds in separate quadrants.
-            var origin = SiteReader.block(new Blueprint.Pos(12, height - plan.min().y(), -12).turn(turn));
+            // Use a second ring for the new routes so neither tower reaches the build limit.
+            if (run == 72) height = 10;
+            int radius = routesOnly || run >= 72 ? 36 : 12;
+            var origin = SiteReader.block(new Blueprint.Pos(radius, height - plan.min().y(), -radius).turn(turn));
             if (pause > 0) {
                 pause--;
                 return;
@@ -221,7 +233,7 @@ public final class PlanOrder implements Consumer<MinecraftClient> {
             case TRAPDOOR -> hint.startsWith("从顶上点")
                     ? Direction.valueOf(Blueprint.Face.NORTH.turn(turn).name()) : UP;
             case BUTTON, SIGN, FIRE -> Direction.valueOf(face.name()).getOpposite();
-            case STONE, WALL, GLASS, TINTED, DIRT, CHEST -> {
+            case STONE, WALL, GLASS, TINTED, DIRT, CHEST, OBSIDIAN, BLUE_ICE, GLOWSTONE -> {
                 if (hint.startsWith("点上方")) yield UP;
                 if (hint.startsWith("点下方") || hint.startsWith("潜行点下方") || hint.startsWith("若悬空")) yield DOWN;
                 for (var side : Direction.Type.HORIZONTAL) {
@@ -245,6 +257,7 @@ public final class PlanOrder implements Consumer<MinecraftClient> {
     private static BlockState adjusted(Tile tile, BlockState state) {
         return switch (tile) {
             case SUBTRACT -> state.with(Properties.COMPARATOR_MODE, ComparatorMode.SUBTRACT);
+            case DELAY -> state.with(Properties.DELAY, 4);
             case DAY -> state.with(Properties.INVERTED, true);
             default -> state;
         };
@@ -307,7 +320,12 @@ public final class PlanOrder implements Consumer<MinecraftClient> {
                 var ctx = new ItemPlacementContext(player, Hand.MAIN_HAND, stack, hit);
                 if (!ctx.getBlockPos().equals(p) || !ctx.canPlace()) continue;
                 var state = block.getPlacementState(ctx);
-                if (state == null || !matches(c, p, turn, adjusted(c.tile(), state))) continue;
+                // Rail connections and power are computed after the item is placed, not in the preview state.
+                if (state == null) continue;
+                if (c.tile().track()) {
+                    if (c.tile() != Tile.JUNCTION && player.getHorizontalFacing().getAxis()
+                            != Direction.valueOf(c.direction(turn).name()).getAxis()) continue;
+                } else if (!matches(c, p, turn, adjusted(c.tile(), state))) continue;
                 if (!(stack.getItem() instanceof BlockItem item) || !item.place(ctx).isAccepted()) continue;
                 if (clock) System.out.println("MCGUIDE ORDER CLOCK rotation=" + turn
                         + " base=" + (c.at().x() == 1 ? 3 : 2) + " eye=" + (eye.y - player.getY())

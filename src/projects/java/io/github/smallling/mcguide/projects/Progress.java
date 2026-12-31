@@ -8,6 +8,24 @@ final class Progress {
     boolean xp;
     Pos origin, far, exit;
     BuildMark construction;
+    // Only an explicit choice in the trading hall writes this field. Older sites stay unassigned.
+    private String[] counters;
+
+    void assign(int bay, TradeGuide.Job job) {
+        if (counters == null) counters = new String[3];
+        counters[bay] = job == null ? null : job.block();
+    }
+
+    TradeGuide.Job job(int bay) {
+        return counters == null ? null : TradeGuide.byBlock(counters[bay]);
+    }
+
+    private boolean validCounters(Project project) {
+        if (counters == null) return true;
+        if (!project.id().equals("trade_hall") || counters.length != 3) return false;
+        for (String block : counters) if (block != null && TradeGuide.byBlock(block) == null) return false;
+        return true;
+    }
 
     boolean valid(Project project) {
         int limit = 1 << project.stages().size();
@@ -15,7 +33,7 @@ final class Progress {
                 && checked >= 0 && checked < limit && alternative >= 0 && alternative < limit
                 && (checked & alternative) == 0 && (origin == null || origin.valid())
                 && (far == null || far.valid()) && (exit == null || exit.valid())
-                && (construction == null || construction.valid(project));
+                && validCounters(project) && (construction == null || construction.valid(project));
     }
 
     boolean complete(Project project) { return count() == project.stages().size(); }

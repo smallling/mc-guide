@@ -18,6 +18,7 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.screen.CrafterScreenHandler;
 import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.HopperScreenHandler;
+import net.minecraft.screen.MerchantScreenHandler;
 import net.minecraft.text.Text;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.util.hit.BlockHitResult;
@@ -32,6 +33,7 @@ import java.util.Map;
 
 public final class ProjectsClient implements ClientModInitializer {
     private final Map<String, SiteBook> books = new HashMap<>();
+    final PortalLinks links = new PortalLinks();
     private Blueprint blueprint;
     private Layouts layouts;
     private BlockHitResult entryTarget;
@@ -47,6 +49,7 @@ public final class ProjectsClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             stop();
             books.clear();
+            links.clear();
             book = null;
             entryTarget = null;
             entryPosition = null;
@@ -58,6 +61,7 @@ public final class ProjectsClient implements ClientModInitializer {
             entryPosition = null;
         });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (links.recorded() && mc.player != null && mc.hasReducedDebugInfo()) links.clear();
             boolean open = false;
             while (key.wasPressed()) open = true;
             if (open && mc.currentScreen == null && mc.world != null && mc.player != null && mc.player.isAlive()
@@ -75,14 +79,19 @@ public final class ProjectsClient implements ClientModInitializer {
             boolean storage = screen instanceof GenericContainerScreen
                     && (tracking.project.iron() || tracking.project.spawn() && !tracking.project.spawner())
                     && SiteReader.lookingAtChest(mc);
-            if (!storage && !(handler instanceof CrafterScreenHandler || handler instanceof HopperScreenHandler)) return;
+            boolean merchant = tracking.project.village() && handler instanceof MerchantScreenHandler;
+            if (!storage && !merchant && !(handler instanceof CrafterScreenHandler || handler instanceof HopperScreenHandler)) return;
             ScreenEvents.afterRender(screen).register((s, ctx, mx, my, delta) -> {
                 if (tracking == null || mc.options.hudHidden || mc.player == null
                         || mc.player.currentScreenHandler != handler || GuideClient.currentHint() != tracking.hint
                         || tracking.hint == null || height < 205) return;
                 try {
                     String note;
-                    if (handler instanceof CrafterScreenHandler crafter && tracking.project.id().equals("crafter"))
+                    if (merchant && tracking.project.village() && handler instanceof MerchantScreenHandler offers) {
+                        if (mc.currentScreen != screen || height < 210) return;
+                        note = RouteReader.offers(offers);
+                        if (note.isEmpty()) return;
+                    } else if (handler instanceof CrafterScreenHandler crafter && tracking.project.id().equals("crafter"))
                         note = SiteReader.crafter(crafter);
                     else if (handler instanceof HopperScreenHandler hopper && tracking.project.id().equals("sorter"))
                         note = SiteReader.sorter(hopper);

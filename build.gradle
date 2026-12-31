@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'io.github.smallling'
-version = '0.4.0-beta.5'
+version = '0.4.0-beta.6'
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -149,8 +149,12 @@ if (includeAddons) {
             into 'test-data/campaign'
         }
         from('test-data/network') {
-            include '*.json'
+            include '*.json', 'beta.6/*.json'
             into 'test-data/network'
+        }
+        from('test-data/routes') {
+            include '*.json'
+            into 'test-data/routes'
         }
         from('test-data/production') {
             include '*.jsonl.gz', 'manifest.json'
@@ -166,6 +170,7 @@ if (includeAddons) {
         }
         from('scripts') {
             include 'check-campaign.py', 'test_check_campaign.py', 'check_network.py', 'test_check_network.py',
+                    'check_routes.py', 'test_check_routes.py',
                     'check_recordings.py', 'test_check_recordings.py', 'check-supports.py', 'test_check_supports.py',
                     'check_production.py', 'test_check_production.py',
                     'check_restart.py', 'test_check_restart.py', 'production_report.py', 'production.html',
@@ -178,12 +183,14 @@ if (includeAddons) {
 // Opt-in integrated client test. Its initializer is never included in remapJar.
 if (project.hasProperty('guideSmoke')) {
     def modes = ['Soak', 'Recovery', 'Redstone', 'Iron', 'Mobs', 'Rejoin', 'Uninstall', 'Browse',
-                 'Idle', 'Campaign', 'RandomCampaign', 'Placements', 'Production', 'Builds', 'Blueprints', 'Harvest', 'Assembly', 'Facing', 'Order']
+                 'Idle', 'Campaign', 'RandomCampaign', 'Placements', 'Production', 'Builds', 'Blueprints', 'Harvest',
+                 'Assembly', 'Facing', 'Order', 'RouteOrder', 'Transit', 'Village', 'Handbook', 'RouteField']
             .findAll { project.hasProperty("guide${it}") }
     if (modes.size() > 1) throw new GradleException('Run one smoke scenario at a time.')
     def withAddons = project.hasProperty('guideAddons')
     def scenario = modes ? modes.first().toLowerCase(Locale.ROOT) : withAddons ? 'extended' : 'default'
-    if ((scenario in ['browse', 'idle', 'production', 'builds', 'blueprints', 'harvest', 'assembly', 'facing', 'order']) && !withAddons)
+    if ((scenario in ['browse', 'idle', 'production', 'builds', 'blueprints', 'harvest', 'assembly', 'facing',
+                      'order', 'routeorder', 'transit', 'village', 'handbook', 'routefield']) && !withAddons)
         throw new GradleException('Use -PguideAddons for this scenario.')
     if (scenario == 'uninstall' && withAddons)
         throw new GradleException('Run the uninstall scenario without -PguideAddons.')

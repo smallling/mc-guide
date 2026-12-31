@@ -83,6 +83,48 @@ summary{cursor:pointer;font-size:14px;font-weight:630}
 #range{margin-top:8px;font-size:13px;color:var(--green);font-weight:600}
 .materials .tabs{flex-wrap:wrap}
 #extras{font-size:14px}
+.materials .takeaway{border-top:1px solid var(--rule);margin-top:13px;padding-top:13px;justify-content:flex-start}
+.takeaway label:not([hidden]){display:flex;gap:7px;align-items:center;font-size:14px;cursor:pointer}
+#includeWorld{width:17px;height:17px;min-height:0;margin:0;accent-color:var(--green)}
+#saveList{background:var(--green);color:white;border-color:transparent}
+#saveList:hover{background:#14553e}
+#route,[hidden]{display:none}
+#route:not([hidden]){display:grid;gap:16px}
+#jump{color:var(--green);font-weight:650;text-underline-offset:4px}
+.instruments,.help{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.instruments{margin-top:16px}
+.instruments>section,.help>section{border:1px solid var(--rule);border-radius:13px;background:#fffefa;padding:18px 23px;min-width:0}
+.instruments h2,.help h2{font-size:18px}
+.instruments p,.help p{margin-top:5px;font-size:14px}
+.instruments .row{justify-content:space-between;flex-wrap:wrap;gap:6px}
+.instruments output{display:block;color:#144031;background:#e3f1e8;padding:9px 13px;border-radius:7px;font-size:15px;font-weight:640;margin-top:10px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.instruments label{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
+.instruments input{width:100%;min-width:0}
+.instruments .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#careers,#connections{grid-column:1/-1}
+#connections summary{font-weight:680;cursor:pointer;color:var(--green)}
+#connections .link-fields{display:grid;gap:4px 14px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#connections .link-fields label{white-space:nowrap;min-width:0}
+@media(min-width:1040px){#connections .link-fields{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(150px,1.25fr) minmax(0,1fr)}}
+@media(max-width:610px){#connections .link-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#connections select{width:100%;min-width:78px}
+#connections #endSetting[hidden]{display:none}
+#connections button{height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.6;padding:7px 12px;text-align:left}
+#connections #pieces{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));margin:12px 0}
+#connections button b{display:block;color:var(--green);font-size:14px}
+#connections #routeBill{line-height:1.75;font-variant-numeric:tabular-nums}
+#routeBill span,#lineBill span{display:inline-block;margin-right:1em}
+#linkResult{text-wrap:balance}
+#careers b,.help strong{color:var(--green)}
+#career{font-weight:650}
+#booths{display:flex;gap:10px;flex-wrap:wrap;margin-top:9px}
+#booths[hidden]{display:none}
+#booths label{display:flex;flex:1;align-items:center;gap:8px;white-space:nowrap;font-size:14px}
+#booths select{min-width:126px;width:100%}
+.help details{border-top:1px solid var(--rule);margin-top:9px;padding-top:9px}
+.help summary{font-size:15px;color:var(--ink);font-weight:600;cursor:pointer}
+.help h2+details{border-top:none;padding-top:0}
+@media(max-width:770px){.instruments,.help{grid-template-columns:1fr}.instruments>section,.help>section{padding:15px}.instruments select{max-width:100%}#jump{font-size:13px}}
 footer{color:var(--muted);font-size:13px;margin:15px 0 27px;line-height:1.8}
 @media(max-width:940px){.wrap{padding:0 22px}.workspace{grid-template-columns:minmax(0,1.3fr) minmax(302px,1fr)}.sheet{padding:16px}.tools{gap:6px}.bar{padding-top:18px}}
 @media(max-width:770px){.workspace{grid-template-columns:1fr}.wrap{padding:0 13px}header .wrap{height:53px;gap:8px}.kicker{padding-left:10px;font-size:12px}.meta{font-size:11px}.bar{padding:14px 0;gap:11px}.tools{width:100%}#projects{flex:1;max-width:none;min-width:124px;width:0;padding-inline:6px}.drawing .row{padding:11px 10px;gap:7px}#display{min-height:clamp(240px,70vw,420px)}.drawing button,.drawing select{padding:3px 7px}#tooltip{min-height:42px;padding:9px 12px}.sheet{gap:12px}.materials{padding:15px}.brand{font-size:18px}#north{right:10px;top:7px}#parts{grid-template-columns:repeat(2,1fr);column-gap:14px}#parts div{font-size:13px}.mark{width:22px;height:22px}#note{min-height:0}}
@@ -96,7 +138,7 @@ footer{color:var(--muted);font-size:13px;margin:15px 0 27px;line-height:1.8}
 </div></header>
 <main class="wrap">
 <div class="bar"><div><h1 id="heading"></h1><div class="sub" id="geometry"></div></div>
-<div class="tools"><select aria-label="选择工程" id="projects"></select><button id="rotate" title="顺时针旋转图纸与方向">↻ 右转 90°</button><button id="reset">从头看</button></div></div>
+<div class="tools"><a href="#route" id="jump" hidden></a><select aria-label="选择工程" id="projects"></select><button id="rotate" title="顺时针旋转图纸与方向">↻ 右转 90°</button><button id="reset">从头看</button></div></div>
 <div class="workspace">
 <section class="drawing" aria-label="逐层图纸">
 <div class="row">
@@ -123,15 +165,65 @@ footer{color:var(--muted);font-size:13px;margin:15px 0 27px;line-height:1.8}
 </div>
 <section class="materials" aria-label="材料清单">
 <div class="row"><h2>材料清单</h2><div class="tabs"><button id="all" aria-pressed="true">整份图纸</button><button id="rest" aria-pressed="false">从本步起</button><button id="segment" aria-pressed="false">本段剩余</button></div></div>
+<div id="booths" hidden aria-label="分配交易大厅工位">
+<label>第 1 间<select id="booth0"></select></label>
+<label>第 2 间<select id="booth1"></select></label>
+<label>第 3 间<select id="booth2"></select></label>
+</div>
 <p id="range"></p><div id="parts"></div><p id="extras"></p><div class="sub">数量按放置次数统计，包含图内临时垫块。组数按同一种材料估算。可以回收复用，已有地面也可抵扣。水和熔岩按需要放置的源方块计算。</div>
+<div class="row takeaway">
+<button id="saveList">下载逐格清单</button>
+<label id="worldChoice" hidden><input id="includeWorld" type="checkbox" autocomplete="off">附世界坐标</label>
+<span id="saveNote" class="sub" aria-live="polite"></span>
+</div>
 </section>
-<footer>游戏内按 B 选择工程，再点「逐格建造」。网页只展示施工图，不读取存档。黄色表示当前步骤，电脑上可按左右方向键切换。逐格相符后，还需在游戏里试机。</footer>
+<div id="route" hidden>
+<div class="instruments">
+<section id="portalCalc">
+<div class="row"><h2>地狱门换算</h2><select id="fromRealm" aria-label="换算方向"><option value="surface">主世界 → 下界</option><option value="nether">下界 → 主世界</option></select></div>
+<div class="grid"><label>X<input id="portalX" type="number" placeholder="方块坐标" step="1"></label><label>Z<input id="portalZ" type="number" placeholder="方块坐标" step="1"></label></div>
+<output id="portalResult" for="portalX portalZ fromRealm"></output>
+<p class="sub">X、Z 从主世界到下界时除以 8 并向下取整，回程乘以 8。Y 不缩放。选安全高度，点火后亲自往返，排查附近其他门。</p>
+</section>
+<section id="lineCalc">
+<div class="row"><h2>直线用料</h2><select id="lineType" aria-label="路线类型"><option value="rail_line">动力铁路</option><option value="ice_line">蓝冰公路</option></select></div>
+<label><span style="white-space:nowrap">路面格数</span><input id="blocks" type="number" step="1" min="0" max="59999968" value="64"></label>
+<output id="lineResult" for="blocks lineType"></output>
+<p id="lineBill"></p><p class="sub">按每段 16 格重复铺设。余段、站台、分岔、临时支撑及车船另计。</p>
+</section>
+<section id="connections">
+<details id="assembly"><summary>拼接下界路线　·　计算每段原点和总用料</summary>
+<p id="linkStart" class="sub"></p>
+<div class="link-fields">
+<label>X<input id="baseX" aria-label="起点 X" type="number" step="1" value="0"></label>
+<label>Y<input id="baseY" aria-label="起点 Y" type="number" step="1" value="70"></label>
+<label>Z<input id="baseZ" aria-label="起点 Z" type="number" step="1" value="0"></label>
+<label>朝向<select id="outbound"><option value="0">南</option><option value="1">西</option><option value="2">北</option><option value="3">东</option></select></label>
+<label id="endSetting">终点<select id="endKind"><option value="station">折返站</option><option value="fork">三向道岔</option></select></label>
+<label>选第<input id="whichLine" type="number" value="1" min="1" step="1">段</label>
+</div>
+<output id="linkResult"></output>
+<div id="pieces"></div><p id="branchOffsets"></p>
+<p id="routeBill"></p>
+<p class="sub">点一个模块，图册会转到对应朝向并设置图纸原点。拼接只规划下界 Y 0–127 内的同高直线和选定的站点或分岔，现场还要避开基岩和熔岩。用料不含外接支路、临时支撑与车船。请按现场改写示例坐标。</p>
+</details>
+</section>
+<section id="careers">
+<div class="row"><h2>村民职业表</h2><select id="career" aria-label="选择职业"></select></div>
+<div id="careerInfo" aria-live="polite"></div>
+<p class="sub">这里列出普通 Java 1.21.1 各等级的交易示例。实际报价、库存和附魔书以游戏窗口为准。第一次成交会锁定职业和交易。</p>
+</section>
+</div>
+<div class="help"><section><h2>操作与验收</h2><div id="stages"></div></section><section><h2>现场排错</h2><div id="faults"></div></section></div>
+</div>
+<footer>游戏内按 B 选择工程，再点「逐格建造」。本页离线使用，不读取存档。黄色表示当前步骤，电脑上可按左右方向键切换。逐格相符后，还需在游戏里试机。</footer>
 </main>
 <script>
 'use strict';
 const data = /*PLANS*/;
 const $ = (id) => document.getElementById(id);
 const T=data.tile, board=$('board'), ctx=board.getContext('2d');
+const insideBorder=n=>n>=-29999984 && n<29999984;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const key=p=>p.join('/');
 const groupList = new Map();
@@ -162,8 +254,14 @@ palettes('WATER','#2f6fa2','#d5edff');
 palettes('LAVA','#c25526','#fff1c4');
 palettes('AIR','#1a3431','#9dbeb1');
 palettes('CHECK','#d9a94f','#18352c');
-function rotate(x,y,z){
-  switch(turns){
+palettes('OBSIDIAN','#564775','#f6eaff');
+palettes('TRACK JUNCTION STOP','#73614c','#fff3c8');
+palettes('BOOST DETECTOR DELAY','#af542d','#fff1c4');
+palettes('BLUE_ICE','#2475a5','#d5f6ff');
+palettes('GLOWSTONE','#896b2b','#fff6b4');
+palettes('GATE FLETCHING JOB LECTERN STONECUTTER COMPOSTER CARTOGRAPHY BREWING BLAST SMITHING GRINDSTONE LOOM BARREL SMOKER CAULDRON','#945b40','#ffe6c7');
+function rotate(x,y,z,rotation=turns){
+  switch(rotation){
     case 1:return [-z,y,x];
     case 2:return [-x,y,-z];
     case 3:return [z,y,-x];
@@ -191,8 +289,10 @@ function changedGeometry(){
   $('geometry').textContent='占地 '+size[0]+' × '+size[2]+' 格　高度 '+size[1]+' 格　朝向 '+turns*90+'°';
   $('anchor').textContent=drawing.anchor[turns];
 }
-function load(id){
+function load(id,fromLink=false){
   drawing=data.drawings.find(d=>d.id===id)||data.drawings[0];step=turns=0;
+  $('booths').hidden=drawing.id!=='trade_hall';
+  if(!$('booths').hidden)assignBooths();
   $('projects').value=drawing.id;
   $('heading').textContent=drawing.name;
   $('phases').replaceChildren();
@@ -201,21 +301,31 @@ function load(id){
   $('total').textContent='/ '+drawing.steps.length+' 步';
   $('extras').textContent='整份图纸　'+drawing.extras;
   for(const el of ['ox','oy','oz'])$(el).value='';
+  $('includeWorld').checked=false;
   origin=null;
+  routeTools(fromLink);
   changedGeometry();
   refresh();
 }
-function bill(){
+function needsFor(plan,from,until){
+  const needs=new Map();
+  for(let i=from;i<until;i++){
+    const material=data.parts[plan.steps[i][3]].material;
+    if(material)needs.set(material,(needs.get(material)||0)+1);
+  }
+  return needs;
+}
+function selectedRange(){
   const phase=drawing.steps[step][5], segment=scope==='segment';
   const from=scope==='all'?0:step;
   const until=segment && drawing.phases[phase+1]?drawing.phases[phase+1].start:drawing.steps.length;
   const label=segment?drawing.phases[phase].title+'　':'';
-  $('range').textContent=label+(until===from+1?'第 '+until+' 步':'第 '+(from+1)+'–'+until+' 步');
-  const needs=new Map();
-  for(let i=from;i<until;i++){
-    const material=data.parts[drawing.steps[i][3]].material;
-    if(material)needs.set(material,(needs.get(material)||0)+1);
-  }
+  return {from,until,label:label+(until===from+1?'第 '+until+' 步':'第 '+(from+1)+'–'+until+' 步')};
+}
+function bill(){
+  const {from,until,label}=selectedRange();
+  $('range').textContent=label;
+  const needs=needsFor(drawing,from,until);
   const list=$('parts');list.replaceChildren();
   needs.forEach((qty,name)=>{
     const line=document.createElement('div'), n=document.createElement('b');
@@ -232,6 +342,72 @@ function bill(){
   if(needs.size===0)list.textContent='该范围没有需要放置的材料。请按步骤检查现场和另备物品。';
   for(const id of ['all','rest','segment'])$(id).setAttribute('aria-pressed',scope===id);
 }
+function coordinateWarning(){
+  if(!origin)return ['ox','oy','oz'].some(id=>$(id).value!=='' || $(id).validity.badInput)
+    ?'请填写三个整数。当前仍显示相对坐标。':'';
+  if([0,2].some(i=>!insideBorder(origin[i]+low[i]) || !insideBorder(origin[i]+high[i])))
+    return '图纸超出默认世界边界，请调整原点。';
+  const bottom=origin[1]+floor,top=origin[1]+ceiling;
+  if(bottom< -64 || top>319)return '图纸超出主世界和下界的默认高度范围。';
+  if(drawing.group==='下界交通' && (bottom<0 || top>=128)){
+    const warning='超出下界线路规划范围 Y 0–127。';
+    return warning+(drawing.id==='portal_hub'?'主世界门厅请按当地地形选址。':'请核对高度和服务器规则。');
+  }
+  return '';
+}
+function saveOptions(){
+  $('worldChoice').hidden=!origin;
+  $('saveNote').textContent=origin && $('includeWorld').checked
+    ?'文件将包含原点和世界坐标，请谨慎分享。'
+    :'按上方范围保存材料、相对坐标和施工步骤。';
+}
+$('includeWorld').onchange=saveOptions;
+function workList(){
+  const {from,until,label}=selectedRange();
+  const world=origin!==null && $('includeWorld').checked;
+  const point=([x,y,z])=>'X '+x+'  Y '+y+'  Z '+z;
+  const rows=['MC Guide　逐格清单　·　Java 版 1.21.1',drawing.name+'　·　'+label,
+    '图纸顺时针旋转 '+turns*90+'°　·　'+drawing.anchor[turns],
+    '相对坐标以图纸原点为零。X 向东增加，Y 向上增加，Z 向南增加。'];
+  if(world){
+    rows.push('原点　'+point(origin)+'　·　文件含世界坐标，请谨慎分享。');
+    const warning=coordinateWarning();
+    if(warning)rows.push('注意　'+warning);
+  }
+  if(drawing.id==='trade_hall')for(let i=0;i<3;i++)
+    rows.push('第 '+(i+1)+' 间　'+$('booth'+i).selectedOptions[0].text);
+  const needs=needsFor(drawing,from,until);
+  rows.push('','材料　·　按本次范围内的放置次数统计，含临时垫块，已有方块可以抵扣。');
+  for(const [name,n] of needs)rows.push('[ ] '+name+' × '+n);
+  if(!needs.size)rows.push('此范围无新增材料，仍需按步骤核查现场。');
+  rows.push('整份图纸　'+drawing.extras,'','施工　·　人工检查项请在游戏中操作和验收。');
+  let phase=-1,lastInfo=-1;
+  for(let i=from;i<until;i++){
+    const s=drawing.steps[i],info=data.instructions[s[4]];
+    if(s[5]!==phase){
+      phase=s[5];lastInfo=-1;
+      rows.push('','【'+(phase+1)+'　'+drawing.phases[phase].title+'】');
+    }
+    const kind=s[3]===T.CHECK?'现场确认':s[3]===T.AIR?'检查净空':'施工';
+    rows.push('[ ] 第 '+(i+1)+' 步　'+kind+'　'+info.title[turns]+'　相对 '+point(positions[i])
+      +(world?'　世界 '+point(axes(i)):''));
+    // Identical consecutive placements share the explanation. Always repeat it at a range boundary.
+    if(s[4]!==lastInfo){
+      for(const detail of [info.note[turns],info.placement[turns]])if(detail)rows.push('    '+detail);
+      lastInfo=s[4];
+    }
+  }
+  const filename='MC-Guide-'+drawing.id+'-r'+turns*90+'-'+(from+1)+'-'+until+(world?'-world':'')+'.txt';
+  return {filename,text:rows.join('\r\n')+'\r\n'};
+}
+$('saveList').onclick=()=>{
+  const {filename,text}=workList();
+  const file=new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'});
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(file);link.download=filename;
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
 function coordinates(){
   const labels=['X','Y','Z'];
   const box=$('position');
@@ -241,9 +417,8 @@ function coordinates(){
     tag.textContent=labels[k]+' '+n;
     box.append(tag);
   });
-  const out=origin && (origin[1]+floor< -64 || origin[1]+ceiling>319 ||
-    [0,2].some(i=>Math.max(Math.abs(origin[i]+low[i]),Math.abs(origin[i]+high[i]))>=30000000));
-  $('coordNote').textContent=out?'警告 · 已超出主世界默认范围，请更换原点。':'坐标只在当前页面计算，切换工程后清空。';
+  $('coordNote').textContent=coordinateWarning() || '坐标只在当前页面计算，切换工程后清空。';
+  saveOptions();
 }
 function navigate(n){
   step=clamp(Number.isFinite(n)?Math.floor(n):0,0,drawing.steps.length-1);
@@ -414,8 +589,8 @@ for(const id of ['all','rest','segment'])$(id).onclick=()=>{scope=id;bill()};
 function readOrigin(){
   const values=['ox','oy','oz'].map(id=>$(id).value.trim());
   origin=values.every(s=>s!==''&&Number.isSafeInteger(Number(s)))?values.map(Number):null;
+  $('includeWorld').checked=false;
   coordinates();
-  if(values.some(s=>s!=='')&&!origin)$('coordNote').textContent='请填写三个整数。当前仍显示相对坐标。';
   render();
 }
 $('clear').onclick=()=>{for(const i of ['ox','oy','oz'])$(i).value='';readOrigin()};
@@ -426,7 +601,151 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();navigate(step+(e.key==='ArrowRight'?1:-1));
   }
 });
-load('panic');
+function assignBooths(){
+  const base=data.drawings.find(d=>d.id==='trade_hall');
+  let i=0;
+  const steps=base.steps.map(s=>{
+    if(s[3]!==T.JOB)return s;
+    const role=data.counters[$('booth'+(i++)).value];
+    return role?[s[0],s[1],s[2],role.tile,role.instruction,s[5]]:s;
+  });
+  drawing={...base,steps};
+}
+for(let bay=0;bay<3;bay++){
+  const select=$('booth'+bay);
+  select.add(new Option('任选工位',''));
+  for(const j of data.jobs)select.add(new Option(j.name+' · '+j.station,j.id));
+  select.onchange=()=>{assignBooths();refresh()};
+}
+function portalCalc(){
+  const source=$('fromRealm').value==='surface';
+  const inputs=[$('portalX').valueAsNumber,$('portalZ').valueAsNumber];
+  const result=inputs.map(n=>source?Math.floor(n/8):n*8);
+  const text=inputs.some(x=>!Number.isSafeInteger(x))?'输入 X、Z 整数坐标':
+    [...inputs,...result].some(x=>!insideBorder(x))?'输入或候选点超出默认世界边界':
+    (source?'下界':'主世界')+'候选　X '+result[0]+'　Z '+result[1];
+  $('portalResult').textContent=text;
+}
+function quantities(element,items,multiplier=1){
+  for(const [k,v] of items){
+    const pair=document.createElement('span');
+    pair.textContent=k+' × '+v*multiplier;
+    element.append(pair);
+  }
+}
+function lineCalc(){
+  const blocks=$('blocks').valueAsNumber;
+  const plan=data.drawings.find(d=>d.id===$('lineType').value);
+  const valid=Number.isSafeInteger(blocks)&&blocks>=0&&blocks<=59999968;
+  const n=valid?Math.floor(blocks/16):0;
+  $('lineResult').textContent=valid?n+' 个整段 × 16 格　另有 '+blocks%16+' 格未计材料':'请填写默认世界范围内的非负整数';
+  $('lineBill').replaceChildren();
+  if(n)quantities($('lineBill'),needsFor(plan,0,plan.steps.length),n);
+  links(plan,valid && blocks%16===0 ? n : 0);
+}
+function links(line,n){
+  const ice=line.id==='ice_line', fork=ice||$('endKind').value==='fork';
+  $('endSetting').hidden=ice;
+  $('linkStart').textContent=(ice?'以首段蓝冰第一排中线为起点。':'以起点站停车轨下方的地板为起点。')+
+    '沿用上方的直线路面格数，每段 16 格。选好朝向后可单独打开任意一段。';
+  const result=$('linkResult'), pieces=$('pieces'), out=$('routeBill');
+  pieces.replaceChildren();out.textContent=$('branchOffsets').textContent='';
+  $('whichLine').max=Math.max(1,n);
+  const origin0=['baseX','baseY','baseZ'].map(k=>$(k).valueAsNumber);
+  const dir=Number($('outbound').value), index=$('whichLine').valueAsNumber;
+  if(!n){result.textContent='上方直线长度需为 16 的正整数倍。短接头请单独规划。';return}
+  if(!origin0.every(Number.isSafeInteger)){result.textContent='起点 X、Y、Z 均需填写整数。';return}
+  if(!Number.isInteger(index)||index<1||index>n){result.textContent='请选择第 1 至 '+n+' 段。';return}
+  const forward=ice?0:8, end=forward+16*n+(fork?5:7);
+  const station=data.drawings.find(p=>p.id==='rail_station');
+  const terminal=fork?data.drawings.find(p=>p.id===(ice?'ice_junction':'rail_switch')):station;
+  const at=(x,z)=>rotate(x,0,z,dir).map((v,i)=>v+origin0[i]);
+  const format=pos=>'X '+pos[0]+'　Y '+pos[1]+'　Z '+pos[2];
+  const start=ice?line:station, arrival=fork?dir:(dir+2)%4;
+  const between=(i)=>at(0,forward+16*(i-1));
+  function fits(plan,pos,turn){
+    return plan.steps.every(([x,y,z])=>rotate(x,y,z,turn).every((a,i)=>{
+      const value=pos[i]+a;
+      return i===1?value>=0 && value<128:insideBorder(value);
+    }));
+  }
+  if(!fits(start,origin0,dir)||!fits(terminal,at(0,end),arrival)||!fits(line,between(n),dir)){
+    result.textContent='超出线路规划范围，请检查 Y 0–127 和默认世界边界。';return;
+  }
+  result.textContent='直线 '+n+' 段　·　'+(fork?'起点与岔心':'两站停车轨')+'相距 '+end+' 格';
+  function link(title,plan,pos,rotation){
+    const b=document.createElement('button'),label=document.createElement('b');
+    label.textContent=title+'　·　朝'+'南西北东'[rotation];
+    b.append(label,format(pos));
+    b.onclick=()=>{
+      load(plan.id,true);
+      turns=rotation;origin=pos;
+      ['ox','oy','oz'].forEach((id,i)=>$(id).value=pos[i]);
+      $('origin').open=true;
+      changedGeometry();refresh();
+      $('heading').scrollIntoView({block:'start'});
+    };
+    pieces.append(b);
+  }
+  if(!ice)link('起点站',station,origin0,dir);
+  link('第 '+index+' 段',line,between(index),dir);
+  link(fork?(ice?'换向枢纽':'三向道岔'):'终点站',terminal,at(0,end),arrival);
+  if(fork)$('branchOffsets').textContent='两条支路的首格中心　'+[-6,6].map(dx=>
+    (dx<0?'西北东南':'东南西北')[dir]+'支 '+format(at(dx,end))).join('　／　');
+  const sum=new Map();
+  for(const [p,count] of [[station,ice?0:1],[line,n],[terminal,1]]){
+    if(count)for(const [name,v] of needsFor(p,0,p.steps.length))sum.set(name,(sum.get(name)||0)+v*count);
+  }
+  out.textContent='全线合计　';
+  quantities(out,sum);
+}
+function phrase(parent,label,value){
+  const p=document.createElement('p'),tag=document.createElement('strong');
+  tag.textContent=label;
+  p.append(tag,'　',value);parent.append(p);
+}
+function careerInfo(){
+  const job=data.jobs.find(j=>j.id===$('career').value),holder=$('careerInfo');
+  holder.replaceChildren();
+  phrase(holder,'工作台',job.station);
+  phrase(holder,'卖给他',job.buys);
+  phrase(holder,'向他买',job.sells);
+  phrase(holder,'建议',job.tip);
+}
+function checklist(id,entries,trial){
+  const target=$(id);target.replaceChildren();
+  entries.forEach((e,i)=>{
+    const row=document.createElement('details'),title=document.createElement('summary');
+    title.textContent=trial?(i+1)+'　'+e.action:e.symptom;
+    row.append(title);
+    phrase(row,trial?'做法':'先查',trial?e.how:e.action);
+    phrase(row,trial?'验收':'复核',trial?e.test:e.check);
+    row.open=i===0;target.append(row);
+  });
+}
+function routeTools(fromLink){
+  const project=data.routes.find(p=>p.id===drawing.id);
+  $('route').hidden=$('jump').hidden=!project;
+  if(!project)return;
+  const traffic=drawing.group==='下界交通';
+  $('connections').hidden=$('portalCalc').hidden=$('lineCalc').hidden=!traffic;
+  $('careers').hidden=traffic;
+  $('jump').textContent=traffic?'线路工具 ↓':'职业表 ↓';
+  if(traffic){
+    $('lineType').value=drawing.id.startsWith('ice_')?'ice_line':'rail_line';
+    if(!fromLink)$('endKind').value=drawing.id==='rail_switch'?'fork':'station';
+    portalCalc();lineCalc();
+  }else{
+    $('career').value=drawing.id==='librarian'?'librarian':'fletcher';careerInfo();
+  }
+  checklist('stages',project.stages,true);
+  checklist('faults',project.faults,false);
+}
+for(const j of data.jobs)$('career').append(new Option(j.name+' · '+j.station,j.id));
+for(const id of ['portalX','portalZ','fromRealm'])$(id).oninput=portalCalc;
+for(const id of ['blocks','lineType','baseX','baseY','baseZ','outbound','whichLine','endKind'])$(id).oninput=lineCalc;
+$('career').onchange=careerInfo;
+load(data.routes.some(p=>p.id===location.hash.slice(1))?location.hash.slice(1):'panic');
 let bounds='';
 new ResizeObserver(()=>{
   const next=board.clientWidth+'x'+board.clientHeight;

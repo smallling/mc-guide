@@ -1,4 +1,4 @@
-"""Replay all beta.5 evidence offline. Never start Minecraft or modify the recorded files."""
+"""Check the beta.6 player package separately from historical beta.5 survival and farm evidence."""
 import argparse
 import contextlib
 import hashlib
@@ -9,13 +9,16 @@ import tempfile
 from pathlib import Path
 
 import check_network
+import check_routes
 import production_report
 import recovery_report
 from check_production import read_trial
 
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.4.0-beta.5"
+VERSION = "0.4.0-beta.6"
+FARM_CORE = "mc-guide-0.4.0-beta.5.jar"
+FARM_PROJECTS = "mc-guide-projects-0.4.0-beta.5.jar"
 CORE = f"mc-guide-{VERSION}.jar"
 PROJECTS = f"mc-guide-projects-{VERSION}.jar"
 QUESTIONS = f"mc-guide-questions-{VERSION}.jar"
@@ -82,7 +85,7 @@ def verify_farms(data, network, candidate):
         label = sample["id"]
         row = records[label]
         check_trial(label, sample, row, profile(label))
-        require(row["jars"][CORE] == candidate and row["jars"][PROJECTS] == records["A"]["jars"][PROJECTS],
+        require(row["jars"][FARM_CORE] == candidate and row["jars"][FARM_PROJECTS] == records["A"]["jars"][FARM_PROJECTS],
                 f"{label}: different long-run build")
     used = {sample["sha256"] for sample in trials}
     days = sum(sample["days"] for sample in trials)
@@ -101,16 +104,16 @@ def verify_farms(data, network, candidate):
         check_trial(label, summary, record, dict(profile("A"), days=5))
         require(summary["sha256"] not in used, f"{label}: duplicate ledger")
         used.add(summary["sha256"])
-        require(record["jars"][PROJECTS] == network[PROJECTS], f"{label}: different projects add-on")
+        require(record["jars"][FARM_PROJECTS] == network[FARM_PROJECTS], f"{label}: different projects add-on")
         if label in ("Q", "S"):
-            require(record["jars"][CORE] == network[CORE], f"{label}: different core")
+            require(record["jars"][FARM_CORE] == network[FARM_CORE], f"{label}: different core")
     # The separate furnace placement test was rebuilt between Q and S. Compare the
     # actual production driver, its inner classes, the fixture and the player mods.
     trial_classes = records["Q"]["trial_classes"]
     require({"ProductionTrial.class", "PlanFixture.class"} <= trial_classes.keys()
             and trial_classes == records["S"]["trial_classes"], "Q and S used different production checks")
-    require(records["P"]["jars"][CORE] != network[CORE], "Expected P to use the earlier preview core")
-    print("PASS three separate five-day controls, Q and S match both network-tested farm JARs")
+    require(records["P"]["jars"][FARM_CORE] != network[FARM_CORE], "Expected P to use the earlier preview core")
+    print("PASS three separate five-day controls, Q and S match the two beta.5 farm JARs")
     files = verify_reports(data.parent / "docs", trials, recovery)
     print("PASS regenerated " + ", ".join(files))
 
@@ -126,17 +129,25 @@ def main():
             campaign["verify_bundled"](data / "campaign")
         launch = (data / "campaign/beta.5/blind-commitment.txt").read_text(encoding="utf-8").splitlines()
         print("PASS two different random campaigns, both dragon kills, credits and quiet returns")
+        print("Historical beta.5 network and farm results")
         network = check_network.verify_bundled(data / "network")
         verify_farms(data, network, launch[1].split()[0])
+        print("Beta.6 network and route results")
+        current = check_network.verify_bundled(data / "network/beta.6")
+        require({CORE, PROJECTS, QUESTIONS} <= current.keys(), "Missing beta.6 network trial")
+        atlas = None
         if args.build or not (ROOT / "build.gradle").is_file():
-            verify_players(ROOT, network, build=args.build)
+            verify_players(ROOT, current, build=args.build)
             print("PASS all three player JARs match the network records")
-            atlas = ROOT / ("build/generated/guide" if args.build else "docs") / "MC-Guide.html"
+            path = ROOT / ("build/generated/guide" if args.build else "docs") / "MC-Guide.html"
+            atlas = path.read_text(encoding="utf-8")
             supports = runpy.run_path(str(Path(__file__).with_name("check-supports.py")))
-            supports["verify"](atlas.read_text(encoding="utf-8"))
+            supports["verify"](atlas)
         else:
-            print("Source tree: historical recordings only. Add --build to check the local JARs and atlas.")
-    except (OSError, ValueError, KeyError, IndexError, TypeError, AssertionError) as error:
+            print("Source tree: recordings only. Add --build to check the local JARs and atlas.")
+        check_routes.verify(check_routes.bundled(), current, atlas)
+        print("PASS survival isolation, 120 builds, transit, village, handbook and field checks with/without questions")
+    except (OSError, ValueError, KeyError, IndexError, TypeError, StopIteration, AssertionError) as error:
         parser.error(str(error))
 
 

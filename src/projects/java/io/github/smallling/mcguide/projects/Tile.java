@@ -49,7 +49,31 @@ enum Tile {
     FARMLAND("farmland", "", "用锄头耕地"),
     WHEAT("wheat", "小麦种子", "播小麦种子"),
     RAIL("rail", "铁轨", "放普通铁轨"),
-    CANE("sugar_cane", "甘蔗", "种甘蔗");
+    CANE("sugar_cane", "甘蔗", "种甘蔗"),
+    OBSIDIAN("obsidian", "黑曜石", "放普通黑曜石"),
+    BLUE_ICE("blue_ice", "蓝冰", "铺蓝冰"),
+    GLOWSTONE("glowstone", "荧石", "嵌入荧石"),
+    TRACK("rail", "铁轨", "铺直轨", "沿"),
+    BOOST("powered_rail", "动力铁轨", "铺常亮动力铁轨", "沿"),
+    STOP("powered_rail", "动力铁轨", "铺制动动力铁轨", "沿"),
+    DETECTOR("detector_rail", "探测铁轨", "铺探测铁轨", "沿"),
+    JUNCTION("rail", "铁轨", "最后铺岔心", "干线来向"),
+    DELAY("repeater", "中继器", "中继器调到四档", "输出朝"),
+    GATE("oak_fence_gate", "橡木栅栏门", "关闭栅栏门", "通道向"),
+    JOB("cartography_table", "职业方块（任选）", "放选定的职业方块"),
+    FLETCHING("fletching_table", "制箭台", "放制箭台"),
+    COMPOSTER("composter", "堆肥桶", "放堆肥桶"),
+    STONECUTTER("stonecutter", "切石机", "放切石机"),
+    LECTERN("lectern", "讲台", "放空讲台", "书面朝"),
+    CARTOGRAPHY("cartography_table", "制图台", "放制图台"),
+    BREWING("brewing_stand", "酿造台", "放酿造台"),
+    BLAST("blast_furnace", "高炉", "放高炉"),
+    SMITHING("smithing_table", "锻造台", "放锻造台"),
+    GRINDSTONE("grindstone", "砂轮", "地面放砂轮"),
+    LOOM("loom", "织布机", "放织布机"),
+    BARREL("barrel", "木桶", "放木桶"),
+    SMOKER("smoker", "烟熏炉", "放烟熏炉"),
+    CAULDRON("cauldron", "炼药锅", "放空炼药锅");
 
     final String block, material, action;
     private final String arrow;
@@ -64,7 +88,8 @@ enum Tile {
 
     boolean directional() { return !arrow.isEmpty(); }
     String arrow() { return directional() ? arrow : "朝"; }
-    boolean inverted() { return this == REPEATER || this == COMPARE || this == SUBTRACT; }
+    boolean inverted() { return this == REPEATER || this == DELAY || this == COMPARE || this == SUBTRACT; }
+    boolean track() { return this == TRACK || this == BOOST || this == STOP || this == DETECTOR || this == JUNCTION; }
 
     String glyph() {
         return switch (this) {
@@ -92,6 +117,16 @@ enum Tile {
             case DIRT -> "土";
             case BUTTON, FLOOR_BUTTON -> "钮";
             case CRAFTER -> "合";
+            case OBSIDIAN -> "黑";
+            case BLUE_ICE -> "冰";
+            case TRACK -> "轨";
+            case BOOST -> "动";
+            case STOP -> "停";
+            case DETECTOR -> "探";
+            case JUNCTION -> "岔";
+            case DELAY -> "延";
+            case GATE -> "门";
+            case JOB -> "职";
             default -> material.substring(0, 1);
         };
     }

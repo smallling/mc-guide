@@ -1,5 +1,7 @@
 package io.github.smallling.mcguide.projects;
 
+import io.github.smallling.mcguide.projects.mixin.PredictionsAccess;
+import io.github.smallling.mcguide.projects.mixin.WorldUpdatesAccess;
 import net.minecraft.block.*;
 import net.minecraft.block.enums.*;
 import net.minecraft.client.MinecraftClient;
@@ -19,13 +21,14 @@ import static io.github.smallling.mcguide.projects.Blueprint.Pos;
 
 /** A bounded, client-side sight check of one requested position. Never searches adjacent chunks or containers. */
 final class BuildProbe {
-    enum State { HIDDEN, FAR, EMPTY, BLOCKED, ADJUST, FIT, MANUAL }
+    enum State { HIDDEN, FAR, EMPTY, BLOCKED, ADJUST, PENDING, FIT, MANUAL }
     record Reading(State state, String note) {
         boolean outlined() { return state != State.HIDDEN && state != State.FAR; }
         boolean problem() { return state == State.BLOCKED || state == State.ADJUST; }
     }
     static final Reading UNKNOWN = new Reading(State.HIDDEN, "换个角度看目标格");
     static final Reading MATCH = new Reading(State.FIT, "可见方块相符");
+    static final Reading PENDING = new Reading(State.PENDING, "等待服务器确认方块状态");
     private static final Reading EMPTY = new Reading(State.EMPTY, "等你放置");
     private static final Reading CHECK = new Reading(State.MANUAL, "现场确认后再继续");
     // Height samples for wire and top/bottom slabs. Side samples for signs, buttons and thin doors.
@@ -57,6 +60,11 @@ final class BuildProbe {
             boolean miss = hit.getType() == HitResult.Type.MISS;
             if (!miss && !hit.getBlockPos().equals(pos)) continue;
             if (cell.tile() == Tile.CHECK) return CHECK;
+            // A newly placed rail can look unpowered for a frame even on top of a redstone
+            // block. Only inspect the visible target, and wait for the vanilla acknowledgement.
+            var updates = ((WorldUpdatesAccess) mc.world).mcguideProjects$updates();
+            if (((PredictionsAccess) updates).mcguideProjects$predictions().containsKey(pos.asLong()))
+                return PENDING;
             var state = mc.world.getBlockState(pos);
             if (state.isAir()) return cell.tile() == Tile.AIR ? MATCH : EMPTY;
             if (!miss || state.getBlock() instanceof FluidBlock) return compare(mc.world, pos, state, cell, turns);
@@ -78,8 +86,54 @@ final class BuildProbe {
             case CARPET -> s.isIn(BlockTags.WOOL_CARPETS);
             case DIRT -> s.isOf(Blocks.DIRT) || s.isOf(Blocks.GRASS_BLOCK);
             case SLAB, TOP_SLAB -> s.getBlock() instanceof SlabBlock && !s.isBurnable();
+            case JOB -> job(s) != null;
             default -> Registries.BLOCK.getId(s.getBlock()).toString().equals("minecraft:" + tile.block);
         };
+    }
+
+    static TradeGuide.Job job(BlockState state) {
+        var id = Registries.BLOCK.getId(state.getBlock());
+        return id.getNamespace().equals("minecraft") ? TradeGuide.byBlock(id.getPath()) : null;
+    }
+
+    static String railName(RailShape shape) {
+        return switch (shape) {
+            case NORTH_SOUTH -> "南北直线";
+            case EAST_WEST -> "东西直线";
+            case SOUTH_EAST -> "南接东";
+            case SOUTH_WEST -> "南接西";
+            case NORTH_WEST -> "北接西";
+            case NORTH_EAST -> "北接东";
+            case ASCENDING_EAST -> "向东上坡";
+            case ASCENDING_WEST -> "向西上坡";
+            case ASCENDING_NORTH -> "向北上坡";
+            case ASCENDING_SOUTH -> "向南上坡";
+        };
+    }
+
+    static RailShape shape(BlockState state) {
+        return state.contains(Properties.RAIL_SHAPE) ? state.get(Properties.RAIL_SHAPE)
+                : state.get(Properties.STRAIGHT_RAIL_SHAPE);
+    }
+
+    private static Reading rail(BlockState state, Tile tile, Face facing) {
+        var shape = shape(state);
+        if (tile == Tile.JUNCTION) {
+            boolean connected = switch (shape) {
+                case SOUTH_EAST -> facing == Face.SOUTH || facing == Face.EAST;
+                case SOUTH_WEST -> facing == Face.SOUTH || facing == Face.WEST;
+                case NORTH_WEST -> facing == Face.NORTH || facing == Face.WEST;
+                case NORTH_EAST -> facing == Face.NORTH || facing == Face.EAST;
+                default -> false;
+            };
+            return connected ? MATCH : adjust("接好三臂，重铺岔心并切换拉杆");
+        }
+        boolean ns = facing == Face.NORTH || facing == Face.SOUTH;
+        if (shape != (ns ? RailShape.NORTH_SOUTH : RailShape.EAST_WEST))
+            return adjust("改成" + (ns ? "南北" : "东西") + "直轨，检查邻轨");
+        if (tile == Tile.BOOST && !state.get(Properties.POWERED)) return adjust("检查下方红石块，动力轨应常亮");
+        if (tile == Tile.STOP && state.get(Properties.POWERED)) return adjust("停车轨应熄灭，等脉冲结束再查");
+        return MATCH;
     }
 
     static Reading compare(BlockView world, BlockPos pos, BlockState s, BuildPlan.Cell cell, int turns) {
@@ -96,6 +150,12 @@ final class BuildProbe {
         }
         if (s.contains(Properties.WATERLOGGED) && s.get(Properties.WATERLOGGED)) return adjust("先排掉这里的水");
         Face facing = cell.direction(turns);
+        if (tile.track()) return rail(s, tile, facing);
+        if (tile == Tile.GATE) {
+            if (s.get(Properties.HORIZONTAL_FACING).getAxis() != Direction.valueOf(facing.name()).getAxis())
+                return adjust("栅栏门转九十度");
+            return s.get(Properties.OPEN) ? adjust("先关栅栏门") : MATCH;
+        }
         if (facing != null) {
             var wanted = Direction.valueOf(facing.name());
             if (tile.inverted()) wanted = wanted.getOpposite();
@@ -118,6 +178,8 @@ final class BuildProbe {
                     ? MATCH : adjust("检查床头和床尾");
             case DAY -> s.get(Properties.INVERTED) ? MATCH : adjust("切换到反转模式");
             case REPEATER -> s.get(Properties.DELAY) == 1 ? MATCH : adjust("中继器调回一档");
+            case DELAY -> s.get(Properties.DELAY) == 4 ? MATCH : adjust("右击中继器到四档");
+            case LECTERN -> s.get(Properties.HAS_BOOK) ? adjust("先取走讲台上的书") : MATCH;
             case COMPARE, SUBTRACT -> s.get(Properties.COMPARATOR_MODE) ==
                     (tile == Tile.COMPARE ? ComparatorMode.COMPARE : ComparatorMode.SUBTRACT)
                     ? MATCH : adjust(tile == Tile.COMPARE ? "切到比较模式" : "切到减法模式");

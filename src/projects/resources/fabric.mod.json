@@ -5,6 +5,9 @@
   "name": "MC Guide · Projects",
   "description": "自主选择的工程手册、建造检查与试机排错",
   "environment": "client",
+  "mixins": [
+    { "config": "mcguide-projects.client.mixins.json", "environment": "client" }
+  ],
   "entrypoints": {
     "client": [
       "io.github.smallling.mcguide.projects.ProjectsClient"

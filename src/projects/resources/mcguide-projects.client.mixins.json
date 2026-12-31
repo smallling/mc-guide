@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.smallling.mcguide.projects.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["WorldUpdatesAccess", "PredictionsAccess"]
+}

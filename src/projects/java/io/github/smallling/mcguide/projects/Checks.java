@@ -63,6 +63,8 @@ final class Checks {
     }
 
     static String dimension(Project p, boolean overworld, boolean ultrawarm) {
+        if (!overworld && p.village())
+            return p.id().equals("breeder") ? "请回主世界施工，异维度使用床有危险" : "这套村民工程按主世界设计";
         if (!overworld && p.iron()) return "请回主世界施工，异维度使用床有危险";
         if (!overworld && p.spawn()) return "此刷怪方案需要主世界环境";
         if (ultrawarm && (p.id().equals("cane") || p.id().equals("wheat")))
@@ -70,10 +72,16 @@ final class Checks {
         return "";
     }
 
+    static String site(Project p, boolean overworld, boolean nether, boolean ultrawarm) {
+        if (p.id().equals("portal_hub") && !overworld && !nether) return "地狱门只能在主世界与下界之间启用";
+        return dimension(p, overworld, ultrawarm);
+    }
+
     static String difficulty(Project p, boolean peaceful, boolean overworld) {
         String dimension = dimension(p, overworld, false);
         if (!dimension.isEmpty()) return dimension;
         if (!peaceful || !p.hostile()) return "";
+        if (p.clinic()) return "和平会移除僵尸村民，请勿接入患者";
         return p.id().equals("panic") ? "和平会移除僵尸，可选交流型" : "和平难度不能试产这些敌对生物";
     }
 }

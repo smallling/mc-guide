@@ -46,6 +46,10 @@ final class Tracking implements GuideOverlay {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null || mc.world == null || build == null && site.complete(project) && fault == null) return null;
         restriction = Checks.difficulty(project, obs.peaceful(), obs.overworld());
+        if (restriction.isEmpty() && (project.transport() || project.village())) {
+            restriction = Checks.site(project, obs.overworld(), mc.world.getRegistryKey().equals(net.minecraft.world.World.NETHER),
+                    mc.world.getDimension().ultrawarm());
+        }
         if (build != null) {
             hint = build.update(mc, project, restriction);
             if (build.reading.outlined()) marker = build.mark().index();
@@ -58,7 +62,7 @@ final class Tracking implements GuideOverlay {
             bill = survey.bill(SiteReader.stock(mc, obs));
         }
         if (!gathering) {
-            reading = SiteReader.focus(mc);
+            reading = project.transport() || project.village() ? RouteReader.focus(mc, project) : SiteReader.focus(mc);
             if (project.spawn()) measure(mc);
             if (project.iron()) {
                 int count = sleep.sample(site.origin, mc.world.getTime(), SiteReader.sleepingAdult(mc, site.origin));
@@ -99,6 +103,8 @@ final class Tracking implements GuideOverlay {
         String count = (site.phase + 1) + "/" + project.stages().size();
         if (!restriction.isEmpty()) return step("rules", restriction, "环境限制", project.summary(), stage.how(), stage.test());
         if (fault != null) return step("check", fault.action(), "排错", fault.symptom(), fault.check(), "排除故障后回到原步骤。");
+        if ((project.transport() || project.village()) && !reading.isEmpty())
+            return step("site", reading, count, stage.action(), stage.how(), stage.test());
         if (project.iron() && site.phase == 1 && site.origin != null)
             return step("sleep", slept, "近期观察", stage.action(), stage.how(), stage.test());
         if (project.smelter()) {

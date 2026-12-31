@@ -27,6 +27,8 @@ import java.util.function.Consumer;
 public final class NetworkTest implements ClientModInitializer {
     static final BlockPos HOME = new BlockPos(0, 85, 0);
     static final BlockPos CHEST = HOME.south(2);
+    // The host stands four blocks west. Leave the guest's entire sight line clear.
+    static final BlockPos BRAKE = HOME.east(4);
     static final BlockPos DEATH_PAD = HOME.east(32);
     static final BlockPos OTHER = HOME.west(2);
     static final BlockPos LEFT = HOME.north(2);

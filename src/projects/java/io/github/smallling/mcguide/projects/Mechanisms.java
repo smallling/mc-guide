@@ -216,20 +216,25 @@ final class Mechanisms {
         b.put(1, 1, 0, CHEST, null, "把箱子贴到投掷器的小孔前，确认上方可以开盖。");
         b.put(0, 1, -1, BUTTON, NORTH);
         b.check(0, 1, 0, "放 1 件圆石，按一次按钮", "先确认圆石进入接收箱，清空箱子。之后无需再按按钮。");
-        b.begin("读数与反馈", "第一个比较器读取库存。中继器把弱信号放大，第二个比较器必须切减法。");
-        b.put(0, 1, 1, COMPARE, SOUTH);
-        b.put(0, 1, 2, REPEATER, SOUTH);
-        b.put(0, 1, 3, SUBTRACT, SOUTH, "右键让前端小火把亮起。输出绕回侧面，形成高低交替。");
-        b.put(0, 1, 4, WIRE);
-        b.put(-1, 1, 4, WIRE);
-        b.put(-1, 1, 3, WIRE);
-        b.begin("脉冲回送", "线路多走几格，弱脉冲衰减为零。最后一个中继器对准投掷器。");
-        b.put(-2, 1, 4, WIRE);
-        for (int z = 4; z >= 0; z--) b.put(-3, 1, z, WIRE);
-        b.put(-2, 1, 0, WIRE);
-        b.put(-1, 1, 0, REPEATER, EAST);
+        dropperFeedback(b, 0, 1, 0, -1);
         b.check(0, 1, 0, "投入 3 件圆石，别按按钮", "看减法比较器和回送中继器交替亮灭。只投一次就停，先查减法模式、侧线和回路长度。");
         b.check(1, 1, 0, "确认收到 3 件且自动停机", "清空投掷器后，回路应完全熄灭。满箱会堵塞，先留出空间。");
+    }
+
+    /** Read a dropper and pulse until empty. Mirror the return wire for a pair of independent feeders. */
+    static void dropperFeedback(Builder b, int x, int y, int z, int side) {
+        b.begin("读数与反馈", "第一个比较器读取库存。中继器把弱信号放大，第二个比较器必须切减法。");
+        b.put(x, y, z + 1, COMPARE, SOUTH);
+        b.put(x, y, z + 2, REPEATER, SOUTH);
+        b.put(x, y, z + 3, SUBTRACT, SOUTH, "右键让前端小火把亮起。输出绕回侧面，形成高低交替。");
+        b.put(x, y, z + 4, WIRE);
+        b.put(x + side, y, z + 4, WIRE);
+        b.put(x + side, y, z + 3, WIRE);
+        b.begin("脉冲回送", "线路多走几格，弱脉冲衰减为零。最后一个中继器对准投掷器。");
+        b.put(x + 2 * side, y, z + 4, WIRE);
+        for (int i = 4; i >= 0; i--) b.put(x + 3 * side, y, z + i, WIRE);
+        b.put(x + 2 * side, y, z, WIRE);
+        b.put(x + side, y, z, REPEATER, side < 0 ? EAST : WEST);
     }
 
     private static void sorter(Builder b) {

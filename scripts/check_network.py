@@ -42,13 +42,15 @@ def capture(root):
     return result
 
 
-def tasks(addons):
+def tasks(addons, routes=False):
     first = ("ready iron missing restored eyes stored retrieved other-player placed creative survival "
              "death-pad death hide-coords show-coords leave")
     second = "ready adventure spectator survival nether trail-bend hide-coords show-coords return nether return "
     if addons:
         second += ("hide-coords show-coords tower-end tower-exit tower-limit tower-edge tower-near tower-far "
                    "tower-reverse stock-near stock-partial stock-full freed peaceful ")
+        if routes:
+            second += "brake-pad brake-feed brake-check brake-off "
     return [first.split(), (second + "leave").split(), "ready iron recover-drops recovered leave".split()]
 
 
@@ -65,7 +67,7 @@ def check_jars(host, guest, addons, local):
     require(all(re.fullmatch("[0-9a-f]{64}", digest) for digest in guest.values()), "invalid JAR hash")
 
 
-def check_host(lines, addons, local):
+def check_host(lines, addons, local, routes=False):
     worlds, visits, samples, corners = [], [[], [], []], [], []
     expected = {"eyes": 16, "stored": 0, "retrieved": 16, "other-player": 16, "placed": 14,
                 "death-pad": 14, "death": 0, "recover-drops": 0, "recovered": 14}
@@ -85,7 +87,7 @@ def check_host(lines, addons, local):
         if line.startswith("LOCAL "):
             (corners if " corner=" in line else samples).append(line)
     require(len(worlds) == 3 and worlds[0] == worlds[2] != worlds[1], "expected A, B, original A")
-    require(visits == tasks(addons), "missing or out-of-order server interactions")
+    require(visits == tasks(addons, routes), "missing or out-of-order server interactions")
     require(lines[-1:] == ["HOST PASS"], "host did not complete")
     expected_samples = []
     if local:
@@ -103,7 +105,34 @@ def check_host(lines, addons, local):
     return len(samples)
 
 
-def check_guest(lines, addons, delay):
+def check_routes(lines, index, names):
+    order = ["portal-memory", "village-tools", "village-track", "village-active", "village-stop",
+             "rail-track", "rail-start", "rail-active", "rail-stop", "resume-route-goal", "no-stale-site"]
+    if index == 1:
+        order += ["open-pair", "private-pair", "relative-site", "resume-personal-goal",
+                  "server-brake-pad", "aim-brake", "mark-brake", "server-brake-feed", "place-brake",
+                  "server-brake-check", "powered-brake", "server-brake-off", "unpowered-brake", "pause-brake",
+                  "resume-after-brake"]
+    require([name for name in names if name in order] == order, f"visit {index}: engineering action order")
+    # The test driver logs the current HUD immediately before the corresponding pass marker.
+    # Requiring the two returns to the personal goal catches a stale project after either pause.
+    expected = {"village-tools": "build.plan", "village-active": "work.librarian.stage",
+                "rail-track": "build.plan", "rail-active": "work.rail_switch.stage",
+                "resume-route-goal": "build.plan"}
+    if index == 1:
+        expected.update({"place-brake": "work.rail_station.block.73 铺制动动力铁轨",
+                         "powered-brake": "work.rail_station.block.73 停车轨应熄灭，等脉冲结束再查",
+                         "unpowered-brake": "work.rail_station.block.74 铺直轨",
+                         "resume-after-brake": "build.plan"})
+    for i, line in enumerate(lines):
+        if line.startswith(f"GUEST visit={index} "):
+            step = line.rsplit("pass=", 1)[-1]
+            if step in expected:
+                require(i > 0 and lines[i-1].startswith(f"HINT {index} {expected[step]} "),
+                        f"visit {index}: wrong HUD at {step}")
+
+
+def check_guest(lines, addons, delay, routes=False):
     probes = [[], [], []]
     tick = -1
     visit = 0
@@ -120,13 +149,15 @@ def check_guest(lines, addons, delay):
             probes[visit].append(match[3])
         require(int(match[1]) == visit, "guest visit mismatch")
     require(visit == 3 and lines[-1:] == [f"GUEST PASS projects={str(addons).lower()}"], "guest did not finish")
-    for index, (names, actions) in enumerate(zip(probes, tasks(addons))):
+    for index, (names, actions) in enumerate(zip(probes, tasks(addons, routes))):
         actual = [p for p in names if p.startswith(("send-", "server-"))]
         require(actual == [prefix + a for a in actions for prefix in ("send-", "server-")],
                 f"visit {index}: request or acknowledgment mismatch")
         required = ["tcp-pair", "default-preferences", "non-pausing-menu", "personal-goal"]
         if addons:
             required += ["project-isolation", "no-stale-site"]
+            if routes:
+                check_routes(lines, index, names)
         required += [["recipe-unknown", "recipe-restored", "eyes-recheck", "search-resumed",
                       "hide-death", "no-old-death"],
                      ["first-mark", "second-mark", "read-trail", "reduced-debug", "restored-debug", "no-old-trail"],
@@ -162,11 +193,12 @@ def verify(record, addons, local, delay):
     for role in (host, guest):
         events = [e for e in role["events"] if e.startswith("incoming delay")]
         require(events == ([f"incoming delay_ms={delay}"] * 3 if delay else []), "delay at each connection")
-    samples = check_host(host["events"], addons, local)
-    count, ack = check_guest(guest["events"], addons, delay)
+    expanded = "mc-guide-0.4.0-beta.5.jar" not in guest["mods"]
+    samples = check_host(host["events"], addons, local, expanded)
+    count, ack = check_guest(guest["events"], addons, delay, expanded)
     require(record["guest_stats_a"] == {"used_eyes": 2, "deaths": 1, "picked_up_eyes": 14},
             "guest vanilla statistics on original world A")
-    return dict(connections=3, host_checks=sum(map(len, tasks(addons))), guest_steps=count,
+    return dict(connections=3, host_checks=sum(map(len, tasks(addons, expanded))), guest_steps=count,
                 local_checks=samples, chest_ms=ack)
 
 
@@ -193,7 +225,11 @@ if __name__ == "__main__":
     if args.bundled:
         if args.directory or args.export:
             parser.error("--bundled uses its own recordings")
-        verify_bundled(Path(__file__).resolve().parents[1] / "test-data/network")
+        evidence = Path(__file__).resolve().parents[1] / "test-data/network"
+        print("Beta.5 network results")
+        verify_bundled(evidence)
+        print("Beta.6 network results")
+        verify_bundled(evidence / "beta.6")
     else:
         if not args.directory:
             parser.error("supply a loopback directory")

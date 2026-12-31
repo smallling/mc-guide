@@ -73,7 +73,8 @@ final class BuildRun {
         if (c.tile() == Tile.CHECK) {
             action = title + " · 详情确认";
             if (!restriction.isEmpty()) help = restriction + "。" + help;
-        } else if (reading.state() == State.ADJUST) action = reading.note() + " · " + target;
+        } else if (reading.state() == State.PENDING) action = "等待同步 · " + target;
+        else if (reading.state() == State.ADJUST) action = reading.note() + " · " + target;
         else if (reading.state() == State.BLOCKED) action = "核对占用 · " + title + "  " + target;
         else if (reading.state() == State.HIDDEN) action = "换视角 · " + title + "  " + target;
         else action = title + "  " + target;

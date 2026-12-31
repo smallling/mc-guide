@@ -1,0 +1,25 @@
+{
+  "mods": {
+    "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+    "mc-guide-0.4.0-beta.6.jar": "5ba44e441bf78c585390abbffa394addc853949e31aff523df5661eaadb9564b",
+    "mc-guide-0.4.0-beta.6-test.jar": "837098116a41948a567fdd4bf9b703f818348a5518570014b74eb910c959631d",
+    "mc-guide-projects-0.4.0-beta.6.jar": "752deeb43cc78b8209d2bd0d6a1133915829ad93705c24373cf2305ba6c46856",
+    "mc-guide-questions-0.4.0-beta.6.jar": "bf2401e8852a124a0ad2c1b21515a79d38aa88ab7d8959df974bfcffd70d6152"
+  },
+  "events": [
+    "FIELD build.plan 用方块标出小屋的四个角",
+    "FIELD work.rail_station.block.73 铺制动动力铁轨 · 沿南  0 81 0",
+    "FIELD pending work.rail_station.block.73",
+    "FIELD work.rail_station.block.73 停车轨应熄灭，等脉冲结束再查 · 0 81 0",
+    "FIELD work.rail_station.block.74 铺直轨 · 沿南  0 81 1",
+    "FIELD build.plan 用方块标出小屋的四个角",
+    "FIELD work.trade_hall.block.110 后门送入一人 · 详情确认",
+    "FIELD work.trade_hall.block.111 核对占用 · 放空讲台 · 书面朝南  12 81 1",
+    "FIELD work.trade_hall.block.111 转向 · 书面朝南 · 12 81 1",
+    "FIELD work.trade_hall.block.111 放空讲台 · 书面朝南  12 81 1",
+    "FIELD pending work.trade_hall.block.111",
+    "FIELD work.trade_hall.block.112 核实本人和报价 · 详情确认",
+    "FIELD build.plan 用方块标出小屋的四个角",
+    "FIELD PASS clicks=2 faults=3 manual=1 resumes=2"
+  ]
+}

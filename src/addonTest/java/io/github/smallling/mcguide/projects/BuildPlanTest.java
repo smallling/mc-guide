@@ -101,7 +101,7 @@ class BuildPlanTest {
     }
 
     @Test void everyProjectSupportsAllFourHeadingsAndSectionNavigation() {
-        assertEquals(17, catalog.size());
+        assertEquals(29, catalog.size());
         for (var p : catalog) {
             var plan = BuildPlan.create(p, false);
             assertFalse(plan.extras().isBlank());

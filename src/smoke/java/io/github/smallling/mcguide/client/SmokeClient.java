@@ -80,8 +80,16 @@ public final class SmokeClient implements ClientModInitializer {
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanAssembly");
         if (Boolean.getBoolean("mcguide.facing"))
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanFacing");
-        if (Boolean.getBoolean("mcguide.order"))
+        if (Boolean.getBoolean("mcguide.order") || Boolean.getBoolean("mcguide.routeorder"))
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanOrder");
+        if (Boolean.getBoolean("mcguide.transit"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanTransit");
+        if (Boolean.getBoolean("mcguide.village"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanVillage");
+        if (Boolean.getBoolean("mcguide.handbook"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanHandbook");
+        if (Boolean.getBoolean("mcguide.routefield"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanRouteField");
         if (Boolean.getBoolean("mcguide.soak")) soak = new SoakTest();
         if (Boolean.getBoolean("mcguide.extended")) addons = new AddonExercise();
         if (Boolean.getBoolean("mcguide.recovery")) recovery = new RecoveryExercise();
@@ -345,6 +353,14 @@ public final class SmokeClient implements ClientModInitializer {
             case 26, 135, 184, 505, 585 ->
                     KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_B, 0));
             case 34 -> click(mc, "自然刷怪塔");
+            case 36 -> {
+                click(mc, "目录");
+                click(mc, "下界交通");
+                click(mc, "地狱门与交通枢纽");
+                click(mc, "坐标工具");
+                click(mc, "线路用料");
+            }
+            case 39 -> click(mc, "返回工程");
             case 143 -> {
                 click(mc, "红石入门");
                 click(mc, "单炉自动熔炉");
@@ -354,6 +370,14 @@ public final class SmokeClient implements ClientModInitializer {
                 click(mc, "三村民恐慌型刷铁机");
                 click(mc, "排错");
             }
+            case 194 -> {
+                click(mc, "目录");
+                click(mc, "村民交易");
+                click(mc, "图书管理员与修补");
+                click(mc, "职业手册");
+                click(mc, "选书补货");
+            }
+            case 197 -> click(mc, "返回工程");
             case 513 -> {
                 click(mc, "生产与仓储");
                 click(mc, "漏斗分类仓库");

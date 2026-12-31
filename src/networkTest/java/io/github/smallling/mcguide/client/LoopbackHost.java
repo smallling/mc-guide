@@ -17,6 +17,7 @@ import net.minecraft.resource.DataConfiguration;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.state.property.Properties;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.WorldSavePath;
@@ -187,6 +188,9 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
                     && guest.getInventory().count(Items.BONE) == 4 * 64;
             case "retrieved" -> guest.getInventory().count(Items.ENDER_EYE) == 16;
             case "placed" -> filled(world, RIGHT);
+            case "brake-check" -> world.getBlockState(BRAKE.up()).isOf(Blocks.POWERED_RAIL)
+                    && world.getBlockState(BRAKE.up()).get(Properties.POWERED)
+                    && guest.getInventory().count(Items.POWERED_RAIL) == 0;
             case "recover-drops" -> !droppedEyes(world).isEmpty();
             default -> true;
         };
@@ -283,6 +287,19 @@ final class LoopbackHost implements Consumer<MinecraftClient> {
             }
             case "freed" -> require(processed, "Four stacks must reach the guest");
             case "peaceful" -> server.setDifficulty(Difficulty.PEACEFUL, true);
+            case "brake-pad" -> {
+                require(visit == 1 && world.getBlockState(BRAKE).isAir(), "Expected a clear site in B");
+                guest.teleport(world, BRAKE.getX() + .5, BRAKE.getY(), -2.5, 0, 28.4f);
+            }
+            case "brake-feed" -> {
+                give(guest, new ItemStack(Items.POWERED_RAIL));
+                for (int z = -3; z <= 2; z++)
+                    world.setBlockState(BRAKE.add(0, 0, z), Blocks.STONE_BRICKS.getDefaultState());
+                world.setBlockState(BRAKE, Blocks.REDSTONE_BLOCK.getDefaultState());
+                guest.teleport(world, BRAKE.getX() + .5, BRAKE.getY() + 1, -2.5, 0, 28.4f);
+            }
+            case "brake-check" -> require(processed, "Guest did not place the powered brake rail");
+            case "brake-off" -> world.setBlockState(BRAKE, Blocks.STONE_BRICKS.getDefaultState());
             case "leave" -> {
                 give(guest);
                 leaving = true;

@@ -90,7 +90,10 @@ final class ProjectScreen extends Screen {
             return;
         }
         row(5, 0, 28, "步骤", page == Page.GUIDE, () -> show(Page.GUIDE));
-        row(5, 1, 28, project.smelter() ? "分层图纸" : project.iron() || project.spawn() ? "现场" : "读数与图纸",
+        if (project.transport() || project.village()) {
+            row(5, 1, 28, project.transport() ? "坐标工具" : "职业手册", false,
+                    () -> client.setScreen(new RouteScreen(owner, this, project, number)));
+        } else row(5, 1, 28, project.smelter() ? "分层图纸" : project.iron() || project.spawn() ? "现场" : "读数与图纸",
                 page == Page.FIELD || page == Page.LAYOUT, () -> show(Page.FIELD));
         row(5, 2, 28, "备料", page == Page.STOCK, () -> show(Page.STOCK));
         row(5, 3, 28, "排错", page == Page.FAULTS || page == Page.FIX, () -> show(Page.FAULTS));
@@ -382,6 +385,7 @@ final class ProjectScreen extends Screen {
         if (!project.smelter() || active() == null || active().bill == null) {
             lines(ctx, project.summary(), 12, top + 10, w - 24, 3, WHITE);
             lines(ctx, project.smelter() ? "追踪后计算缺口。未定原点时按空地估算，设置后仅统计可见部件。" :
+                    project.transport() || project.village() ? "打开逐格建造的材料页可核对每种方块数量。另备实体、工具和试运行物资。" :
                     "按你的规模备料。水桶和工具可重复使用，已有成品无需重新合成。", 12, top + 53, w - 24, 3, MUTED);
             return;
         }
