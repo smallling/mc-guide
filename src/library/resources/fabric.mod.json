@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "mcguide_library",
+  "version": "1.0.0",
+  "name": "MC Guide blueprint exporter",
+  "environment": "client",
+  "entrypoints": { "client": ["io.github.smallling.mcguide.projects.BlueprintArchive"] },
+  "depends": { "mcguide_projects": "*" }
+}

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MC Guide · 工程工坊图鉴</title>
+<style>
+:root{color-scheme:light;--deep:#133931;--accent:#196553;--cream:#f7f6ed;--gold:#f9ce77;--paper:#fffef9;--text:#193b34;--muted:#567168;--rule:#d5dfd2;font:15px/1.65 system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:var(--text);background:var(--cream)}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}button{background:none;padding:0;border:0}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #e58d23;outline-offset:3px}body:has(dialog[open]){overflow:hidden}
+header{background:var(--deep);color:var(--cream);border-bottom:4px solid #72b493}header>div,main{width:min(1460px,91.5vw);margin:auto}
+nav,.row,.numbers,.actions,.tagline,footer,.lead,.tools{display:flex;align-items:center;gap:12px}
+nav{height:78px;justify-content:space-between}strong,.tab,button{font-weight:650}nav strong{font:750 18px system-ui;letter-spacing:-.04em}nav b{border-left:1px solid #ffffff44;padding-left:16px;margin-left:3px;letter-spacing:.06em}
+.tagline{color:#abd6c2;font-variant-numeric:tabular-nums;font-size:14px}.tagline span:first-child:before{content:"";background:#89dcb4;display:inline-block;width:8px;height:8px;margin:0 8px}
+h1{font:750 clamp(30px,3.35vw,55px)/1.22 system-ui,"Microsoft YaHei",sans-serif;letter-spacing:-.03em}
+.lead{padding:36px 0 28px;justify-content:space-between;align-items:end;flex-wrap:wrap}.lead p{margin:10px 0 0;color:var(--muted)}kbd{background:var(--paper);padding:2px 7px;font:650 14px ui-monospace,monospace;border:1px solid var(--rule);border-bottom-width:2px;border-radius:5px;color:var(--accent)}
+.solid,.minor,.tab,.choice{padding:8px 15px;border-radius:7px;font-size:14px;line-height:1.55}.solid{background:var(--gold);color:#352c17;border:1px solid #edbb5c}.solid:hover{background:#ffdc97}
+.minor{border:1px solid var(--rule);background:var(--paper)}.minor:hover:not(:disabled),.tab:hover:not([aria-pressed=true]),.choice:hover:not([aria-pressed=true]){background:#e8eee2;color:#183a33}
+.tools{padding:0 0 20px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;border-bottom:1px solid var(--rule)}
+#tabs,#photos{display:flex;flex-wrap:wrap;gap:5px}.tab,.choice{padding:8px 12px}.tab span{opacity:.76;margin-left:6px;font:12px ui-monospace,monospace}
+button[aria-pressed=true]{background:var(--deep);color:#fffdf7}
+.filters{display:flex;flex-wrap:wrap;gap:9px;flex:1;justify-content:end}
+input[type=search],select{background:var(--paper);border:1px solid #ccd7ca;border-radius:7px;padding:8px 12px;min-width:0;font-size:14px}
+input[type=search]{min-width:185px;max-width:280px;flex:1}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(315px,100%),1fr));gap:22px;margin-bottom:50px}
+#results{font-size:13px;font-weight:650;color:var(--muted);margin:14px 0}
+.card{background:var(--paper);display:flex;flex-direction:column;align-items:stretch;border:1px solid var(--rule);border-radius:13px;text-align:left;overflow:hidden;min-width:0;box-shadow:0 3px 0 #163c3108;transition:.18s}
+@media (prefers-reduced-motion:no-preference){.card:hover{transform:translateY(-3px);box-shadow:0 10px 21px #163c3115}}
+.card:hover{border-color:#80a294}.card img{width:100%;height:auto;display:block;aspect-ratio:1440/936;background:#dfe7d9;object-fit:contain}
+.cardBody{padding:15px 18px 17px;flex:1;display:flex;flex-direction:column}
+.card h2{font-size:20px;letter-spacing:.01em;margin:5px 0 1px}.card p{font-size:14px;line-height:1.6;font-weight:430;color:var(--muted);margin:2px 0 16px}
+.card .row,.actions,footer{justify-content:space-between}.numbers{font-variant-numeric:tabular-nums;font-size:13px;gap:8px;flex-wrap:wrap}
+.card .numbers{margin-top:auto;border-top:1px solid var(--rule);padding-top:12px}.num{margin-left:auto;color:var(--accent)}
+.small{font-size:12px;letter-spacing:.045em;color:var(--accent);font-weight:700}.counter{font:12px ui-monospace,monospace;color:var(--muted)}
+footer{padding:18px 0 42px;border-top:1px solid var(--rule);font-size:13px;color:var(--muted);flex-wrap:wrap}
+dialog{background:var(--paper);color:inherit;inset:0;border:none;border-radius:16px;width:min(1260px,95vw);max-height:94dvh;max-width:96vw;padding:0;box-shadow:0 18px 80px #041a1680}
+dialog::backdrop{background:#071d18c9}.actions{padding:13px 20px;background:var(--paper);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--rule)}
+.actions .row{gap:8px}.actions .minor{padding:6px 12px}.actions #exit{font-size:16px;min-width:44px}
+#detail{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);align-items:start}
+#left{padding:22px;border-right:1px solid var(--rule);background:#f6f6eb;min-height:100%}#left img{display:block;width:100%;height:auto;border-radius:9px;background:var(--deep)}
+#left p{line-height:1.8;margin:14px 0 5px}.choice{font-size:13px;margin-top:10px}#left kbd{margin-right:5px}
+#right{padding:20px 24px 26px}h2#title{font-size:26px;line-height:1.3;margin:7px 0 10px}#right h3,#left h3{font-size:16px;line-height:1.6;margin:18px 0 6px}
+#right p{color:var(--muted);font-size:14px}.strip{background:#e9f1e5;border-radius:7px;padding:9px 12px;margin:14px 0;line-height:1.65}
+#materials{margin:9px 0 12px;max-height:310px;overflow:auto;border-block:1px solid var(--rule);scrollbar-color:#a1b4a9 transparent}
+.mat{display:grid;grid-template-columns:22px 1fr auto;gap:7px;align-items:center;padding:9px 3px;font-size:14px;cursor:pointer}
+.mat+.mat{border-top:1px solid #e7eae0}.mat input{accent-color:var(--accent);width:16px;height:16px;margin:0}.mat:has(:checked) b{text-decoration:line-through;color:var(--muted)}
+.mat small{grid-column:2/-1;color:var(--muted);line-height:1.6}.mat span{font:600 13px ui-monospace,monospace}
+#right .numbers{color:var(--accent);border-bottom:1px solid var(--rule);padding:4px 0 12px}
+.fine{font-size:13px;color:var(--muted)}#section{max-width:66%}.plain{color:var(--accent);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+#right .row{justify-content:space-between;flex-wrap:wrap}#chapters button{width:100%;padding:8px;text-align:left;border-radius:6px;font-size:14px;margin:1px 0}
+#chapters button:hover:not([aria-pressed=true]){background:#eef3e9}
+@media (min-width:920px){#left>div{position:sticky;top:86px}}
+@media(max-width:930px){#detail{display:block}.filters{justify-content:start;flex-basis:100%}#right{padding:18px 20px}#left{padding:16px;border-right:0}#materials{max-height:none}}
+@media(max-width:600px){nav{height:64px}.tagline,nav b{display:none}.lead{padding:24px 0 19px}.lead p{font-size:14px}.tab{padding:8px}.actions{padding:10px}.actions #section{font-size:12px}#list{gap:16px}.filters select{flex:1}.filters input[type=search]{min-width:96%;max-width:none}.actions .minor{padding:6px 9px}.actions .row{gap:5px}#left{padding:11px}dialog{width:96vw}}
+#magnify{display:block;position:relative;width:100%;cursor:zoom-in}#magnify span{position:absolute;right:10px;top:10px;border-radius:5px;color:white;background:#0d2e24cc;padding:4px 9px;font-size:12px}
+#enlarged{width:96vw;max-width:1480px;background:#10201b}#picname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.actions .row{flex-shrink:0}
+#pan{overflow:auto;max-height:calc(94dvh - 66px);display:grid}#big{display:block;cursor:zoom-in;margin:auto;max-width:100%;max-height:calc(94dvh - 68px);width:auto;height:auto}#big.actual{max-height:none;max-width:none;cursor:zoom-out}
+@media(max-width:600px){#magnify span{font-size:10px;padding:2px 5px;top:5px;right:5px}#picname{font-size:13px}#enlarged .minor{font-size:12px}}
+</style>
+<header><div><nav><div class="row"><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><path fill="#fdd684" d="M20 1 39 11 20 21 1 11Z"/><path fill="#64b195" d="M1 14 18 23V40L1 31Z"/><path fill="#d8f0d9" d="M22 23 39 14V31L22 40Z"/><path d="m10 6 19 10v9" fill="none" stroke="#173c33" stroke-width="2"/></svg><strong>MC Guide</strong><b>工程工坊</b></div>
+<div class="tagline"><span>离线图鉴</span><span id="version"></span></div><button class="solid" id="how">工坊操作指南 ↗</button></nav></div></header>
+<main>
+<section class="lead"><div><h1>建筑与工程图鉴</h1><p>按 <kbd>J</kbd> 进工坊，选图试摆。点开下方图纸查看空间、用料和验收方法。</p></div><div class="small">JAVA 1.21.1　/　FABRIC</div></section>
+<section class="tools" aria-label="筛选图纸">
+<div id="tabs"></div><div class="filters"><input id="query" type="search" placeholder="搜索图纸、材料或用途" aria-label="搜索图纸、材料或用途"><select id="groups" aria-label="选择风格"></select>
+<select id="sort" aria-label="排序"><option value="index">工坊顺序</option><option value="blocks">方块从少到多</option><option value="width">占地从小到大</option><option value="height">高度从低到高</option></select></div></section>
+<div id="results" aria-live="polite"></div><div id="list"></div>
+<footer><span>图中为游戏内试摆画面。默认材质与尺寸，资源包会改变外观。</span><button class="plain" id="top">回到顶部 ↑</button></footer>
+</main>
+<dialog aria-labelledby="title" id="pop"><div class="actions"><b id="section"></b><div class="row"><button class="minor" id="prev" aria-label="上一项">←</button><button class="minor" id="next" aria-label="下一项">→</button><button class="minor" id="exit">关闭</button></div></div>
+<div id="detail"><div id="left"><div><button id="magnify" aria-label="放大图片" title="放大图片"><img id="zoom" alt=""><span>放大 ↗</span></button><div id="photos"></div><div id="notes"></div></div></div><div id="right"></div></div></dialog>
+<dialog id="enlarged" aria-label="查看大图">
+<div class="actions"><b id="picname"></b><div class="row"><button id="actual" class="minor">原图大小</button><button id="shrink" class="minor">关闭</button></div></div>
+<div id="pan"><img id="big" alt=""></div>
+</dialog>
+<script id="dataset" type="application/json">__WORKSHOP__</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), root=el("dataset"), data=JSON.parse(root.textContent);
+root.remove();
+const photos=data.photos, all=data.entries.map((e,i)=>({...e,order:i,kind:e.id.startsWith("base-")?"基地":e.id.startsWith("lesson-")?"红石实验":e.family==="构件"?"构件":"建筑"}));
+const chapters=[
+ ["workshop","从工坊进入","安装核心与工程包后进入生存模式。对准地基上表面按 J，先看建筑、基地或红石学院。只想沿原有工程施工时可继续按 B。"],
+ ["plan","标记原点","示例为中世纪的十字路酒馆。点标记原点，再用微调挪位置。镜像和旋转会改变朝向。开工前先查图纸尺寸和世界高度。"],
+ ["cut","查看剖面","点击看剖面，切换角度、俯视和层数。点缩略图里的目标块跳转到施工步骤。"],
+ ["projection-controls","调整投影","可以换材质、拼接、看功能范围、切换简图。点应用投影回到游戏，按 H 隐藏或恢复，用方括号切层。"],
+ ["night","对照光照","日景与夜景模拟图纸内的光照，不改变世界时间。外部光源、阴影和其他资源包会影响成品。"],
+ ["explode","拆开楼层看结构","分解图在相邻层之间多留一或两格。看清夹层后点开始施工，工坊会合回实际间距。"],
+ ["lesson","试验输入","选择红石学院内的一个实验。切换 A、B 或让输入自动循环，先预测输出，再动手搭建。"],
+ ["motion","看动态演示","按 K 暂停和播放。红色示意信号，蓝色示意物流。演示节奏已经放慢。以实际搭建后的输入与输出验收。"],
+ ["build","核对当前格","绿框提示建议站位，蓝框指向交互面。等服务器确认放置。支点不足时可按建议手动搭临时支架。"],
+ ["step-detail","看完整做法","按 G 查看当前格。进详细做法确认方块状态和操作说明。人工验收步骤需要自己测试，按 K 确认。"],
+ ["bill","备料与返回","切换总预算、当前层或余下步骤。点材料可查获取方法。开启补给追踪后，补齐物品会回到原步骤。"],
+ ["audit","定位现场差异","选择现场勘查，绕行至十格内。红框标出错格，金框标出缺块。按 K 切换问题，遮挡部分需换角度复查。"],
+ ["rate","测量净产量","瞄准收集箱按 J 绑定，关掉工坊，亲手打开该箱建立基线。保持加载，至少 30 秒后再打开。建议持续测十分钟以上。画面记录的是人工添加物品的计数试验。"]
+];
+const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
+function btn(title,fn,cls,active){
+ const e=make("button",title,cls);e.onclick=fn;
+ if(active!==undefined)e.setAttribute("aria-pressed",String(active));return e;
+}
+let kind="全部",cur=0,visible=all,guide=false,last=null;
+const pop=el("pop"),right=el("right"),notes=el("notes"),frames=el("photos"),hero=el("zoom");
+const seen=new Set(),family=el("groups"),search=el("query");
+const enlarged=el("enlarged"),big=el("big");
+function scale(native){
+ big.classList.toggle("actual",native);
+ el("actual").textContent=native?"适应屏幕":"原图大小";
+ const pan=el("pan");
+ pan.scrollTo((pan.scrollWidth-pan.clientWidth)/2,(pan.scrollHeight-pan.clientHeight)/2);
+}
+el("magnify").onclick=()=>{
+ big.src=hero.src;big.alt=hero.alt;
+ el("picname").textContent=hero.alt;
+ enlarged.showModal();scale(false);
+};
+el("actual").onclick=big.onclick=()=>scale(!big.classList.contains("actual"));
+el("shrink").onclick=()=>enlarged.close();
+el("version").textContent="v"+data.version;
+const metric=e=>e.width+" × "+e.depth+"  ·  高 "+e.height;
+const tags=e=>e.kind==="构件"?"建筑构件":e.kind==="基地"?e.family:e.kind+"  /  "+e.family;
+const listing=e=>e.kind==="基地"?"基地规划":e.kind==="红石实验"?"红石学院 → "+e.family:"建筑与构件 → "+e.family;
+function tabs(){
+ el("tabs").replaceChildren();
+ for(const label of ["全部","建筑","构件","基地","红石实验"]){
+  const b=btn(label,()=>{kind=label;tabs();display()},"tab",kind===label);
+  b.append(make("span",all.filter(e=>label==="全部"||e.kind===label).length));el("tabs").append(b);
+ }
+ family.replaceChildren(new Option("所有分组",""));
+ for(const group of new Set(all.filter(e=>kind==="全部"||e.kind===kind).map(e=>e.family)))family.append(new Option(group,group));
+ family.hidden=family.length<3;
+}
+function display(){
+ const q=search.value.trim().toLowerCase().split(/\s+/);
+ visible=all.filter(e=>{if(kind!=="全部"&&kind!==e.kind||family.value&&family.value!==e.family)return false;
+  let text=[e.title,e.family,e.kind,e.description,...e.zones,...e.supplies.flatMap(s=>[s.label,s.key])].join(" ").toLowerCase();
+  return q.every(k=>text.includes(k));
+ });
+ const mode=el("sort").value,weight=e=>mode==="width"?e.width*e.depth:mode==="index"?e.order:e[mode];
+ visible.sort((a,b)=>weight(a)-weight(b));
+ const list=el("list");list.replaceChildren();
+ el("results").textContent=visible.length===0?"没找到匹配的图纸。试试「灯笼」或「漏斗」。":"共 "+visible.length+" 张图纸";
+ if(!visible.length)list.append(btn("清除筛选",()=>{kind="全部";search.value="";tabs();display()},"minor"));
+ visible.forEach((e,i)=>{
+  const tile=btn("",()=>show(i,false),"card"), body=make("div",undefined,"cardBody"),top=make("div",undefined,"row"),bottom=make("div",undefined,"numbers");
+  const img=make("img");img.alt=e.title+"全息试摆";img.loading=i<4?"eager":"lazy";img.src=photos[e.id];
+  top.append(make("span",tags(e),"small"),make("span",String(e.order+1).padStart(2,"0")+" / "+all.length,"counter"));
+  bottom.append(make("span",metric(e)),make("span","· "+e.blocks.toLocaleString("zh-CN")+" 块"),make("span","查看 →","num"));
+  body.append(top,make("h2",e.title),make("p",e.description),bottom);tile.append(img,body);list.append(tile);
+ });
+}
+function show(index,tutorial){
+ guide=tutorial;cur=index;notes.replaceChildren();frames.replaceChildren();right.replaceChildren();
+ const size=guide?chapters.length:visible.length;
+ el("prev").disabled=cur===0;el("next").disabled=cur+1>=size;
+ el("section").textContent=(guide?"操作指南":"图纸详情")+"　"+(cur+1)+" / "+size;
+ if(guide){
+   const [key,title,desc]=chapters[cur];
+   hero.src=photos[key];hero.alt=title;notes.append(make("p",desc));
+   const heading=make("h2",title);heading.id="title";right.append(heading);
+   const jump=make("div");jump.id="chapters";
+   chapters.forEach(([k,t],n)=>jump.append(btn(String(n+1).padStart(2,"0")+"　"+t,()=>show(n,true),"",n===cur)));
+   right.append(jump);
+ }else{
+   const e=visible[cur], heading=make("h2",e.title);heading.id="title";
+   const strip=make("div",undefined,"numbers");strip.append(make("b",metric(e)),make("span",e.blocks+" 块"),make("span",e.steps+" 步"),make("span",e.components+" 元件"));
+   right.append(make("div",tags(e),"small"),heading,strip,make("p",e.description));
+   const views=[[e.id,"静态试摆"]];
+   if(e.observations.length)views.push([e.id+"-a","演示画面 1"],[e.id+"-b","演示画面 2"]);
+   function picture(i){hero.src=photos[views[i][0]];hero.alt=e.title+" · "+views[i][1];
+    [...frames.children].forEach((b,j)=>b.setAttribute("aria-pressed",String(j===i)));}
+   if(views.length>1)views.forEach((v,i)=>frames.append(btn(v[1],()=>picture(i),"choice",i===0)));
+   picture(0);
+   const route=make("p");route.append(make("kbd","J"),document.createTextNode(" → "+listing(e)+" → "+e.title));
+   notes.append(route,make("h3","动手验收"),make("p",e.check));
+   if(e.observations.length){
+    notes.append(make("h3","输入预测"));
+    const test=make("div",undefined,"strip");e.observations.forEach(o=>test.append(make("div",o)));notes.append(test,
+     make("p","表中列出起始拍的教学预测。两张演示图截取了不同位置或时刻，实际延时与产量请在游戏中验证。","fine"));
+   }
+   if(e.zones.length){notes.append(make("h3","基地分区"));const z=make("div",undefined,"strip");e.zones.forEach(t=>z.append(make("div",t)));notes.append(z)}
+   const bar=make("div",undefined,"row"),status=make("h3"),items=make("div");items.id="materials";
+   const token=s=>e.id+"#"+s.key;
+   const count=()=>{status.textContent="备料　"+e.supplies.filter(s=>seen.has(token(s))).length+" / "+e.supplies.length+" 类"};
+   count();bar.append(status,btn("清空勾选",()=>{e.supplies.forEach(s=>seen.delete(token(s)));items.querySelectorAll("input").forEach(i=>i.checked=false);count()},"plain"));
+   right.append(bar,items);
+   e.supplies.forEach(s=>{
+    const row=make("label",undefined,"mat"),input=make("input");input.type="checkbox";input.checked=seen.has(token(s));
+    input.onchange=()=>{if(input.checked)seen.add(token(s));else seen.delete(token(s));count()};
+    row.append(input,make("b",s.label),make("span","× "+s.count),make("small",s.hint));items.append(row);
+   });
+   right.append(make("p","按默认图纸的放置次数估算。工具、施工垫块、调试耗材和生物另备。勾选只在本次打开图鉴期间保留。","fine"));
+ }
+ if(!pop.open){last=document.activeElement;pop.showModal()}
+ pop.scrollTop=0;
+ if(!pop.contains(document.activeElement))el("exit").focus({preventScroll:true});
+}
+el("prev").onclick=()=>{if(cur>0)show(cur-1,guide)};
+el("next").onclick=()=>{if(cur+1<(guide?chapters.length:visible.length))show(cur+1,guide)};
+el("exit").onclick=()=>pop.close();
+pop.onclose=()=>{if(last)last.focus({preventScroll:true})};
+document.addEventListener("keydown",ev=>{if(!pop.open||enlarged.open||ev.altKey||ev.ctrlKey||ev.metaKey)return;if(ev.key==="ArrowLeft"||ev.key==="ArrowRight"){ev.preventDefault();el(ev.key==="ArrowLeft"?"prev":"next").click()}});
+el("top").onclick=()=>window.scrollTo(0,0);
+el("how").onclick=()=>show(0,true);
+search.oninput=family.onchange=el("sort").onchange=display;
+tabs();display();
+</script>
+</html>

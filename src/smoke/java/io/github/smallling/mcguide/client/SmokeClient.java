@@ -94,6 +94,18 @@ public final class SmokeClient implements ClientModInitializer {
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanVisit");
         if (Boolean.getBoolean("mcguide.overlays"))
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanOverlays");
+        if (Boolean.getBoolean("mcguide.structures"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("WorkshopStructures");
+        if (Boolean.getBoolean("mcguide.linewatch"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("WorkshopLineWatch");
+        if (Boolean.getBoolean("mcguide.survey"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("WorkshopField");
+        if (Boolean.getBoolean("mcguide.workshopui"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("WorkshopVisit");
+        if (Boolean.getBoolean("mcguide.gallery3") || Boolean.getBoolean("mcguide.motion"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("WorkshopGallery");
+        if (Boolean.getBoolean("mcguide.workshop"))
+            planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanWorkshop");
         if (Boolean.getBoolean("mcguide.projection"))
             planTest = (java.util.function.Consumer<MinecraftClient>) PlanHook.load("PlanProjection");
         if (Boolean.getBoolean("mcguide.homefield"))
@@ -139,10 +151,10 @@ public final class SmokeClient implements ClientModInitializer {
             if (!(mc.currentScreen instanceof TitleScreen) || mc.getOverlay() != null) return;
             launched = true;
             mc.options.pauseOnLostFocus = false;
-            mc.options.getViewDistance().setValue(Boolean.getBoolean("mcguide.homes") || Boolean.getBoolean("mcguide.overlays") ? 6 : production ? 5 : 3);
+            mc.options.getViewDistance().setValue(Boolean.getBoolean("mcguide.homes") || Boolean.getBoolean("mcguide.overlays") || Boolean.getBoolean("mcguide.gallery3") ? 6 : production ? 5 : 3);
             mc.options.getSimulationDistance().setValue(production ? 6 : 5);
             mc.options.getMaxFps().setValue(production ? 10 : 30);
-            mc.options.getGuiScale().setValue(2);
+            mc.options.getGuiScale().setValue(Boolean.getBoolean("mcguide.compact") ? 3 : 2);
             mc.onResolutionChanged();
             if (copy != null || visit) {
                 mc.createIntegratedServerLoader().start(visit ? "SongwanVillage" : copy, () -> {
@@ -369,6 +381,33 @@ public final class SmokeClient implements ClientModInitializer {
             case 26, 135, 184, 505, 585 ->
                     KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_B, 0));
             case 34 -> click(mc, "自然刷怪塔");
+            case 80 -> KeyBinding.onKeyPressed(InputUtil.fromKeyCode(GLFW.GLFW_KEY_J, 0));
+            case 87 -> {
+                click(mc, "建筑与构件 · 36 图");
+                click(mc, "屋顶生成器");
+                click(mc, "飞檐");
+                click(mc, "宽度 + 2");
+                click(mc, "进深 + 2");
+                click(mc, "查看图纸");
+                click(mc, "看剖面");
+            }
+            case 92 -> {
+                click(mc, "主页");
+                click(mc, "基地规划");
+                click(mc, "综合工业区");
+                click(mc, "基地分区");
+                click(mc, "额外间距 0");
+                click(mc, "备料");
+                click(mc, "只看缺口");
+            }
+            case 98 -> {
+                click(mc, "主页");
+                click(mc, "红石学院");
+                click(mc, "从第一课开始");
+                click(mc, "A  关");
+                click(mc, "关闭");
+                System.out.println("MCGUIDE BROWSE workshop");
+            }
             case 36 -> {
                 click(mc, "目录");
                 click(mc, "下界交通");

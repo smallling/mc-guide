@@ -64,6 +64,8 @@ class RecordingTest(unittest.TestCase):
             projects = root / "optional" / PROJECTS
             for entry, reason in [("assets/minecraft/textures/block/test.png", "game resources"),
                                   ("net/minecraft/A.class", "game resources"),
+                                  ("app/WorkshopLineWatch.class", "test classes"),
+                                  ("app/BlueprintArchive.class", "test classes"),
                                   ("app/PlanOverlays$Scene.class", "test classes")]:
                 with self.subTest(entry=entry):
                     with ZipFile(projects, "w") as jar:

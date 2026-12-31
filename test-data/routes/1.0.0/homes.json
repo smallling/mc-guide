@@ -1,0 +1,25 @@
+{
+  "mods": {
+    "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+    "mc-guide-1.0.0.jar": "8a8e8e6af9accffc2132cbc430fab4b85802a279f9f99c83abbf753959178f88",
+    "mc-guide-1.0.0-test.jar": "7e754da7df272415ce05757ec6548f6c80bc55319c073a3726b0ef44108ce7a7",
+    "mc-guide-projects-1.0.0.jar": "8938b80b462bb949a5bf1f24402eea9e70ff07832c9c9b4135386c19b5a5678b",
+    "mc-guide-questions-1.0.0.jar": "f38482f68aefce77165fa48b6dd23b2a28a2387f43da572ea5c2ce7dcef9b8a2"
+  },
+  "events": [
+    "HOME cottage doors=5 chest=27 bedSide=1 smoke=1",
+    "HOME glasshouse hydrated=24 mature=24 minBlockLight=9",
+    "HOME windmill accessible=16 slots=432",
+    "HOME library active=15 level=30",
+    "HOME boathouse water=80 lanes=3 boatMoves=192",
+    "HOME lighthouse climbable=15 exits=2 lamp=15",
+    "HOME captured cottage",
+    "HOME captured glasshouse",
+    "HOME captured windmill",
+    "HOME captured boathouse",
+    "HOME captured library",
+    "HOME captured lighthouse",
+    "HOME visit survival=1 mature=1 slots=27 level=30 spent=0 resumes=3",
+    "HOMES PASS builds=6 hydrated=24 slots=432 power=30 lanes=3 ladder=15"
+  ]
+}

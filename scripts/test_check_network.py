@@ -14,6 +14,15 @@ def sample(name):
 
 
 class NetworkTest(unittest.TestCase):
+    def test_workshop_isolation_and_privacy_on_each_install(self):
+        for run in ("addons", "long-delay", "both"):
+            for marker in ("workshop-return", "workshop-clean", "workshop-preview", "workshop-hud", "workshop-private"):
+                record = json.loads((DATA / "1.0.0" / (run + ".json")).read_text(encoding="utf-8"))
+                events = record["guest"]["events"]
+                events.remove(next(event for event in events if event.endswith("pass=" + marker)))
+                with self.assertRaises(ValueError):
+                    verify(record, *RUNS[run])
+
     def test_each_guest_handbook_must_keep_running_online(self):
         for run in ("core", "addons"):
             for marker in ("", "before=480 after=480 ticks=13", "before=480 after=481 ticks=1"):

@@ -5,6 +5,44 @@ import check_routes as routes
 
 
 class RouteTrialTest(unittest.TestCase):
+    def test_historical_materials_are_not_workshop_evidence(self):
+        old = routes.bundled(routes.PREVIOUS / "beta.9", version="0.4.0-beta.9")
+        routes.verify(old, version="0.4.0-beta.9")
+        with self.assertRaises(ValueError):
+            routes.verify(old)
+
+    def test_workshop_requires_all_steps_and_distinct_visible_scenes(self):
+        for case in ("workshop", "survey", "workshopui", "workshopkit", "structures", "gallery3", "motion", "linewatch"):
+            records = routes.bundled()
+            records[case]["events"].pop(0)
+            with self.assertRaises(ValueError):
+                routes.verify(records)
+        for case in ("gallery3", "motion"):
+            for duplicate in (True, False):
+                records = routes.bundled()
+                events = records[case]["events"]
+                events[0] = events[1] if duplicate else events[0].split("visible=")[0] + "visible=0"
+                with self.assertRaises(ValueError):
+                    routes.verify(records)
+
+    def test_manual_close_and_resume_are_required(self):
+        for old, bad in [("accepted=manual", "accepted=auto"), ("restored=1", "restored=0")]:
+            records = routes.bundled()
+            rows = records["survey"]["events"]
+            self.assertIn(old, rows[-2])
+            rows[-2] = rows[-2].replace(old, bad)
+            with self.assertRaisesRegex(ValueError, "Workshop survey"):
+                routes.verify(records)
+
+    def test_production_needs_server_and_meter_agreement(self):
+        for key, change in [("minute=4", "minute=3"), ("gaps=0", "gaps=1"), ("rate=", "rate=99"),
+                            ("net=", "net=99"), ("samples=", "samples=0 "), ("ms=", "ms=0 ")]:
+            rows = list(routes.bundled()["linewatch"]["events"])
+            n = next(i for i, row in enumerate(rows) if key in row)
+            rows[n] = rows[n].replace(key, change)
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                routes.check_linewatch(rows)
+
     def test_historical_batch_is_independent_of_the_new_pack(self):
         previous = routes.bundled(routes.PREVIOUS, version="0.4.0-beta.6")
         routes.verify(previous, version="0.4.0-beta.6")

@@ -128,6 +128,11 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
                 c instanceof PressableWidget btn && btn.active && btn.getMessage().getString().equals(label));
     }
 
+    private boolean hasPistonBookmark() {
+        return mc.currentScreen!=null && mc.currentScreen.children().stream().anyMatch(c ->
+                c instanceof PressableWidget b && b.getMessage().getString().startsWith("活塞的推与拉"));
+    }
+
     private void click(String... labels) {
         for (String label : labels) button(label).onPress();
     }
@@ -692,6 +697,31 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
         after("projection-pause", 10, () -> click("暂停追踪"));
         after("projection-return", 18, () -> {
             expect("build.plan");
+            press(GLFW.GLFW_KEY_J);
+        });
+        after("workshop-clean", 12, () -> {
+            require(!active("继续施工") && !active("当前任务"), "Stale workshop overlay");
+            click("施工记录");
+            require(!hasPistonBookmark(), "Workshop bookmark leaked between servers");
+            click("回到主页", "红石学院", "第 3 级  活塞与黏性", "活塞的推与拉", "原理演示");
+        });
+        after("workshop-preview", 20, () -> {
+            require(expect("projects.workshop").title().contains("试摆"), "Missing workshop preview");
+            save("workshop");
+            guide();
+        });
+        after("workshop-apply", 10, () -> click("开始施工"));
+        after("workshop-hud", 18, () -> {
+            require(expect("projects.workshop").title().contains("施工"), "Missing workshop construction");
+            guide();
+        });
+        after("workshop-pause", 10, () -> {
+            click("暂停", "主页", "施工记录");
+            require(hasPistonBookmark(), "Workshop lost the connection's bookmark");
+            click("关闭");
+        });
+        after("workshop-return", 14, () -> {
+            expect("build.plan");
             press(GLFW.GLFW_KEY_B);
         });
         after("no-stale-site", 12, () -> {
@@ -721,6 +751,15 @@ final class RemoteChecks implements Consumer<MinecraftClient> {
                 require(hint.action().contains("相对 0 1 0") && hint.title().contains("跟随 Y1"),
                         "Wrong layer or absolute target under reduced debug");
                 save("relative-block");
+                press(GLFW.GLFW_KEY_J);
+            });
+            after("workshop-private", 12, () -> {
+                click("本地图纸");
+                require(!active("记录角 A") && !active("记录角 B"), "Corner capture under reduced debug");
+                click("主页", "传送门配对");
+                require(!active("记录脚下这一端"), "Workshop coordinates still active");
+                save("workshop-private");
+                click("关闭");
             });
             server("show-coords");
             when("absolute-block", () -> !mc.hasReducedDebugInfo(), 12, () -> {

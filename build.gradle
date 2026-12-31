@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'io.github.smallling'
-version = '0.4.0-beta.9'
+version = '1.0.0'
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -68,9 +68,11 @@ def addonBundle = tasks.register('buildAddons') {
     description = 'Assemble and test the optional client add-ons.'
 }
 // Loom adds every registered source set to the remapper. Keep the default project independent.
-def includeAddons = project.hasProperty('addons') || project.hasProperty('guideAddons') ||
+def includeBlueprintLibrary = project.hasProperty('guideLibrary') ||
+        gradle.startParameter.taskNames.any { it.tokenize(':').last() == 'runBlueprintLibrary' }
+def includeAddons = includeBlueprintLibrary || project.hasProperty('addons') || project.hasProperty('guideAddons') ||
         gradle.startParameter.taskNames.any { it.tokenize(':').last() in [
-                'buildAddons', 'playtestZip', 'exportPlans', 'exportSample', 'addonTest', 'remapProjectsJar', 'remapQuestionsJar',
+                'buildAddons', 'playtestZip', 'exportPlans', 'exportSample', 'exportWorkshop', 'addonTest', 'remapProjectsJar', 'remapQuestionsJar',
                 'compileProjectsJava', 'compileQuestionsJava', 'compileAddonTestJava'
         ] }
 if (includeAddons) {
@@ -141,6 +143,24 @@ if (includeAddons) {
         outputs.files atlas, homeAtlas
         args file('scripts/atlas.html').absolutePath, atlas.get().asFile.absolutePath
     }
+    // This optional edition uses screenshots from the tester's isolated clients.
+    // Never package an arbitrary game directory, logs or content from an older build.
+    def workshopAtlas
+    if (project.hasProperty('guideWorkshopDir')) {
+        def batch = file(project.property('guideWorkshopDir'))
+        def destination = layout.buildDirectory.file('generated/workshop/MC-Guide-Workshop.html')
+        workshopAtlas = tasks.register('exportWorkshop', Exec) {
+            group = 'documentation'
+            description = 'Verify the workshop trials against the current JARs and assemble the offline field guide.'
+            dependsOn 'remapJar', 'remapProjectsJar', 'remapQuestionsJar'
+            if (project.hasProperty('guideSmoke')) dependsOn 'remapGuideTestJar'
+            outputs.file(destination)
+            outputs.upToDateWhen { false }
+            commandLine providers.gradleProperty('guidePython').getOrElse('python3'), '-B', 'scripts/export_workshop.py',
+                    new File(batch, 'gallery3/guide-smoke'), new File(batch, 'motion/guide-smoke'),
+                    new File(batch, 'workshopui/guide-smoke'), '--out', destination.get().asFile
+        }
+    }
     // Select the outputs of these exact tasks, never every file left in build/libs after upgrades.
     tasks.register('playtestZip', Zip) {
         group = 'distribution'
@@ -161,6 +181,7 @@ if (includeAddons) {
         from('README.md', 'CHANGELOG.md', 'INSTALL.txt')
         from('docs') { into 'docs' }
         from(exportPlans) { into 'docs' }
+        if (workshopAtlas != null) from(workshopAtlas) { into 'docs' }
         if (project.hasProperty('guideReport')) {
             dependsOn productionReport, recoveryReport
             from(reportDir) {
@@ -173,11 +194,11 @@ if (includeAddons) {
             into 'test-data/campaign'
         }
         from('test-data/network') {
-            include '*.json', 'beta.6/*.json', 'beta.7/*.json', 'beta.8/*.json', 'beta.9/*.json'
+            include '*.json', 'beta.6/*.json', 'beta.7/*.json', 'beta.8/*.json', 'beta.9/*.json', '1.0.0/*.json'
             into 'test-data/network'
         }
         from('test-data/routes') {
-            include '*.json', 'beta.7/*.json', 'beta.8/*.json', 'beta.9/*.json'
+            include '*.json', 'beta.7/*.json', 'beta.8/*.json', 'beta.9/*.json', '1.0.0/*.json'
             into 'test-data/routes'
         }
         from('test-data/production') {
@@ -194,7 +215,7 @@ if (includeAddons) {
         }
         from('scripts') {
             include 'check-campaign.py', 'test_check_campaign.py', 'check_network.py', 'test_check_network.py',
-                    'check_routes.py', 'test_check_routes.py',
+                    'check_routes.py', 'test_check_routes.py', 'check_workshop.py',
                     'check_recordings.py', 'test_check_recordings.py', 'check-supports.py', 'test_check_supports.py',
                     'check_production.py', 'test_check_production.py',
                     'check_restart.py', 'test_check_restart.py', 'production_report.py', 'production.html',
@@ -204,19 +225,50 @@ if (includeAddons) {
     }
 }
 
+// Standalone archive tool. Use the actual client registry and the same interchange code
+// as the player. No save, account data, test world or client mod is part of the archive.
+if (includeBlueprintLibrary) {
+    sourceSets {
+        library {
+            compileClasspath += main.output + main.compileClasspath + projects.output
+            runtimeClasspath += main.output + main.runtimeClasspath + projects.output
+        }
+    }
+    def outputZip = layout.buildDirectory.file("distributions/mc-guide-${modVersion}-blueprints.zip")
+    loom {
+        mods {
+            mcguide { sourceSet sourceSets.main }
+            mcguide_projects { sourceSet sourceSets.projects }
+            mcguide_library { sourceSet sourceSets.library }
+        }
+        runs {
+            blueprintLibrary {
+                client()
+                source sourceSets.library
+                runDir 'build/blueprint-export'
+                vmArg "-Dmcguide.exportArchive=${outputZip.get().asFile.absolutePath}"
+                vmArg "-Xmx2G"
+                programArgs "--username", "GuideBuilder", "--width", "640", "--height", "480"
+            }
+        }
+    }
+}
+
 // Opt-in integrated client test. Its initializer is never included in remapJar.
 if (project.hasProperty('guideSmoke')) {
     def modes = ['Soak', 'Recovery', 'Redstone', 'Iron', 'Mobs', 'Rejoin', 'Uninstall', 'Browse',
                  'Idle', 'Campaign', 'RandomCampaign', 'Placements', 'Production', 'Builds', 'Blueprints', 'Harvest',
                  'Assembly', 'Facing', 'Order', 'RouteOrder', 'Transit', 'Village', 'Handbook', 'RouteField',
-                 'HomeOrder', 'Homes', 'HomeField', 'Projection', 'Overlays']
+                 'HomeOrder', 'Homes', 'HomeField', 'Projection', 'Overlays',
+                      'Workshop', 'WorkshopUI', 'Survey', 'Structures', 'Motion', 'Gallery3', 'LineWatch']
             .findAll { project.hasProperty("guide${it}") }
     if (modes.size() > 1) throw new GradleException('Run one smoke scenario at a time.')
     def withAddons = project.hasProperty('guideAddons')
     def scenario = modes ? modes.first().toLowerCase(Locale.ROOT) : withAddons ? 'extended' : 'default'
     if ((scenario in ['browse', 'idle', 'production', 'builds', 'blueprints', 'harvest', 'assembly', 'facing',
                       'order', 'routeorder', 'transit', 'village', 'handbook', 'routefield',
-                      'homeorder', 'homes', 'homefield', 'projection', 'overlays']) && !withAddons)
+                      'homeorder', 'homes', 'homefield', 'projection', 'overlays',
+                      'workshop', 'workshopui', 'survey', 'structures', 'motion', 'gallery3', 'linewatch']) && !withAddons)
         throw new GradleException('Use -PguideAddons for this scenario.')
     if (scenario == 'uninstall' && withAddons)
         throw new GradleException('Run the uninstall scenario without -PguideAddons.')

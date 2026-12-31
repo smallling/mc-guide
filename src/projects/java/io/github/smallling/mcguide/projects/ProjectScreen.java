@@ -82,7 +82,10 @@ final class ProjectScreen extends Screen {
         setFocused(null);
         page = target;
         button(w - 44, 6, 34, 16, "关闭", false, this::close);
-        if (page == Page.LIST) { directory(); return; }
+        if (page == Page.LIST) {
+            button(w - 114,6,66,16,"工程工坊",false,() -> owner.workshop(client).open(this,false));
+            directory(); return;
+        }
         button(w - 82, 6, 34, 16, "目录", false, () -> { note = ""; show(Page.LIST); });
         if (page == Page.MOVE) {
             row(2, 0, h - 28, "保留原工地", true, () -> show(Page.FIELD));
@@ -313,7 +316,7 @@ final class ProjectScreen extends Screen {
         text(ctx, heading, 27, 11, w - 180, GREEN);
         String status = page == Page.LIST ? owner.book.status() : active() == null ?
                 site.complete(project) ? "已记录全部步骤" : "浏览中" : "追踪中";
-        right(ctx, status, page == Page.LIST ? w - 53 : w - 90, 11, MUTED);
+        right(ctx, status, page == Page.LIST ? w - 120 : w - 90, 11, MUTED);
         switch (page) {
             case LIST -> {
                 if (!wrapGroups()) text(ctx, "选择要解决的问题 · 悬停查看用途", 12, 51, w - 24, MUTED);

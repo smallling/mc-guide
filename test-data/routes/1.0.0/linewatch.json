@@ -1,0 +1,24 @@
+{
+  "mods": {
+    "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+    "mc-guide-1.0.0.jar": "8a8e8e6af9accffc2132cbc430fab4b85802a279f9f99c83abbf753959178f88",
+    "mc-guide-1.0.0-test.jar": "7e754da7df272415ce05757ec6548f6c80bc55319c073a3726b0ef44108ce7a7",
+    "mc-guide-projects-1.0.0.jar": "8938b80b462bb949a5bf1f24402eea9e70ff07832c9c9b4135386c19b5a5678b",
+    "mc-guide-questions-1.0.0.jar": "f38482f68aefce77165fa48b6dd23b2a28a2387f43da572ea5c2ce7dcef9b8a2"
+  },
+  "events": [
+    "LINEWATCH slept=3 filter=41 warehouse=0",
+    "LINEWATCH minute=1 golems=2 blocks=0",
+    "LINEWATCH minute=2 golems=3 blocks=1",
+    "LINEWATCH minute=3 golems=4 blocks=1",
+    "LINEWATCH minute=4 golems=5 blocks=2",
+    "LINEWATCH minute=5 golems=6 blocks=2",
+    "LINEWATCH minute=6 golems=8 blocks=2",
+    "LINEWATCH minute=7 golems=9 blocks=3",
+    "LINEWATCH minute=8 golems=10 blocks=3",
+    "LINEWATCH minute=9 golems=11 blocks=4",
+    "LINEWATCH minute=10 golems=12 blocks=5",
+    "LINEWATCH measured=5 net=5 ms=607363 samples=591 gaps=0 rate=29.64",
+    "LINEWATCH PASS"
+  ]
+}

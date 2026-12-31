@@ -1,0 +1,27 @@
+{
+  "mods": {
+    "fabric-api-0.116.5+1.21.1.jar": "0e66918a77abbfac7b564e7002e608fe7d3213c773f05844166032e7eae9569c",
+    "mc-guide-1.0.0.jar": "8a8e8e6af9accffc2132cbc430fab4b85802a279f9f99c83abbf753959178f88",
+    "mc-guide-1.0.0-test.jar": "7e754da7df272415ce05757ec6548f6c80bc55319c073a3726b0ef44108ce7a7",
+    "mc-guide-projects-1.0.0.jar": "8938b80b462bb949a5bf1f24402eea9e70ff07832c9c9b4135386c19b5a5678b",
+    "mc-guide-questions-1.0.0.jar": "f38482f68aefce77165fa48b6dd23b2a28a2387f43da572ea5c2ce7dcef9b8a2"
+  },
+  "events": [
+    "MOTION lesson-wire blocks=36 visible=2031",
+    "MOTION lesson-not blocks=7 visible=34288",
+    "MOTION lesson-repeat blocks=40 visible=4703",
+    "MOTION lesson-compare blocks=18 visible=42011",
+    "MOTION lesson-observe blocks=6 visible=38103",
+    "MOTION lesson-push blocks=27 visible=145716",
+    "MOTION lesson-slime blocks=18 visible=49293",
+    "MOTION lesson-gate blocks=30 visible=23115",
+    "MOTION lesson-clock blocks=25 visible=111517",
+    "MOTION lesson-sort blocks=27 visible=2742",
+    "MOTION lesson-craft blocks=72 visible=973",
+    "MOTION lesson-door blocks=91 visible=81523",
+    "MOTION lesson-fly blocks=53 visible=100012",
+    "MOTION lesson-bit blocks=16 visible=32264",
+    "MOTION lesson-add blocks=169 visible=13243",
+    "MOTION PASS pairs=15"
+  ]
+}

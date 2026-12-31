@@ -8,8 +8,8 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parents[1]
 PREVIOUS = BASE / "test-data/routes"
-DATA = PREVIOUS / "beta.9"
-VERSION = "0.4.0-beta.9"
+VERSION = "1.0.0"
+DATA = PREVIOUS / VERSION
 CORE = f"mc-guide-{VERSION}.jar"
 DRIVER = f"mc-guide-{VERSION}-test.jar"
 PROJECTS = f"mc-guide-projects-{VERSION}.jar"
@@ -17,7 +17,8 @@ QUESTIONS = f"mc-guide-questions-{VERSION}.jar"
 TRACES = ("bare", "idle", "browse")
 PREVIOUS_CASES = (*TRACES, "order", "transit", "village", "handbook", "field", "minimal")
 HOME_CASES = (*PREVIOUS_CASES, "homes", "homefield", "homekit")
-CASES = (*HOME_CASES, "projection", "projectionkit", "overlays")
+PROJECTION_CASES = (*HOME_CASES, "projection", "projectionkit", "overlays")
+CASES = (*PROJECTION_CASES, "workshop", "workshopui", "workshopkit", "survey", "structures", "gallery3", "motion", "linewatch")
 HOMES = ("cottage", "glasshouse", "windmill", "boathouse", "library", "lighthouse")
 ROUTES = {"portal_hub", "rail_line", "rail_station", "rail_switch", "ice_line", "ice_junction",
           "breeder", "villager_transport", "trade_hall", "emerald_exchange", "librarian", "cure_clinic"}
@@ -33,14 +34,17 @@ def capture(name, path):
     mods = json.loads((path / "mods.json").read_text(encoding="utf-8"))
     actual = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (path / "mods").glob("*.jar")}
     require(actual == mods, "JARs differ from the launch manifest")
-    scenario = {"minimal": "field", "homekit": "homefield", "projectionkit": "projection"}.get(name, name)
+    scenario = {"minimal": "field", "homekit": "homefield", "projectionkit": "projection",
+                "workshopkit": "workshopui"}.get(name, name)
     prefixes = ("TRACE ", "BROWSE ", "SMOKE PASS ") if name in TRACES else (scenario.upper() + " ",)
     if name == "homes":
         prefixes += ("HOME ",)
     events = []
     for line in (path / "test.log").read_text(encoding="utf-8").splitlines():
         require("AssertionError" not in line, f"{name} failed assertion")
-        require("Falling back to the diagram" not in line and "Project tracking stopped" not in line,
+        require("Falling back to the diagram" not in line and "Project tracking stopped" not in line
+                and "Workshop page error" not in line and "Stopped an unavailable" not in line
+                and "Unreported exception thrown" not in line,
                 f"{name} lost its preview")
         _, sep, marker = line.partition("MCGUIDE ")
         if sep and marker.startswith(prefixes):
@@ -198,9 +202,71 @@ def check_projection(events, textured=True):
     require(not plans, "Missing projected plans")
 
 
+def check_workshop(events):
+    """Bind actual renders to the full set of distinct designs, not only a summary."""
+    require(events["workshop"] == [
+        "WORKSHOP drawings=36 architecture=36 poses=8 palettes=6 roofs=36 formats=2",
+        "WORKSHOP transfers=4 filter+bypass+storage",
+        "WORKSHOP lessons=15 physical=120 checks=504", "WORKSHOP predictions=4904", "WORKSHOP PASS"], "Workshop bench")
+    actions = ["WORKSHOPUI preview=night+mirror+explode lesson=adder controls=JGHK restored=1",
+               "WORKSHOPUI handoff=classic book=1 gather=return audit=missing",
+               "WORKSHOPUI corners=2 exports=2 chest=3+5 observed=30s", "WORKSHOPUI PASS"]
+    for kit in ("workshopui", "workshopkit"):
+        require(events[kit] == actions, kit + ": workshop visit or goal restoration")
+    require(events["survey"] == ["SURVEY errors=hopper+delay+mode+dot+wire+external",
+                                 "SURVEY repairs=6 occluded=unknown", "SURVEY filter=manual+renamed+41", "SURVEY vanilla-poses=125",
+                                 "SURVEY stand=1 supports=3 occupied=warn",
+                                 "SURVEY supply=missing+skip+restock+return",
+                                 "SURVEY hand=1 pending=1 server=gold_block advanced=1 stopped=manual",
+                                 "SURVEY accepted=manual restored=1", "SURVEY PASS"], "Workshop survey")
+    builds = events["structures"]
+    require(len(builds) == 1 and re.fullmatch(r"STRUCTURES PASS designs=36 builds=76 placed=\d+", builds[0])
+            and 40_000 <= int(builds[0].split("=")[-1]) <= 100_000, "Workshop support checks")
+    check_gallery(events)
+    check_linewatch(events["linewatch"])
+
+
+def check_linewatch(rows):
+    require(len(rows) == 13 and rows[0] == "LINEWATCH slept=3 filter=41 warehouse=0"
+            and rows[-1] == "LINEWATCH PASS", "Incomplete production trial")
+    golems = blocks = 0
+    for minute, row in enumerate(rows[1:11], 1):
+        match = re.fullmatch(r"LINEWATCH minute=(\d+) golems=(\d+) blocks=(\d+)", row)
+        require(match and int(match[1]) == minute and int(match[2]) >= golems and int(match[3]) >= blocks,
+                "Non-monotone server samples")
+        golems, blocks = int(match[2]), int(match[3])
+    require(golems >= 3 and 0 < 9 * blocks <= 5 * golems, "Invalid production totals")
+    client = re.fullmatch(r"LINEWATCH measured=(\d+) net=(\d+) ms=(\d+) samples=(\d+) gaps=0 rate=(\d+\.\d{2})",
+                          rows[-2])
+    require(client and int(client[1]) == int(client[2]) == blocks and int(client[3]) >= 600_000
+            and int(client[4]) >= 400 and abs(float(client[5]) - blocks * 3_600_000 / int(client[3])) <= .0051,
+            "Meter and server disagree")
+
+
+def check_gallery(events):
+    art = ("keep inn smith wall shrine zen spring goju court canal gazebo pagoda villa flats pool mall factory "
+           "clock shop mage tree sky mine vault dungeon grotto dome port sloop roof living kitchen storage flower pond path")
+    bases = "iron mob farm works nether"
+    courses = "wire not repeat compare observe push slime gate clock sort craft door fly bit add"
+    diagrams = [f"art-{n}" for n in art.split()] + [f"base-{n}" for n in bases.split()]
+    labs = [f"lesson-{n}" for n in courses.split()]
+    sizes = {}
+    for key, scenes, minimum, completion in [
+        ("gallery3", diagrams + labs, 160, "GALLERY3 PASS architecture=36 bases=5 courses=15"),
+        ("motion", labs, 20, "MOTION PASS pairs=15")]:
+        frames = events[key]
+        require(len(frames) == len(scenes)+1 and frames[-1] == completion, f"{key}: partial run")
+        for scene, record in zip(scenes, frames):
+            match = re.fullmatch(fr"{key.upper()} {scene} blocks=(\d+) visible=(\d+)", record)
+            require(match and minimum <= int(match[2]) <= 1440*936 and 1 <= int(match[1]) <= 8191,
+                    f"{key}: missing model or unchanged frame for {scene}")
+            require(sizes.setdefault(scene, match[1]) == match[1], f"{key}: different model for {scene}")
+    return {k: int(v) for k, v in sizes.items()}
+
+
 def cases(version):
     return {"0.4.0-beta.6": PREVIOUS_CASES, "0.4.0-beta.7": HOME_CASES,
-            "0.4.0-beta.8": CASES, VERSION: CASES}[version]
+            "0.4.0-beta.8": PROJECTION_CASES, "0.4.0-beta.9": PROJECTION_CASES, VERSION: CASES}[version]
 
 
 def verify(records, network=None, atlas=None, version=VERSION):
@@ -214,7 +280,7 @@ def verify(records, network=None, atlas=None, version=VERSION):
         expected = {fabric, CORE, DRIVER}
         if name != "bare":
             expected.add(PROJECTS)
-        if name not in ("bare", "minimal", "homekit", "projectionkit"):
+        if name not in ("bare", "minimal", "homekit", "projectionkit", "workshopkit"):
             expected.add(QUESTIONS)
         expected = {jar.replace(VERSION, version) for jar in expected}
         require(set(mods) == expected, name + ": components")
@@ -231,14 +297,18 @@ def verify(records, network=None, atlas=None, version=VERSION):
                 and all(s.startswith(f"TRACE Step[id={step},") for s, step in zip(replay, ids)), name + ": survival")
         require(replay == events["bare"][:-1], name + ": survival changed")
         labels = "41 150 199 520 600" if previous else "41 glasshouse 150 199 520 600"
+        if version == VERSION:
+            labels = labels.replace("41 glasshouse", "41 workshop glasshouse")
         visits = ["BROWSE " + t for t in labels.split()] if name == "browse" else []
         require([s for s in events[name] if s.startswith("BROWSE ")] == visits, name + ": visits")
     check_order(events["order"], atlas, previous)
     check_tasks(events)
     if not previous:
         check_homes(events)
-    if version in ("0.4.0-beta.8", VERSION):
-        check_projection(events, textured=version == VERSION)
+    if version in ("0.4.0-beta.8", "0.4.0-beta.9", VERSION):
+        check_projection(events, textured=version != "0.4.0-beta.8")
+    if version == VERSION:
+        check_workshop(events)
 
 
 def bundled(folder=DATA, version=VERSION):
@@ -258,7 +328,7 @@ def main():
         print(json.dumps(capture(args.capture, args.directory), ensure_ascii=False, indent=2))
     else:
         verify(bundled(args.directory or DATA), atlas=args.atlas.read_text(encoding="utf-8") if args.atlas else None)
-        print("PASS survival isolation, 144 builds, transit, villagers, homes, holograms, handbook and placement feedback")
+        print("PASS 23 trials: survival, classic builds, workshop, lessons, diagnostics, holograms and output meter")
 
 
 if __name__ == "__main__":

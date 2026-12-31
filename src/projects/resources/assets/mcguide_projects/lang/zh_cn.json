@@ -2,5 +2,7 @@
   "key.mcguide_projects.open": "打开进阶工程",
   "key.mcguide_projects.hologram": "开关全息投影",
   "key.mcguide_projects.lower": "投影降低一层",
-  "key.mcguide_projects.higher": "投影升高一层"
+  "key.mcguide_projects.higher": "投影升高一层",
+  "key.mcguide_projects.workshop": "打开工程工坊",
+  "key.mcguide_projects.advance": "工坊核对下一步或演示"
 }

@@ -132,6 +132,11 @@ final class BuildScreen extends Screen {
             trialButtons(run);
             return;
         }
+        if (page!=Page.CHANGE) button(w-(project.home()?198:148),6,36,16,"工坊",false,() -> {
+            var work=owner.workshop(client);
+            work.classic(project,slot,xp,origin,turns,index);
+            work.open(this,false);
+        });
         if (project.home() && page!=Page.CHANGE) button(w-158,6,46,16,"看成品",false,
                 () -> client.setScreen(new HomeScreen(owner,this,project,slot)));
         button(w - 108, 6, 60, 16, run == null ? "工程指南" : "暂停返回", false, () -> {
@@ -550,7 +555,7 @@ final class BuildScreen extends Screen {
         ctx.fill(x, y, x + w, y + 2, GREEN);
         compass(ctx, x + 11, y + 10, GREEN);
         String suffix = project.id().equals("natural") ? xp ? " · 补刀" : " · 掉落" : "";
-        label(ctx, project.name() + suffix + "   /   工地 " + (slot + 1), 27, 11, w - (project.home()?191:141), GREEN);
+        label(ctx, project.name() + suffix + "   /   工地 " + (slot + 1), 27, 11, w - (project.home()?231:181), GREEN);
         switch (page) {
             case BUILD -> drawCell(ctx, mx, my);
             case MATERIALS -> drawParts(ctx);

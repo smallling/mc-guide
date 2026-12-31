@@ -37,12 +37,31 @@ final class TexturePreview implements AutoCloseable {
         return drawn && current == model ? blocks : null;
     }
 
+    interface Overlay {
+        ProjectionBlocks blocks(MinecraftClient mc);
+        default void motion(WorldRenderContext context,BufferAllocator scratch) {}
+        void lines(WorldRenderContext context,VertexConsumerProvider buffers,boolean textured);
+    }
+
     void draw(WorldRenderContext context, Tracking active) {
+        draw(context,active.build.projection,active.build.appearanceOnly(),new Overlay() {
+            @Override public ProjectionBlocks blocks(MinecraftClient mc) {
+                return new ProjectionBlocks(active.build.projection,mc.world);
+            }
+            @Override public void lines(WorldRenderContext ctx,VertexConsumerProvider buffers,boolean textured) {
+                var run=active.build;
+                ProjectionRenderer.draw(ctx,run.projection,textured,buffers);
+                if (active.marker>=0 && run.projection.includes(run.cell().at().y())
+                        && (run.view().filter()!=ProjectionView.Filter.ERRORS || run.reading.problem()))
+                    Marker.draw(ctx,active,buffers);
+            }
+        },true);
+    }
+
+    void draw(WorldRenderContext context,Projection model,boolean appearanceOnly,Overlay overlay,boolean classic) {
         drawn = false;
         var mc = MinecraftClient.getInstance();
         if (mc.world == null) return;
-        var run = active.build;
-        var model = run.projection;
         retain(model);
         var resources = mc.getBakedModelManager().getMissingModel();
         if (resources != resourceGeneration || fancy != MinecraftClient.isFancyGraphicsOrBetter()
@@ -63,29 +82,30 @@ final class TexturePreview implements AutoCloseable {
         if (failed || depth == null || !depth.useDepthAttachment || depth.textureWidth<=0 || depth.textureHeight<=0
                 || depth.textureWidth!=main.textureWidth || depth.textureHeight!=main.textureHeight
                 || GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)!=main.fbo) {
-            guides(context,active,false);
+            guides(context,overlay,false);
             return;
         }
         boolean textured = !model.view().simple();
         try {
             if (textured) {
                 if (mesh == null) {
-                    blocks = new ProjectionBlocks(model,mc.world);
+                    blocks = overlay.blocks(mc);
                     mesh = new ProjectionMesh(blocks);
                 }
                 var camera = context.camera().getPos();
-                if (mesh.update(mc,camera,run.appearanceOnly())) {
-                    pass(main,depth,model.view().opacity(run.appearanceOnly()),()->{
+                if (mesh.update(mc,camera,appearanceOnly)) {
+                    pass(main,depth,model.view().opacity(appearanceOnly),()->{
                         mesh.draw(context.matrixStack(),camera);
-                        if (!run.appearanceOnly()) ProjectionRenderer.seams(context,model,scratch);
+                        overlay.motion(context,scratch);
+                        if (!appearanceOnly && classic) ProjectionRenderer.seams(context,model,scratch);
                     });
                     drawn = true;
                 }
-                if (run.appearanceOnly()) return;
+                if (appearanceOnly && classic) return;
             }
             // Keep red crosses and the current placement legible at every opacity.
-            if (depth==main) guides(context,active,textured);
-            else pass(main,depth,255,()->guides(context,active,textured));
+            if (depth==main) guides(context,overlay,textured);
+            else pass(main,depth,255,()->guides(context,overlay,textured));
         } catch (RuntimeException | LinkageError error) {
             release();
             failed = true;
@@ -93,17 +113,13 @@ final class TexturePreview implements AutoCloseable {
             System.getLogger("mcguide_projects").log(System.Logger.Level.WARNING,
                     "Falling back to the diagram for this projection.",error);
             if (mc.player != null) mc.player.sendMessage(Text.literal("材质投影暂不可用，已切换简图。"),true);
-            guides(context,active,false);
+            guides(context,overlay,false);
         }
     }
 
-    private void guides(WorldRenderContext context, Tracking active, boolean textured) {
-        var run = active.build;
+    private void guides(WorldRenderContext context, Overlay overlay, boolean textured) {
         var buffers = VertexConsumerProvider.immediate(scratch);
-        ProjectionRenderer.draw(context,run.projection,textured,buffers);
-        if (active.marker>=0 && run.projection.includes(run.cell().at().y())
-                && (run.view().filter()!=ProjectionView.Filter.ERRORS || run.reading.problem()))
-            Marker.draw(context,active,buffers);
+        overlay.lines(context,buffers,textured);
         buffers.draw();
     }
 

@@ -16,7 +16,6 @@ import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.state.property.Properties;
-import net.minecraft.util.DyeColor;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
@@ -52,7 +51,7 @@ final class ProjectionMesh implements AutoCloseable {
             boolean outside = x < -.15 || x > 1.15 || y < -.15 || y > 1.15 || z < -.15 || z > 1.15;
             Ink ink = appearanceOnly ? Ink.PLAN : model.ink(c);
             boolean visible = outside && model.includes(c.offset.y()) && (ink == Ink.PLAN || ink == Ink.MISSING)
-                    && c.distanceSquared(camera.x,camera.y,camera.z) <= Projection.RANGE * Projection.RANGE;
+                    && c.distanceSquared(camera.x,camera.y,camera.z) <= blocks.visualRange * blocks.visualRange;
             if (visible != piece.visible) {
                 piece.visible = visible;
                 changed = true;
@@ -70,7 +69,7 @@ final class ProjectionMesh implements AutoCloseable {
             }
             sortedFrom = local;
         }
-        return !batches.isEmpty();
+        return !batches.isEmpty() || blocks.pieces.stream().anyMatch(p->p.dynamic && p.visible);
     }
 
     private static VertexSorter sorter(Vec3d eye) {
@@ -84,7 +83,7 @@ final class ProjectionMesh implements AutoCloseable {
         var matrices = new MatrixStack();
         try (var buffers = new Layers()) {
             for (var piece : blocks.pieces) {
-                if (!piece.visible) continue;
+                if (!piece.visible || piece.dynamic) continue;
                 var state = piece.state;
                 var offset = piece.cell.offset;
                 matrices.push();
@@ -120,18 +119,18 @@ final class ProjectionMesh implements AutoCloseable {
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-state.get(Properties.HORIZONTAL_FACING).asRotation()));
             matrices.translate(-.5f,0,-.5f);
             dispatcher.renderEntity(new ChestBlockEntity(pos,state),matrices,buffers,light,overlay);
-        } else if (state.isOf(Blocks.RED_BED)) {
+        } else if (state.getBlock() instanceof net.minecraft.block.BedBlock bed) {
             // Render exactly one half, including when the other half is already built.
             boolean head = state.get(Properties.BED_PART) == BedPart.HEAD;
             var model = mc.getEntityModelLoader().getModelPart(head ? EntityModelLayers.BED_HEAD : EntityModelLayers.BED_FOOT);
-            var sprite = TexturedRenderLayers.BED_TEXTURES[DyeColor.RED.getId()];
+            var sprite = TexturedRenderLayers.BED_TEXTURES[bed.getColor().getId()];
             matrices.translate(0,9/16f,0);
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90));
             matrices.translate(.5f,.5f,.5f);
             matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180 + state.get(Properties.HORIZONTAL_FACING).asRotation()));
             matrices.translate(-.5f,-.5f,-.5f);
             model.render(matrices,sprite.getVertexConsumer(buffers,RenderLayer::getEntitySolid),light,overlay);
-        } else if (state.isOf(Blocks.OAK_WALL_SIGN)) {
+        } else if (state.getBlock() instanceof net.minecraft.block.WallSignBlock || state.getBlock() instanceof net.minecraft.block.SignBlock) {
             dispatcher.renderEntity(new SignBlockEntity(pos,state),matrices,buffers,light,overlay);
         } else if (state.isOf(Blocks.BELL)) {
             dispatcher.renderEntity(new BellBlockEntity(pos,state),matrices,buffers,light,overlay);

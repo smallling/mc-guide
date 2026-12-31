@@ -46,16 +46,28 @@ public final class ProjectsClient implements ClientModInitializer {
     List<Project> catalog;
     Tracking tracking;
     SiteBook book;
+    Workshop workshop;
+    KeyBinding workshopKey, advance;
+    final Map<String, WorkshopBook> workshopBooks=new HashMap<>();
 
     @Override public void onInitializeClient() {
         key = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.mcguide_projects.open",
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.mcguide"));
+        workshopKey=shortcut("workshop",GLFW.GLFW_KEY_J);
+        advance=shortcut("advance",GLFW.GLFW_KEY_K);
         hologram = shortcut("hologram", GLFW.GLFW_KEY_H);
         lower = shortcut("lower", GLFW.GLFW_KEY_LEFT_BRACKET);
         higher = shortcut("higher", GLFW.GLFW_KEY_RIGHT_BRACKET);
-        ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> preview.close());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> { closeWorkshop(); preview.close(); });
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player,world,hand,hit) -> {
+            if(world.isClient() && workshop!=null && player==MinecraftClient.getInstance().player)
+                workshop.used(hit);
+            return net.minecraft.util.ActionResult.PASS;
+        });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             stop();
+            closeWorkshop();
+            workshopBooks.clear();
             books.clear();
             links.clear();
             book = null;
@@ -64,6 +76,7 @@ public final class ProjectsClient implements ClientModInitializer {
         });
         ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((mc, world) -> {
             stop();
+            closeWorkshop();
             book = null;
             entryTarget = null;
             entryPosition = null;
@@ -73,8 +86,15 @@ public final class ProjectsClient implements ClientModInitializer {
             if (links.recorded() && mc.player != null && mc.hasReducedDebugInfo()) links.clear();
             boolean open = false;
             while (key.wasPressed()) open = true;
+            boolean workshopOpen=drain(workshopKey), forward=drain(advance);
             boolean toggle = drain(hologram);
             int delta = (drain(higher) ? 1 : 0) - (drain(lower) ? 1 : 0);
+            try {
+                if (workshopOpen && mc.currentScreen==null && mc.world!=null && mc.player!=null && mc.player.isAlive()
+                        && mc.interactionManager!=null && mc.interactionManager.getCurrentGameMode()==GameMode.SURVIVAL)
+                    workshop(mc);
+                if (workshop!=null) workshop.tick(mc,workshopOpen,toggle,delta,forward);
+            } catch (RuntimeException | LinkageError error) { workshopFailure(error); }
             if (tracking != null && tracking.build != null && GuideClient.showing(tracking)) {
                 try {
                     BuildRun run = tracking.build;
@@ -98,6 +118,10 @@ public final class ProjectsClient implements ClientModInitializer {
                 open(tracking);
         });
         HudRenderCallback.EVENT.register((context, delta) -> {
+            if (workshop!=null && workshop.live!=null && GuideClient.showing(workshop.live)) {
+                try { WorkshopLines.hud(context,MinecraftClient.getInstance(),workshop.live); }
+                catch (RuntimeException | LinkageError error) { workshopFailure(error); }
+            }
             if (tracking == null || tracking.build == null || tracking.build.aim == null
                     || !GuideClient.showing(tracking)) return;
             tracking.build.aim.draw(context, MinecraftClient.getInstance());
@@ -111,6 +135,10 @@ public final class ProjectsClient implements ClientModInitializer {
         });
         // Draw after translucent terrain, so water behind a dock cannot tint its roof or posts.
         WorldRenderEvents.LAST.register(context -> {
+            if (workshop!=null && workshop.live!=null && GuideClient.showing(workshop.live)) {
+                try { workshop.live.draw(context); }
+                catch (RuntimeException | LinkageError error) { workshopFailure(error); }
+            }
             if (tracking == null || tracking.build == null || tracking.build.projection == null
                     || !GuideClient.showing(tracking) || context.matrixStack() == null) return;
             try { preview.draw(context,tracking); }
@@ -191,13 +219,7 @@ public final class ProjectsClient implements ClientModInitializer {
             entryPosition = mc.player.getPos();
         }
         try {
-            if (catalog == null) catalog = Project.load();
-            if (book == null) {
-                String dim = mc.world.getRegistryKey().getValue().toString();
-                book = books.computeIfAbsent(dim, id -> new SiteBook(mc.getServer() == null ? null :
-                        SiteBook.file(FabricLoader.getInstance().getConfigDir(), mc.player.getUuid(),
-                                mc.getServer().getSavePath(WorldSavePath.ROOT), id), catalog));
-            }
+            load(mc);
             if (active != null && active.build != null) {
                 active.build.save();
                 mc.setScreen(new BuildScreen(this, active.project, active.number));
@@ -206,6 +228,34 @@ public final class ProjectsClient implements ClientModInitializer {
             failed(ex);
             mc.player.sendMessage(Text.literal("工程手册暂时不可用，已恢复原目标。"), true);
         }
+    }
+
+    private void load(MinecraftClient mc) {
+        if (catalog == null) catalog = Project.load();
+        if (book == null) {
+            String dim = mc.world.getRegistryKey().getValue().toString();
+            book = books.computeIfAbsent(dim, id -> new SiteBook(mc.getServer() == null ? null :
+                    SiteBook.file(FabricLoader.getInstance().getConfigDir(), mc.player.getUuid(),
+                            mc.getServer().getSavePath(WorldSavePath.ROOT), id), catalog));
+        }
+    }
+
+    Workshop workshop(MinecraftClient mc) {
+        load(mc);
+        if(workshop==null) workshop=new Workshop(this,mc);
+        return workshop;
+    }
+
+    private void closeWorkshop() {
+        if(workshop!=null) workshop.close();
+        workshop=null;
+    }
+
+    private void workshopFailure(Throwable failure) {
+        closeWorkshop();
+        System.getLogger("mcguide_projects").log(System.Logger.Level.WARNING,"Workshop closed.",failure);
+        var mc=MinecraftClient.getInstance();
+        if(mc.player!=null) mc.player.sendMessage(Text.literal("工坊暂不可用，已停止工坊追踪。"),true);
     }
 
     Blueprint plan() {

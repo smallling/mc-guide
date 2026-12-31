@@ -11,6 +11,7 @@ from zipfile import BadZipFile, ZipFile
 
 import check_network
 import check_routes
+import check_workshop
 import production_report
 import recovery_report
 from check_production import read_trial
@@ -73,7 +74,10 @@ def verify_players(root, digests, *, build=False):
                         require(not any(entry.startswith(("assets/minecraft/", "net/minecraft/"))
                                         for entry in jar.namelist()), "Bundled game resources")
                         require(not any(Path(entry).stem.split("$")[0] in
-                                        {"PlanTextures", "PlanOverlays", "PlanProjection", "PlanFixture", "Harbor"}
+                                        {"PlanTextures", "PlanOverlays", "PlanProjection", "PlanFixture", "Harbor",
+                                         "PlanWorkshop", "WorkshopStructures", "WorkshopField", "WorkshopVisit",
+                                         "WorkshopGallery", "LessonBench", "DistrictBench", "DrawingChecks",
+                                         "WorkshopLineWatch", "PlacementChecks", "BlueprintArchive"}
                                         for entry in jar.namelist() if entry.endswith(".class")),
                                 "Blueprint test classes in player mod")
                 except BadZipFile as error:
@@ -164,9 +168,13 @@ def main():
         overlays = check_network.verify_bundled(data / "network/beta.8")
         old = check_routes.bundled(data / "routes/beta.8", version="0.4.0-beta.8")
         check_routes.verify(old, overlays, version="0.4.0-beta.8")
-        print("Beta.9 network, block models, material comparisons and engineering results")
-        current = check_network.verify_bundled(data / "network/beta.9")
-        require({CORE, PROJECTS, QUESTIONS} <= current.keys(), "Missing beta.9 network trial")
+        print("Historical beta.9 network, block models and material comparisons")
+        materials = check_network.verify_bundled(data / "network/beta.9")
+        old = check_routes.bundled(data / "routes/beta.9", version="0.4.0-beta.9")
+        check_routes.verify(old, materials, version="0.4.0-beta.9")
+        print(f"{VERSION} network, workshop, block models and engineering results")
+        current = check_network.verify_bundled(data / "network" / VERSION)
+        require({CORE, PROJECTS, QUESTIONS} <= current.keys(), "Missing workshop network trial")
         atlas = None
         if args.build or not (ROOT / "build.gradle").is_file():
             verify_players(ROOT, current, build=args.build)
@@ -180,8 +188,15 @@ def main():
             supports["verify"](atlas)
         else:
             print("Source tree: recordings only. Add --build to check the local JARs and atlas.")
-        check_routes.verify(check_routes.bundled(), current, atlas)
-        print("PASS survival isolation, 144 builds, homes, holograms, transport, village and field checks with/without questions")
+        records = check_routes.bundled()
+        check_routes.verify(records, current, atlas)
+        if atlas is not None:
+            workshop = ROOT / ("build/generated/workshop" if args.build else "docs") / "MC-Guide-Workshop.html"
+            if workshop.is_file():
+                sizes = check_routes.check_gallery({k: v["events"] for k, v in records.items()})
+                check_workshop.verify_guide(workshop.read_text(encoding="utf-8"), sizes, records["gallery3"]["mods"])
+                print("PASS workshop guide, 56 designs and 99 client frames")
+        print("PASS survival isolation, 144 classic builds, workshop, animations, diagnostics and menus with/without questions")
     except (OSError, ValueError, KeyError, IndexError, TypeError, StopIteration, AssertionError) as error:
         parser.error(str(error))
 

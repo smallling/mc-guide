@@ -49,28 +49,34 @@ final class BuildProbe {
     }
 
     static Reading inspect(MinecraftClient mc, BuildPlan.Cell cell, Pos at, int turns) {
+        return inspect(mc,cell.tile(),at,(world,pos,state) -> compare(world,pos,state,cell,turns));
+    }
+
+    interface Comparison { Reading read(BlockView world, BlockPos pos, BlockState state); }
+
+    static Reading inspect(MinecraftClient mc, Tile tile, Pos at, Comparison comparison) {
         if (mc.world == null || mc.player == null) return UNKNOWN;
         BlockPos pos = SiteReader.block(at);
         var eye = mc.player.getEyePos();
         if (eye.squaredDistanceTo(Vec3d.ofCenter(pos)) > 100) return new Reading(State.FAR, "靠近到 10 格内");
         if (!mc.world.isChunkLoaded(pos)) return UNKNOWN;
-        var fluids = cell.tile() == Tile.WATER || cell.tile() == Tile.LAVA || cell.tile() == Tile.AIR
+        var fluids = tile == Tile.WATER || tile == Tile.LAVA || tile == Tile.AIR
                 ? RaycastContext.FluidHandling.ANY : RaycastContext.FluidHandling.NONE;
         for (var sample : SAMPLES) {
             var to = Vec3d.of(pos).add(sample[0], sample[1], sample[2]);
             var hit = mc.world.raycast(new RaycastContext(eye, to, RaycastContext.ShapeType.OUTLINE, fluids, mc.player));
             boolean miss = hit.getType() == HitResult.Type.MISS;
             if (!miss && !hit.getBlockPos().equals(pos)) continue;
-            if (cell.tile() == Tile.CHECK) return CHECK;
+            if (tile == Tile.CHECK) return CHECK;
             // A newly placed rail can look unpowered for a frame even on top of a redstone
             // block. Only inspect the visible target, and wait for the vanilla acknowledgement.
             var updates = ((WorldUpdatesAccess) mc.world).mcguideProjects$updates();
             if (((PredictionsAccess) updates).mcguideProjects$predictions().containsKey(pos.asLong()))
                 return PENDING;
             var state = mc.world.getBlockState(pos);
-            if (state.isAir()) return cell.tile() == Tile.AIR ? MATCH : EMPTY;
-            if (!miss || state.getBlock() instanceof FluidBlock) return compare(mc.world, pos, state, cell, turns);
-            if (state.isReplaceable() && cell.tile() != Tile.AIR) return EMPTY;
+            if (state.isAir()) return tile == Tile.AIR ? MATCH : EMPTY;
+            if (!miss || state.getBlock() instanceof FluidBlock) return comparison.read(mc.world, pos, state);
+            if (state.isReplaceable() && tile != Tile.AIR) return EMPTY;
         }
         return UNKNOWN;
     }

@@ -38,6 +38,7 @@ final class ProjectionBlocks implements BlockRenderView {
         final BlockPos pos;
         BlockState state;
         boolean visible = true;
+        boolean dynamic;
 
         Piece(Projection.Cell cell, BlockState state) {
             this.cell = cell;
@@ -51,16 +52,28 @@ final class ProjectionBlocks implements BlockRenderView {
     private final ClientWorld world;
     private ProjectionLight lighting;
     private boolean fullPreview;
+    private final Boolean daylight;
+    final int visualRange;
     private final Long2ObjectOpenHashMap<Piece> index;
 
     ProjectionBlocks(Projection projection, ClientWorld world) {
+        this(projection,world,null,null);
+    }
+
+    ProjectionBlocks(Projection projection,ClientWorld world,java.util.Map<Integer,BlockState> states,Boolean daylight) {
+        this.daylight=daylight;
+        visualRange=states==null?Projection.RANGE:Math.min(192,Math.max(Projection.RANGE,32+Math.max(
+                projection.plan.max().x()-projection.plan.min().x(),
+                Math.max(projection.plan.max().z()-projection.plan.min().z(),
+                        projection.plan.max().y()-projection.plan.min().y()))));
         this.projection = projection;
         this.world = world;
         pieces = new ArrayList<>();
         index = new Long2ObjectOpenHashMap<>(projection.cells.length);
         for (var cell : projection.cells) {
             if (cell.air) continue;
-            var piece = new Piece(cell, state(projection.plan.at(cell.step), projection.turns));
+            var piece = new Piece(cell, states==null ? state(projection.plan.at(cell.step), projection.turns)
+                    : java.util.Objects.requireNonNull(states.get(cell.step)));
             pieces.add(piece);
             index.put(piece.pos.asLong(),piece);
         }
@@ -167,7 +180,7 @@ final class ProjectionBlocks implements BlockRenderView {
         if (whole && lighting==null) {
             var first = projection.origin.plus(projection.plan.min().turn(projection.turns));
             var last = projection.origin.plus(projection.plan.max().turn(projection.turns));
-            lighting = new ProjectionLight(first,last,world.getDimension().hasSkyLight());
+            lighting = new ProjectionLight(first,last,daylight==null?world.getDimension().hasSkyLight():daylight);
             var sides = Direction.values();
             for (var piece : pieces) {
                 var s = piece.state;
@@ -189,7 +202,7 @@ final class ProjectionBlocks implements BlockRenderView {
         boolean sun = type==LightType.SKY;
         if (!fullPreview) return sun ? 15 : 10;
         int level = lighting.level(sun,pos.getX(),pos.getY(),pos.getZ());
-        return sun ? level : Math.max(5,level);
+        return sun ? level : Math.max(Boolean.FALSE.equals(daylight)?2:5,level);
     }
     @Override public int getBaseLightLevel(BlockPos pos, int ambientDarkness) {
         return Math.max(getLightLevel(LightType.BLOCK,pos),getLightLevel(LightType.SKY,pos)-ambientDarkness);
